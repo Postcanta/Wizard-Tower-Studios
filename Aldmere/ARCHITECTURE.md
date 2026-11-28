@@ -114,8 +114,9 @@
   - Riders never hit their own horse, and projectiles ignore the shooter's horse. Closing speed already scales damage.
 - **Couched lance:**
   - C / gamepad R3 / touch COUCH at 22 studs/s or more. It lifts below 75% of that speed.
-  - Every 0.05 s, the first target within the lance's reach in a 14° arc along the horse's heading takes
-    `couchDamage × (1 + closing / 40)`. A shield block takes it on the shield.
+  - Every 0.05 s, the nearest target within the lance's reach and within 4 studs either side of the horse's line
+    (`nearestInLane`, `CouchLaneHalfWidth`) takes `couchDamage × (1 + closing / 40)`. A strip, not an arc: riders
+    passing a few studs apart are well off each other's heading by the time they are in reach. A shield block takes it on the shield.
   - Clip `1H_couch`: the arm hangs straight down so the rigid grip lays the lance level.
 - **Rearing:**
   - A Spear-class thrust into the front of a horse (or its rider) moving at 12 studs/s or more calls
@@ -125,6 +126,8 @@
 - **Jump:**
   - Space / gamepad A / touch jump while mounted. The rider's Jumping state is disabled while seated, and the press is
     forwarded to the horse's Humanoid (`Config.Horse.JumpPower`).
+  - HorseClient blends the legs into `JUMP_POSE` while the ground is more than 1.5 studs further below than the horse
+    stands, and pitches the body with the vertical speed.
 - **Trample:**
   - Each 0.1 s, MountService checks every ridden horse moving at `TrampleMinSpeed` or more against anyone in a box
     ahead of it.
@@ -208,10 +211,17 @@
   `voice()`, which drops a sound when its kind is over its `VOICES` limits (count, gap, range); the player's own
   actions always play. Two loops (`BedBlades`, `BedShouts`) follow the amount of fighting near the camera; a formation
   ordered to Charge raises a war cry. Asset ids in CREDITS.md. `START` gives a start time per sound id for samples with a
-  lead-in (the arrow ones).
+  lead-in (the arrow ones, the kick). All ids are preloaded with `PreloadAsync` on Sound instances (bare id strings
+  get fetched as images: "Asset type does not match").
+- **Horse sound (HorseClient):** hoof loops (trot, gallop) for the 8 nearest moving horses, neighs on rearing and
+  death, snorts and neighs now and then, a thud on landing. Also through `SoundService.Combat`.
+- **Auto-block on PC:** T toggles it (`autoBlock` in CombatClient); RMB / LT then block like the touch button.
 - **Enemy cavalry:** waits at a reserve point beside its infantry when it has nothing to charge; rescues its archers
   by charging the formation attacking them; goes for the player's cavalry first when that is at least half its size.
-  NPC riders rein in when the target is well off to the side, since horses turn tight only when slow.
+  NPC riders rein in when the target is well off to the side, since horses turn tight only when slow. It flanks in a
+  Wedge, waits in a Line, and leaves a last enemy rider for the player's archers.
+- **Enemy archers and infantry:** archers shoot the player's archers first (`f.shootAt`) when nothing is close;
+  infantry marches in Column while far off and out of arrow range.
 - **Commander test hook:** `ServerStorage.BattleDebug:Invoke(verb, ...)` (Studio only): Start, State, Kill, Ammo,
   Order, Arrange, Place. See the comment above it in BattleService.
 - **Battle tests:** `workspace:SetAttribute("CommanderPaused", true)` stops the enemy commander so layouts can be

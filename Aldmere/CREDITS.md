@@ -16,10 +16,15 @@ screen once there is one.
 | Arrow Out Whooshing Pass By 1, 2, 3 (SFX) | ProSoundEffects | 9113166206, 9113166218, 9113166361 | CombatClient `SFX.Bow`: bow shots | same |
 | Crossbow Fire 12 (SFX) | ProSoundEffects | 9114001369 | `SFX.Bolt`: crossbow shots | same |
 | Arrow In And Hit 4, 8 (SFX) | ProSoundEffects | 9113160396, 9113160683 | `SFX.ArrowHit`: arrows, bolts and thrown weapons landing | same |
+| Swish Med High End Sharp Swords Fast Punches 1, 3, 8, 13, 20 (SFX) | ProSoundEffects | 9126012813, 9126013024, 9126014020, 9126013302, 9126013644 | `SFX.Swing` and `SFX.Thrust` | same |
+| Body Kicks 10, Body Hits Forceful 1 (SFX) | ProSoundEffects | 9113530386, 9113510182 | `SFX.Kick`; Body Hits Forceful 1 is also the horse landing thud (HorseClient `LAND`) | same |
+| Horse Trot Loopable, Horse Gallop Loopable | Phanaerian | 92630369612488, 118636555040923 | HorseClient `HOOVES` loops | free Creator Store audio |
+| Horse Neigh 1, 2, 3, Horse Snort 3 | EffortlesslyRare | 86618141775037, 117237268224853, 101661366699612, 85390195275858 | HorseClient `NEIGH`, `SNORT` | free Creator Store audio |
+| horse_exterior_whinny_04, 05 | HeyOverHere | 609583077, 609578817 | HorseClient `NEIGH` | free Creator Store audio |
 
 Notes:
-- The sounds were picked on 2026-11-28 for the battle-sound pass. Swing, thrust and kick sounds are still Roblox's built-in
-  `rbxasset://sounds/` samples.
+- The sounds were picked on 2026-11-28 for the battle-sound pass. Swing, thrust and kick sounds were replaced
+  on the same day. Pro Sound Effects has no horse sounds on Roblox, so the horse ones are other creators' free uploads.
 - Inserted 2026-11-27 at the user's request ("Find a horse model in the toolbox"). No scripts came with it. Its stray
   test Animation was removed, and its KeyframeSequences were moved to HorseClips and set to loop.
 - The horse clips are unpublished. To play them in a live server, publish each KeyframeSequence in HorseClips

@@ -551,6 +551,10 @@ local function soldierTick(s, now: number)
 		elseif mounted then (if f.flanking then 8 else 30) -- holding cavalry counter-charges what comes near; flanking riders don't stop
 		else B.EngageHold
 	local t, dist
+	if ranged and order ~= "Charge" and f.shootAt then
+		-- archers told to shoot one formation (the commander's archers at the player's archers) pick from it first
+		t, dist = nearestInFormation(s, f.shootAt, p, radius, false)
+	end
 	if order == "Charge" and f.focus then
 		-- a charge aimed at one formation goes for its soldiers first; the nearest enemy only if they are gone
 		t, dist = nearestInFormation(s, f.focus, p, radius, not ranged and not mounted)
@@ -660,12 +664,15 @@ end
 --   Infantry: advances (shield wall against archers, line otherwise); braces in a square (circle when few) when enemy
 --   cavalry comes at it while it isn't fighting; charges when it meets the enemy (engaged, or within
 --   EnemyChargeDistance of their infantry).
---   Archers: loose order against archers; walk up to bow range when attacking, hold when defending; fall back behind
---   their infantry when enemies get close; join the melee when most are out of arrows.
+--   Infantry marches in column while far off and out of reach of their archers.
+--   Archers: loose order against archers; walk up to bow range when attacking, hold when defending; shoot the
+--   player's archers first (f.shootAt) unless enemies are close; fall back behind their infantry when enemies get
+--   close; join the melee when most are out of arrows.
 --   Cavalry: waits until the infantry lines are within 70 studs (or 12 s), then rides round a flank and charges the
 --   enemy cavalry if it is at least half as many, else their archers, else their cavalry, else their infantry once it is fighting or isn't braced; rides back to rescue
 --   its own archers (charging the formation that attacks them). With nothing to charge it waits beside its infantry
---   (the reserve point), not wherever its last charge ended.
+--   (the reserve point), not wherever its last charge ended. It rides a flank in a wedge, waits in a line, and leaves
+--   the last of their riders for their archers when it outnumbers him three to one.
 -- Each B formation's folder carries an "Intent" attribute and the battle folder "EnemyPosture" (for testing; the HUD
 -- doesn't show them).
 local function strengthOf(fs): number
@@ -801,9 +808,11 @@ local function commanderTick(now: number)
 			end
 			intent(inf, "Hold the line")
 		else
-			setArrangement(inf, if theirArchers >= 3 then "ShieldWall" else "Line")
 			local goal = thInf or thAny
 			local d = flat(goal - myInf).Magnitude
+			-- a long march out of their arrows' reach goes in column; the shield wall (or line) forms as it gets close
+			local march = d > 110 and not (thArch and flat(thArch - myInf).Magnitude < B.BowRange + 25)
+			setArrangement(inf, if march then "Column" elseif theirArchers >= 3 then "ShieldWall" else "Line")
 			if thInf and d < B.EnemyChargeDistance then
 				setOrder(inf, "Charge", nil, theirs[1])
 				intent(inf, "Charge")
@@ -820,6 +829,8 @@ local function commanderTick(now: number)
 	if myArch then
 		setArrangement(arch, if theirArchers >= 3 then "Loose" else "Line")
 		local foeD, foeAt = nearestFoeOfB(myArch)
+		-- an archery duel: shoot their archers (arrows into a shield wall are wasted) unless someone is close to ours
+		arch.shootAt = if theirArchers >= 2 and foeD > 25 then theirs[2] else nil
 		if arch.order == "Charge" then
 			intent(arch, "Out of arrows: charge")
 		elseif ammoShare(arch) < 0.25 then
@@ -866,6 +877,7 @@ local function commanderTick(now: number)
 		end
 		local function toReserve(why: string)
 			local rp, fwd = reserve()
+			setArrangement(cav, "Line")
 			if flat(myCav - rp).Magnitude > 20 and now - (cmd.cavMove or 0) > 3 then
 				cmd.cavMove = now
 				setOrder(cav, "Move", rp)
@@ -929,6 +941,7 @@ local function commanderTick(now: number)
 					cmd.flankPoint = tc + right * side * 45 + fwd * 6
 					cmd.target = target
 					cmd.cav, cmd.since = "Flank", now
+					setArrangement(cav, "Wedge") -- ride round in a wedge, point first
 					setOrder(cav, "Move", cmd.flankPoint)
 					cav.flanking = true
 					intent(cav, "Flank: " .. Troops.FormationNames[target.index])
@@ -954,6 +967,11 @@ local function commanderTick(now: number)
 				cmd.cav, cmd.since = "Wait", now -- that formation is gone: choose the next (or ride back to the reserve)
 				cmd.cavMove = 0
 				toReserve("Wait")
+			elseif cmd.target == theirs[3] and (theirs[3].count or 0) <= 1 and (cav.count or 0) >= 3 and theirArchers >= 3 then
+				-- one rider left of theirs: don't let him hold the whole squadron while their archers shoot freely
+				cmd.target = theirs[2]
+				setOrder(cav, "Charge", nil, theirs[2])
+				intent(cav, "Charge: " .. Troops.FormationNames[2])
 			end
 		end
 	end

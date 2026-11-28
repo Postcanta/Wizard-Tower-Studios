@@ -862,6 +862,35 @@ local function couchHit(a, d, hv: Vector3)
 	toIdleAfter(a, Config.RecoverTime)
 end
 
+-- What a couched lance meets: the nearest living combatant in a strip `halfWidth` either side of the horse's line,
+-- from the rider out to `reach`. A strip, not an angle: two riders passing 3 studs apart are 20-40 degrees off each
+-- other's heading by the time they are in reach, so an arc test let head-on jousts miss for ever.
+local function nearestInLane(c, reach: number, halfWidth: number, look: Vector3)
+	local origin = c.root.Position
+	local best, bestScore = nil, math.huge
+	for _, d in combatants do
+		if d ~= c and d ~= c.mountC and d.state ~= "Dead" and d.humanoid.Health > 0 then
+			local offset = d.root.Position - origin
+			local f = flat(offset)
+			local ahead = f:Dot(look)
+			if ahead >= 0 and ahead <= reach and math.abs(offset.Y) < 5 and (f - look * ahead).Magnitude <= halfWidth then
+				local score = ahead
+				if d.isMount and d.riderC then
+					score += 0.8 -- the rider before the horse
+				end
+				local dTeam = d.team or (d.riderC and d.riderC.team)
+				if c.team and dTeam == c.team then
+					score += 3 -- friendly fire stays on, but an enemy in the lane is taken first
+				end
+				if score < bestScore then
+					best, bestScore = d, score
+				end
+			end
+		end
+	end
+	return best
+end
+
 local couchClock = 0
 RunService.Heartbeat:Connect(function(dt)
 	couchClock += dt
@@ -881,7 +910,7 @@ RunService.Heartbeat:Connect(function(dt)
 				setState(c, "Idle") -- too slow: the lance comes up
 				continue
 			end
-			local d = nearestInArc(c, c.weapon.reach + Config.BodyRadius + 1, Config.Horse.CouchHalfArc, flat(horse.root.CFrame.LookVector).Unit)
+			local d = nearestInLane(c, c.weapon.reach + Config.BodyRadius + 1, Config.Horse.CouchLaneHalfWidth, flat(horse.root.CFrame.LookVector).Unit)
 			if d then
 				couchHit(c, d, hv)
 			end

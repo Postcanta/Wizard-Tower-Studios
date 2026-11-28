@@ -124,6 +124,14 @@ end
 
 local attackHeld, blockHeld = false, false
 local blockAuto = false -- touch block: the direction follows the incoming threat instead of the mouse
+-- PC and gamepad: the same auto-block assist, off by default, toggled with T (touch blocks always have it)
+local autoBlock = false
+local autoBlockLabel: TextLabel? = nil
+local function showAutoBlock()
+	if autoBlockLabel then
+		autoBlockLabel.Text = "Auto-block (T): " .. (if autoBlock then "on" else "off")
+	end
+end
 local touchMode = false
 local readySentAt = 0
 local lastBlockSend = 0
@@ -289,7 +297,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if t == Enum.UserInputType.MouseButton1 or k == Enum.KeyCode.ButtonR2 then
 		startAttack()
 	elseif t == Enum.UserInputType.MouseButton2 or k == Enum.KeyCode.ButtonL2 then
-		startBlock()
+		startBlock(autoBlock)
+	elseif k == Enum.KeyCode.T then
+		autoBlock = not autoBlock
+		showAutoBlock()
 	elseif SLOT_KEYS[k] and not (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)) then
 		equip(SLOT_KEYS[k]) -- (with Ctrl held, the number keys pick formations instead: BattleClient)
 	elseif (k == Enum.KeyCode.F or k == Enum.KeyCode.ButtonY) and mounted() then
@@ -370,7 +381,7 @@ local status = Instance.new("Frame")
 status.Name = "Status"
 status.AnchorPoint = Vector2.new(1, 1)
 status.Position = UDim2.new(1, -24, 1, -24)
-status.Size = UDim2.fromOffset(320, 110)
+status.Size = UDim2.fromOffset(320, if UserInputService.KeyboardEnabled then 128 else 110)
 status.BackgroundColor3 = PANEL
 status.BackgroundTransparency = 0.25
 status.BorderSizePixel = 0
@@ -426,6 +437,13 @@ local function infoLine(y: number): TextLabel
 end
 local gearLine = infoLine(62) -- ammo or shield
 local armorLine = infoLine(84)
+if UserInputService.KeyboardEnabled then
+	local ab = infoLine(104)
+	ab.TextSize = 12
+	ab.TextColor3 = Color3.fromRGB(170, 160, 140)
+	autoBlockLabel = ab
+	showAutoBlock()
+end
 
 -- Crosshair for ranged weapons: four ticks whose gap follows the spread cone.
 local crosshair = Instance.new("Frame")
@@ -468,7 +486,7 @@ help.TextColor3 = Color3.fromRGB(230, 222, 205)
 help.TextStrokeTransparency = 0.5
 help.TextXAlignment = Enum.TextXAlignment.Left
 help.TextYAlignment = Enum.TextYAlignment.Bottom
-help.Text = "Move the mouse toward a side, then hold LMB to wind up and release to strike.\nRMB blocks toward the side the attack comes from.  E kick  ·  1-7 weapons  ·  V first person  ·  Alt free mouse\nBows, crossbows, javelins: hold LMB to draw, release to shoot at the crosshair. RMB lowers. R reloads.\nHorses: F mounts / dismounts. W/S speed, A/D turn, Space jumps, C couches a lance at a gallop.  G picks up arrows."
+help.Text = "Move the mouse toward a side, then hold LMB to wind up and release to strike.\nRMB blocks toward the side the attack comes from (T: auto-block picks the side for you).  E kick  ·  1-7 weapons  ·  V first person  ·  Alt free mouse\nBows, crossbows, javelins: hold LMB to draw, release to shoot at the crosshair. RMB lowers. R reloads.\nHorses: F mounts / dismounts. W/S speed, A/D turn, Space jumps, C couches a lance at a gallop.  G picks up arrows."
 help.Parent = gui
 
 -- Nearest enemy winding up at us -> which side to block.
@@ -655,9 +673,9 @@ local COMBAT_VOLUME = 0.55
 local SFX = {
 	Clash = { "rbxassetid://9119747120", "rbxassetid://9119747138", "rbxassetid://9116653976" }, -- sword impacts, metal hits
 	Heavy = { "rbxassetid://9113224751" }, -- axe clang: shield breaks
-	Swing = { "rbxasset://sounds/swordslash.wav" },
-	Thrust = { "rbxasset://sounds/swordlunge.wav" },
-	Thud = { "rbxasset://sounds/swordlunge.wav" }, -- kicks
+	Swing = { "rbxassetid://9126012813", "rbxassetid://9126013024", "rbxassetid://9126014020" }, -- blade swishes
+	Thrust = { "rbxassetid://9126013302", "rbxassetid://9126013644" }, -- shorter, sharper swishes
+	Kick = { "rbxassetid://9113530386", "rbxassetid://9113510182" }, -- boot in the gut, forceful body hit
 	Bow = { "rbxassetid://9113166206", "rbxassetid://9113166218", "rbxassetid://9113166361" }, -- arrow launch whooshes
 	Bolt = { "rbxassetid://9114001369" }, -- crossbow fire
 	ArrowHit = { "rbxassetid://9113160396", "rbxassetid://9113160683" }, -- arrow thunks
@@ -672,6 +690,9 @@ local SFX = {
 local START = {
 	["rbxassetid://9113166206"] = 0.8, ["rbxassetid://9113166218"] = 0.8, ["rbxassetid://9113166361"] = 0.8,
 	["rbxassetid://9113160396"] = 0.58, ["rbxassetid://9113160683"] = 0.6,
+	["rbxassetid://9113530386"] = 0.7, -- the kick lands 0.73 s in
+	["rbxassetid://9126012813"] = 0.07, ["rbxassetid://9126013024"] = 0.12, ["rbxassetid://9126013302"] = 0.1,
+	["rbxassetid://9126013644"] = 0.1, ["rbxassetid://9126014020"] = 0.05,
 }
 -- per kind: most at once, least time between two, farthest from the camera, volume
 local VOICES = {
@@ -697,6 +718,28 @@ if not combatGroup then
 	combatGroup = g
 end
 (combatGroup :: SoundGroup).Volume = COMBAT_VOLUME
+
+-- load every sample up front, so the first clash or shot of a battle isn't late (or silent).
+-- PreloadAsync gets Sound instances: given bare id strings it fetches them as images ("Asset type does not match").
+task.spawn(function()
+	local list: { Instance } = {}
+	local function add(id: string)
+		local s = Instance.new("Sound")
+		s.SoundId = id
+		table.insert(list, s)
+	end
+	for _, pool in SFX do
+		for _, id in pool do
+			add(id)
+		end
+	end
+	for _, b in BEDS do
+		add(b.id)
+	end
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync(list)
+	end)
+end)
 
 local playing: { [string]: number } = {}
 local lastStart: { [string]: number } = {}
@@ -987,7 +1030,7 @@ Fx.OnClientEvent:Connect(function(kind: string, pos: any, a: any, b: any, c: any
 		voice("Shot", pool, pos, if a == "Throw" then 0.8 else 1, nil, mine)
 	elseif kind == "Kick" then
 		sparks(pos, Color3.fromRGB(200, 190, 170), 8, 8)
-		voice("Thud", SFX.Thud, pos, 0.6, 1.4, mine)
+		voice("Thud", SFX.Kick, pos, 1, 1.2, mine)
 	elseif kind == "ShieldBreak" then
 		sparks(pos, Color3.fromRGB(150, 100, 60), 40, 18)
 		voice("Heavy", SFX.Heavy, pos, 0.9, nil, mine)

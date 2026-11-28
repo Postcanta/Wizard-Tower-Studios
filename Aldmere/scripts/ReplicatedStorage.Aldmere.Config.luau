@@ -104,7 +104,7 @@ Config.Horse = {
 	MaxAimYaw = math.rad(110), -- how far the rider's upper body turns off the horse's heading
 	-- couched lance
 	CouchMinSpeed = 22, -- studs/s needed to couch; it lifts below 75% of this
-	CouchHalfArc = math.rad(14),
+	CouchLaneHalfWidth = 4, -- a couched lance hits what is within this many studs either side of the horse's line
 	CouchCooldown = 1.5,
 	CouchSpeedDiv = 40, -- damage x (1 + closing speed / this)
 	-- rearing: a frontal spear/pike thrust into a moving horse (or its rider) stops the charge

@@ -11,6 +11,10 @@
 --    Horse_idle/walk/trot/canter/gallop) picked and sped up by ground speed. On top of the Animator's pose, rearing
 --    (attribute RearT) lifts the front about the hind legs and a dead horse (CState = Dead) rolls onto its side.
 --    Published clip ids go in AnimIds (Horse_*); unpublished clips play in Studio only.
+--    In the air (the ground further below than the horse stands) the legs blend into a jump tuck (JUMP_POSE) and the
+--    body pitches nose-up while rising, nose-down while falling.
+--  * Sound, for every horse: hooves (a looped trot or gallop, sped up with ground speed) for the HOOF_VOICES nearest
+--    moving horses; a neigh when one rears or dies; now and then a snort or a neigh; a thud on landing a jump.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -141,6 +145,17 @@ local GAITS = {
 }
 local REAR_PIVOT = CFrame.new(0, -0.5, 3.2) -- about the hind legs, in the root's space
 local FADE = 0.3
+-- jump tuck, per joint (by the name of the part it moves): rotation about X in degrees; + swings a leg forward.
+-- The template's lower front legs are named crossed over (RFLeg1 -> LFLeg2).
+local JUMP_POSE = {
+	RFLeg1 = 65, LFleg1 = 65, -- front legs reach forward
+	LFLeg2 = -95, RFLeg2 = -95, -- and fold at the knee
+	LBLEG1 = -35, RBLeg1 = -35, -- hind legs trail back
+	BLLeg2 = -15, BRLeg2 = -15,
+	BLLeg3 = 20, BRLeg3 = 20,
+}
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local animations: { [string]: Animation | false } = {}
 local function animationFor(name: string): Animation?
@@ -181,6 +196,14 @@ type Rig = {
 	animator: Animator?,
 	tracks: { [string]: AnimationTrack },
 	gait: string?,
+	hum: Humanoid?,
+	joints: { [Motor6D]: number }, -- JUMP_POSE angle per leg joint
+	airK: number, -- 0 on the ground, 1 in the jump pose
+	airT: number?, -- when it left the ground
+	hoof: { [string]: Sound },
+	rearSeen: number,
+	deadSeen: boolean,
+	nextCall: number,
 }
 local rigs: { [Model]: Rig } = {}
 
@@ -195,6 +218,12 @@ local function track(model: Instance)
 		if not root then
 			return
 		end
+		local joints = {}
+		for _, m in model:GetDescendants() do
+			if m:IsA("Motor6D") and m.Part1 and JUMP_POSE[m.Part1.Name] then
+				joints[m] = math.rad(JUMP_POSE[m.Part1.Name])
+			end
+		end
 		rigs[model :: Model] = {
 			model = model :: Model,
 			root = root,
@@ -202,6 +231,14 @@ local function track(model: Instance)
 			animator = animator,
 			tracks = {},
 			gait = nil,
+			hum = if hum and hum:IsA("Humanoid") then hum else nil,
+			joints = joints,
+			airK = 0,
+			airT = nil,
+			hoof = {},
+			rearSeen = model:GetAttribute("RearT") or 0,
+			deadSeen = model:GetAttribute("CState") == "Dead",
+			nextCall = os.clock() + math.random() * 10,
 		}
 	end)
 end
@@ -228,6 +265,88 @@ local function getTrack(r: Rig, name: string): AnimationTrack?
 	return t
 end
 
+-- Sound -------------------------------------------------------------------------
+-- All through SoundService.Combat (made by CombatClient), so COMBAT_VOLUME covers horses too.
+-- Sounds: free Creator Store uploads (hooves, neighs, snort) and Pro Sound Effects (landing); see CREDITS.md.
+local SoundService = game:GetService("SoundService")
+local HOOVES = {
+	Trot = { id = "rbxassetid://92630369612488", ref = 14, volume = 0.3 }, -- walk and trot
+	Gallop = { id = "rbxassetid://118636555040923", ref = 38, volume = 0.45 }, -- canter and gallop
+}
+local NEIGH = {
+	"rbxassetid://86618141775037", "rbxassetid://117237268224853", "rbxassetid://101661366699612",
+	"rbxassetid://609578817", "rbxassetid://609583077",
+}
+local SNORT = { "rbxassetid://85390195275858" }
+local LAND = { "rbxassetid://9113510182" }
+local HOOF_VOICES = 8 -- only the nearest moving horses get hooves
+local HOOF_RANGE = 90
+local CALL_RANGE = 120
+local lastIdleCall = 0 -- idle snorts and neighs, all horses together: at most one every 2.5 s
+
+task.spawn(function()
+	local list: { Instance } = {} -- Sound instances: bare id strings would be fetched as images
+	for _, pool in { { HOOVES.Trot.id, HOOVES.Gallop.id }, NEIGH, SNORT, LAND } do
+		for _, id in pool do
+			local s = Instance.new("Sound")
+			s.SoundId = id
+			table.insert(list, s)
+		end
+	end
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync(list)
+	end)
+end)
+
+local function call(root: BasePart, pool: { string }, pitch: number, volume: number, range: number)
+	local s = Instance.new("Sound")
+	s.SoundId = pool[math.random(1, #pool)]
+	s.Volume = volume
+	s.PlaybackSpeed = pitch * (0.94 + math.random() * 0.12)
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 10
+	s.RollOffMaxDistance = range
+	s.SoundGroup = SoundService:FindFirstChild("Combat") :: SoundGroup?
+	s.Parent = root
+	s:Play()
+	s.Ended:Once(function()
+		s:Destroy()
+	end)
+	task.delay(5, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+end
+
+local function hoofSound(r: Rig, gait: string): Sound
+	local s = r.hoof[gait]
+	if s then
+		return s
+	end
+	local snd = Instance.new("Sound")
+	snd.Name = "Hooves" .. gait
+	snd.SoundId = HOOVES[gait].id
+	snd.Looped = true
+	snd.Volume = 0
+	snd.RollOffMode = Enum.RollOffMode.InverseTapered
+	snd.RollOffMinDistance = 8
+	snd.RollOffMaxDistance = HOOF_RANGE + 20
+	snd.SoundGroup = SoundService:FindFirstChild("Combat") :: SoundGroup?
+	snd.Parent = r.root
+	r.hoof[gait] = snd
+	return snd
+end
+
+local function silence(r: Rig)
+	for _, snd in r.hoof do
+		snd.Volume = 0
+		if snd.Playing then
+			snd:Stop()
+		end
+	end
+end
+
 -- 0 -> 1 over `up` seconds, held, back to 0 over `down` seconds before `total`
 local function envelope(t: number, total: number, up: number, down: number): number
 	if t < 0 or t > total then
@@ -242,20 +361,109 @@ local function envelope(t: number, total: number, up: number, down: number): num
 	return 1
 end
 
-RunService.PreSimulation:Connect(function()
+RunService.PreSimulation:Connect(function(dt)
 	local now = workspace:GetServerTimeNow()
+	local clock = os.clock()
 	local cam = workspace.CurrentCamera
+	local camPos = if cam then cam.CFrame.Position else Vector3.zero
+
+	-- which horses get hooves: the nearest moving ones
+	local moving = {}
+	for model, r in rigs do
+		local d = (r.root.Position - camPos).Magnitude
+		local v = r.root.AssemblyLinearVelocity
+		if model.Parent and d < HOOF_RANGE and Vector3.new(v.X, 0, v.Z).Magnitude > 0.8 and model:GetAttribute("CState") ~= "Dead" then
+			table.insert(moving, { model = model, d = d })
+		end
+	end
+	table.sort(moving, function(a, b)
+		return a.d < b.d
+	end)
+	local hoofSet: { [Model]: boolean } = {}
+	for i = 1, math.min(HOOF_VOICES, #moving) do
+		hoofSet[moving[i].model] = true
+	end
+
 	for model, r in rigs do
 		if not model.Parent then
 			rigs[model] = nil
 			continue
 		end
-		if cam and (r.root.Position - cam.CFrame.Position).Magnitude > 300 then
+		local dist = (r.root.Position - camPos).Magnitude
+		if cam and dist > 300 then
+			silence(r)
 			continue
 		end
 		local v = r.root.AssemblyLinearVelocity
 		local s = Vector3.new(v.X, 0, v.Z).Magnitude
 		local dead = model:GetAttribute("CState") == "Dead"
+
+		-- airborne: the ground further below than the horse stands
+		local air = false
+		if not dead and r.hum then
+			rayParams.FilterDescendantsInstances = { model }
+			local hit = workspace:Raycast(r.root.Position, Vector3.new(0, -16, 0), rayParams)
+			local stand = (r.hum :: Humanoid).HipHeight + r.root.Size.Y / 2
+			air = hit == nil or hit.Distance > stand + 1.5
+		end
+		if air then
+			r.airT = r.airT or clock
+		elseif r.airT then
+			if clock - r.airT > 0.35 and dist < CALL_RANGE then
+				call(r.root, LAND, 0.6, 0.5, 70)
+			end
+			r.airT = nil
+		end
+		r.airK = math.clamp(r.airK + (if air then dt else -dt) / 0.12, 0, 1)
+
+		-- hooves
+		for gait, def in HOOVES do
+			local want = 0
+			if hoofSet[model] and not air and (if s < 20 then "Trot" else "Gallop") == gait then
+				want = def.volume * math.clamp(s / def.ref, 0.35, 1)
+			end
+			local snd = r.hoof[gait]
+			if want > 0 or snd then
+				snd = hoofSound(r, gait)
+				snd.Volume += (want - snd.Volume) * math.min(1, dt * 6)
+				if want > 0 then
+					snd.PlaybackSpeed = math.clamp(s / def.ref, 0.6, 1.3)
+					if not snd.Playing then
+						snd.TimePosition = math.random() * 2
+						snd:Play()
+					end
+				elseif snd.Volume < 0.01 and snd.Playing then
+					snd:Stop()
+				end
+			end
+		end
+
+		-- calls: rearing and dying neigh; standing near the camera it snorts now and then, galloping it may neigh
+		local rearT = model:GetAttribute("RearT") or 0
+		if rearT ~= r.rearSeen then
+			r.rearSeen = rearT
+			if not dead and dist < CALL_RANGE then
+				call(r.root, NEIGH, 1, 0.6, CALL_RANGE)
+			end
+		end
+		if dead and not r.deadSeen then
+			r.deadSeen = true
+			if dist < CALL_RANGE then
+				call(r.root, NEIGH, 0.8, 0.7, CALL_RANGE)
+			end
+		end
+		if not dead and clock > r.nextCall then
+			r.nextCall = clock + 8 + math.random() * 16
+			if clock - lastIdleCall > 2.5 then
+				if dist < 40 and s < 3 then
+					lastIdleCall = clock
+					call(r.root, SNORT, 1, 0.4, 50)
+				elseif dist < 70 and s > 20 and math.random() < 0.3 then
+					lastIdleCall = clock
+					call(r.root, NEIGH, 1.05, 0.35, 90)
+				end
+			end
+		end
 
 		-- gait
 		if dead then
@@ -287,13 +495,21 @@ RunService.PreSimulation:Connect(function()
 			end
 		end
 
+		-- jump tuck, blended over the gait pose
+		if r.airK > 0 then
+			for m, a in r.joints do
+				m.Transform = m.Transform:Lerp(CFrame.Angles(a, 0, 0), r.airK)
+			end
+		end
+
 		-- rearing / falling, on top of the animated pose (rotations about the hind legs, in the root's space)
 		local M = r.rootMotor
 		if M then
 			local deadK = if dead then math.clamp((now - (model:GetAttribute("CStateT") or now)) / 0.7, 0, 1) else 0
 			local rear = if dead then 0 else envelope(now - (model:GetAttribute("RearT") or -100), Config.Horse.RearTime, 0.35, 0.45)
-			if rear > 0 or deadK > 0 then
-				local tilt = CFrame.Angles(math.rad(38) * rear, 0, math.rad(85) * deadK)
+			local pitch = r.airK * math.clamp(v.Y / 30, -0.6, 1) * math.rad(14) -- nose up rising, down falling
+			if rear > 0 or deadK > 0 or pitch ~= 0 then
+				local tilt = CFrame.Angles(math.rad(38) * rear + pitch, 0, math.rad(85) * deadK)
 				local w = CFrame.new(0, -2.6 * deadK, 0) * REAR_PIVOT * tilt * REAR_PIVOT:Inverse()
 				local base = if dead then CFrame.identity else M.Transform
 				M.Transform = M.C0:Inverse() * w * M.C0 * base
