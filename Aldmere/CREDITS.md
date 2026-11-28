@@ -13,9 +13,12 @@ screen once there is one.
 | Excited Foreign Crowd 2 (SFX) | ProSoundEffects | 9114360476 | `SFX.WarCry`: a formation charges | same |
 | Sword Duel 401 (SFX) | ProSoundEffects | 9119746597 | `BedBlades` loop | same |
 | Foreign Crowd Yelling 2 (SFX) | ProSoundEffects | 9114526505 | `BedShouts` loop | same |
+| Arrow Out Whooshing Pass By 1, 2, 3 (SFX) | ProSoundEffects | 9113166206, 9113166218, 9113166361 | CombatClient `SFX.Bow`: bow shots | same |
+| Crossbow Fire 12 (SFX) | ProSoundEffects | 9114001369 | `SFX.Bolt`: crossbow shots | same |
+| Arrow In And Hit 4, 8 (SFX) | ProSoundEffects | 9113160396, 9113160683 | `SFX.ArrowHit`: arrows, bolts and thrown weapons landing | same |
 
 Notes:
-- The sounds were picked on 2026-11-28 for the battle-sound pass. Swing and arrow sounds are still Roblox's built-in
+- The sounds were picked on 2026-11-28 for the battle-sound pass. Swing, thrust and kick sounds are still Roblox's built-in
   `rbxasset://sounds/` samples.
 - Inserted 2026-11-27 at the user's request ("Find a horse model in the toolbox"). No scripts came with it. Its stray
   test Animation was removed, and its KeyframeSequences were moved to HorseClips and set to loop.

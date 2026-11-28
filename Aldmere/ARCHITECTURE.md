@@ -207,7 +207,11 @@
 - **Battle sound (CombatClient):** all through `SoundService.Combat` (`COMBAT_VOLUME`). One-shots go through
   `voice()`, which drops a sound when its kind is over its `VOICES` limits (count, gap, range); the player's own
   actions always play. Two loops (`BedBlades`, `BedShouts`) follow the amount of fighting near the camera; a formation
-  ordered to Charge raises a war cry. Asset ids in CREDITS.md.
+  ordered to Charge raises a war cry. Asset ids in CREDITS.md. `START` gives a start time per sound id for samples with a
+  lead-in (the arrow ones).
+- **Enemy cavalry:** waits at a reserve point beside its infantry when it has nothing to charge; rescues its archers
+  by charging the formation attacking them; goes for the player's cavalry first when that is at least half its size.
+  NPC riders rein in when the target is well off to the side, since horses turn tight only when slow.
 - **Commander test hook:** `ServerStorage.BattleDebug:Invoke(verb, ...)` (Studio only): Start, State, Kill, Ammo,
   Order, Arrange, Place. See the comment above it in BattleService.
 - **Battle tests:** `workspace:SetAttribute("CommanderPaused", true)` stops the enemy commander so layouts can be

@@ -657,7 +657,10 @@ local SFX = {
 	Heavy = { "rbxassetid://9113224751" }, -- axe clang: shield breaks
 	Swing = { "rbxasset://sounds/swordslash.wav" },
 	Thrust = { "rbxasset://sounds/swordlunge.wav" },
-	Thud = { "rbxasset://sounds/swordlunge.wav" },
+	Thud = { "rbxasset://sounds/swordlunge.wav" }, -- kicks
+	Bow = { "rbxassetid://9113166206", "rbxassetid://9113166218", "rbxassetid://9113166361" }, -- arrow launch whooshes
+	Bolt = { "rbxassetid://9114001369" }, -- crossbow fire
+	ArrowHit = { "rbxassetid://9113160396", "rbxassetid://9113160683" }, -- arrow thunks
 	Yell = { -- male yells, grunts and death cries
 		"rbxassetid://9125650883", "rbxassetid://9125651079", "rbxassetid://9125652466", "rbxassetid://9125652443",
 		"rbxassetid://9125652432", "rbxassetid://9125651364", "rbxassetid://9125652666", "rbxassetid://9125652949",
@@ -665,13 +668,18 @@ local SFX = {
 	},
 	WarCry = { "rbxassetid://9114360476" }, -- group of men shouting: a formation charges
 }
+-- where to start a sample (seconds): the arrow samples have a lead-in before the whoosh or the thunk
+local START = {
+	["rbxassetid://9113166206"] = 0.8, ["rbxassetid://9113166218"] = 0.8, ["rbxassetid://9113166361"] = 0.8,
+	["rbxassetid://9113160396"] = 0.58, ["rbxassetid://9113160683"] = 0.6,
+}
 -- per kind: most at once, least time between two, farthest from the camera, volume
 local VOICES = {
 	Clash = { max = 4, gap = 0.08, range = 110, volume = 0.45 }, -- far clashes still sound, just quietly (roll-off)
 	Heavy = { max = 2, gap = 0.2, range = 80, volume = 0.6 },
 	Swing = { max = 2, gap = 0.3, range = 25, volume = 0.22 }, -- a few swings close by; the player's own always
 	Shot = { max = 2, gap = 0.15, range = 45, volume = 0.25 },
-	Thud = { max = 2, gap = 0.15, range = 35, volume = 0.25 },
+	Thud = { max = 2, gap = 0.15, range = 45, volume = 0.3 },
 	Yell = { max = 2, gap = 0.35, range = 90, volume = 0.5 },
 	WarCry = { max = 2, gap = 3, range = 160, volume = 0.8 },
 }
@@ -714,7 +722,9 @@ local function voice(kind: string, pool: { string }, pos: Vector3, pitch: number
 	a.WorldPosition = pos
 	a.Parent = workspace.Terrain
 	local s = Instance.new("Sound")
-	s.SoundId = pool[math.random(1, #pool)]
+	local id = pool[math.random(1, #pool)]
+	s.SoundId = id
+	s.TimePosition = START[id] or 0
 	s.Volume = v.volume * (loud or 1)
 	s.PlaybackSpeed = (pitch or 1) * (0.92 + math.random() * 0.16)
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
@@ -959,7 +969,7 @@ Fx.OnClientEvent:Connect(function(kind: string, pos: any, a: any, b: any, c: any
 	elseif kind == "ShotEnd" then
 		endFlight(pos, a, b, c)
 		if a then
-			voice("Thud", SFX.Thud, a, 0.9 + math.random() * 0.3)
+			voice("Thud", SFX.ArrowHit, a, 0.9 + math.random() * 0.2)
 		end
 		return
 	end
@@ -973,7 +983,8 @@ Fx.OnClientEvent:Connect(function(kind: string, pos: any, a: any, b: any, c: any
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local mine = root ~= nil and typeof(pos) == "Vector3" and (pos - root.Position).Magnitude < 6
 	if kind == "Loose" then
-		voice("Shot", if a == "Throw" then SFX.Swing else SFX.Thrust, pos, if a == "Bow" then 1.7 elseif a == "Crossbow" then 1.3 else 1, nil, mine)
+		local pool = if a == "Bow" then SFX.Bow elseif a == "Crossbow" then SFX.Bolt else SFX.Swing
+		voice("Shot", pool, pos, if a == "Throw" then 0.8 else 1, nil, mine)
 	elseif kind == "Kick" then
 		sparks(pos, Color3.fromRGB(200, 190, 170), 8, 8)
 		voice("Thud", SFX.Thud, pos, 0.6, 1.4, mine)

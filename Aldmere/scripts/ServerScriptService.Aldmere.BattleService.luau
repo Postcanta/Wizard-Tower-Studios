@@ -477,12 +477,15 @@ local function cavalryStep(s, t, now: number)
 	local fwd = flat(hroot.CFrame.LookVector).Unit
 	local err = if dist > 0.1 then math.atan2(fwd:Cross(to.Unit).Y, fwd:Dot(to.Unit)) else 0 -- + = target on the left
 	local steer = math.clamp(-err * 2, -1, 1)
+	-- a horse turns tight only when slow: rein in when the target is well off to the side, or two riders chasing each
+	-- other at a gallop just circle for ever
+	local throttle = if math.abs(err) > 1.2 then 0.4 elseif math.abs(err) > 0.6 then 0.7 else 1
 	if s.passUntil and now < s.passUntil then
-		steer = 0 -- riding through after a pass
+		steer, throttle = 0, 1 -- riding through after a pass
 	elseif dist < 6 then
 		s.passUntil = now + 1.4
 	end
-	MountService.Drive(c, { 1, steer })
+	MountService.Drive(c, { throttle, steer })
 	MountService.Aim(c, to)
 	local speed = flat(hroot.AssemblyLinearVelocity).Magnitude
 	if c.weapon.couchDamage then
@@ -660,8 +663,9 @@ end
 --   Archers: loose order against archers; walk up to bow range when attacking, hold when defending; fall back behind
 --   their infantry when enemies get close; join the melee when most are out of arrows.
 --   Cavalry: waits until the infantry lines are within 70 studs (or 12 s), then rides round a flank and charges the
---   enemy archers, else their cavalry, else their infantry once it is fighting or isn't braced; rides back to rescue
---   its own archers.
+--   enemy cavalry if it is at least half as many, else their archers, else their cavalry, else their infantry once it is fighting or isn't braced; rides back to rescue
+--   its own archers (charging the formation that attacks them). With nothing to charge it waits beside its infantry
+--   (the reserve point), not wherever its last charge ended.
 -- Each B formation's folder carries an "Intent" attribute and the battle folder "EnemyPosture" (for testing; the HUD
 -- doesn't show them).
 local function strengthOf(fs): number
@@ -762,13 +766,22 @@ local function commanderTick(now: number)
 		local cavD = if thCav and (theirs[3].count or 0) >= 2 then flat(thCav - myInf).Magnitude else math.huge
 		-- brace when their cavalry itself rides at us (not when our own advance closes the gap): from 110 studs, since a
 		-- gallop covers 60 in about two commander ticks; stay braced while charging riders are close
-		local cavRiding = false
-		if thCav and cmd.prevThCav and cavD < 110 then
-			cavRiding = (thCav - cmd.prevThCav):Dot(flat(myInf - thCav).Unit) > 3
-		end
-		cmd.prevThCav = thCav
-		if cavRiding or (cavD < 50 and theirs[3].order == "Charge") then
+		-- (closing by more than 8 studs a tick: riders circling in a fight nearby wobble their middle about but don't close)
+		local cavRiding = cmd.prevCavD ~= nil and cavD < 110 and cmd.prevCavD - cavD > 8
+		cmd.prevCavD = if cavD < math.huge then cavD else nil
+		-- stay braced only while charging riders are on the infantry itself: riders fighting our archers behind it
+		-- shouldn't pin it in a square under their arrows
+		if (cavRiding or (cavD < 30 and theirs[3].order == "Charge")) and now > (cmd.braceBan or 0) then
+			if (cmd.bracedUntil or 0) <= now then
+				cmd.braceStart = now
+			end
 			cmd.bracedUntil = now + 5
+			-- a square is a sitting target for archers: after 12 s of it against an army with archers, give it up for
+			-- 20 s (riders circling nearby could otherwise pin the infantry under their arrows for the whole battle)
+			if theirArchers >= 3 and now - cmd.braceStart > 12 then
+				cmd.braceBan = now + 20
+				cmd.bracedUntil = now
+			end
 		end
 		if inf.order == "Charge" then
 			intent(inf, "Charge")
@@ -842,26 +855,67 @@ local function commanderTick(now: number)
 	-- Cavalry ----------------------------------------------------------------------------
 	local cav = mine[3]
 	if myCav then
-		local archThreat = false
-		if myArch then
-			archThreat = nearestFoeOfB(myArch) < 20
+		-- where the cavalry waits: beside and a little behind its own infantry, on the side it already is
+		local function reserve(): (Vector3, Vector3)
+			local anchor = myInf or myArch or myCav
+			local fwd = flat(thAny - anchor)
+			fwd = if fwd.Magnitude > 1 then fwd.Unit else Vector3.new(0, 0, 1)
+			local right = fwd:Cross(Vector3.yAxis)
+			local side = if (myCav - anchor):Dot(right) >= 0 then 1 else -1
+			return anchor - fwd * 12 + right * side * 30, fwd
 		end
-		if archThreat and cmd.cav ~= "Rescue" then
+		local function toReserve(why: string)
+			local rp, fwd = reserve()
+			if flat(myCav - rp).Magnitude > 20 and now - (cmd.cavMove or 0) > 3 then
+				cmd.cavMove = now
+				setOrder(cav, "Move", rp)
+				cav.facing = fwd -- face the enemy, not the way back
+			end
+			intent(cav, why)
+		end
+
+		-- the enemy formation with a soldier nearest our archers, and that distance
+		local threatF, threatD = nil, math.huge
+		if myArch then
+			for _, ef in theirs do
+				for _, es in ef.soldiers do
+					if alive(es.c) then
+						local d = flat(es.c.root.Position - myArch).Magnitude
+						if d < threatD then
+							threatF, threatD = ef, d
+						end
+					end
+				end
+			end
+		end
+		-- a rescue starts when an enemy is within 20 of the archers and lasts while one is within 45 (riders making passes
+		-- through the archers leave and come back), ending 6 s after the last one left
+		local foeNear = if myArch then nearestFoeOfB(myArch) else math.huge
+		local archThreat = math.min(threatD, foeNear) < (if cmd.cav == "Rescue" then 45 else 20)
+		if archThreat then
+			cmd.threatSeen = now
+		end
+		if archThreat and (cmd.cav ~= "Rescue" or (threatF and cav.focus ~= threatF and threatD < 45)) then
 			cmd.cav, cmd.since = "Rescue", now
-			setOrder(cav, "Charge", nil, if thCav and flat(thCav - myArch).Magnitude < 30 then theirs[3] else nil)
+			-- go for whoever is attacking the archers, not the nearest enemy anywhere (which rode them into the main line)
+			setOrder(cav, "Charge", nil, if threatD < 45 then threatF else nil)
 			intent(cav, "Rescue the archers")
-		elseif cmd.cav == "Rescue" and not archThreat and now - cmd.since > 8 then
-			cmd.cav = "Wait"
-			setOrder(cav, "Hold")
+		elseif cmd.cav == "Rescue" and not archThreat and now - (cmd.threatSeen or 0) > 6 then
+			cmd.cav, cmd.since = "Wait", now
+			cmd.cavMove = 0
+			toReserve("Back from the rescue")
 		end
 
 		if cmd.cav == "Wait" then
 			local linesClose = myInf and thInf and flat(thInf - myInf).Magnitude < 70
 			if linesClose or now - battle.started > 12 then
 				local target
-				if theirArchers >= 2 then
+				local theirRiders = theirs[3].count or 0
+				if theirRiders >= math.max(2, (cav.count or 0) * 0.5) then
+					target = theirs[3] -- a real cavalry force first: left alone it rides down our archers
+				elseif theirArchers >= 2 then
 					target = theirs[2]
-				elseif (theirs[3].count or 0) >= 1 then
+				elseif theirRiders >= 1 then
 					target = theirs[3]
 				elseif (theirs[1].count or 0) > 0 and (engagedCount(theirs[1]) >= 3 or not BRACED[theirs[1].arrangement]) then
 					target = theirs[1]
@@ -879,16 +933,17 @@ local function commanderTick(now: number)
 					cav.flanking = true
 					intent(cav, "Flank: " .. Troops.FormationNames[target.index])
 				else
-					intent(cav, "Wait: their infantry is braced")
+					toReserve("Wait: their infantry is braced")
 				end
 			else
-				intent(cav, "Wait")
+				toReserve("Wait")
 			end
 		elseif cmd.cav == "Flank" then
 			local tc = centroid(cmd.target)
 			if not tc then
-				cmd.cav = "Wait"
-				setOrder(cav, "Hold")
+				cmd.cav, cmd.since = "Wait", now
+				cmd.cavMove = 0
+				toReserve("Wait")
 			elseif flat(myCav - cmd.flankPoint).Magnitude < 18 or flat(myCav - tc).Magnitude < 30 or now - cmd.since > 12 then
 				cmd.cav, cmd.since = "Charge", now
 				setOrder(cav, "Charge", nil, cmd.target)
@@ -896,8 +951,9 @@ local function commanderTick(now: number)
 			end
 		elseif cmd.cav == "Charge" then
 			if (cmd.target.count or 0) == 0 then
-				cmd.cav = "Wait" -- that formation is gone: choose the next
-				setOrder(cav, "Hold")
+				cmd.cav, cmd.since = "Wait", now -- that formation is gone: choose the next (or ride back to the reserve)
+				cmd.cavMove = 0
+				toReserve("Wait")
 			end
 		end
 	end
