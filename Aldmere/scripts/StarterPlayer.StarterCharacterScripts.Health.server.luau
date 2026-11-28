@@ -1,0 +1,2 @@
+-- Replaces Roblox's default "Health" script so characters don't regenerate in battle.
+-- Healing comes from game systems (medicine skill, resting in settlements) instead.
