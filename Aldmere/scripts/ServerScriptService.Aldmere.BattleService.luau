@@ -235,13 +235,19 @@ local function setArrangement(f, arr: string)
 	f.folder:SetAttribute("Arrangement", arr)
 end
 
--- Shield wall: shield-bearers of this formation keep their shields up and hold the line.
+-- Braced formations hold their places: a shield wall's shield-bearers, and every foot soldier with a melee weapon in a
+-- square or circle (bracing against cavalry). They keep shields up and fight only what reaches them.
+local HOLDS_PLACE = { Square = true, Circle = true }
 local function walled(s): boolean
-	return s.formation.arrangement == "ShieldWall" and s.c.shield ~= nil and s.c.horse == nil and not (s.c.weapon and s.c.weapon.ranged)
+	local arr = s.formation.arrangement
+	if s.c.horse ~= nil or (s.c.weapon and s.c.weapon.ranged) then
+		return false
+	end
+	return HOLDS_PLACE[arr] or (arr == "ShieldWall" and s.c.shield ~= nil)
 end
 
 local function raiseShield(c)
-	if c.state == "Idle" or c.state == "Recover" then
+	if c.shield and (c.state == "Idle" or c.state == "Recover") then
 		CombatService.Block(c, "Thrust")
 	end
 end
@@ -384,11 +390,14 @@ local function meleeStep(s, t, dist: number, now: number)
 	if walled(s) and s.formation.order ~= "Charge" then
 		-- the wall doesn't chase: shields up, strike only at whoever is within reach, slowly, then cover again
 		if dist <= reach + 0.5 and now >= (s.nextAttack or 0) and (c.state == "Block" or c.state == "Idle") then
-			CombatService.Unblock(c)
+			if c.state == "Block" then
+				CombatService.Unblock(c)
+			end
 			local dirs = c.weapon.dirs
 			local hold = rng:NextNumber(0.25, 0.45)
 			attackAfter(c, dirs[rng:NextInteger(1, #dirs)], hold)
-			s.nextAttack = now + hold + rng:NextNumber(1.1, 2.0)
+			-- shield-bearers cover again for a while; spearmen without a shield strike again sooner
+			s.nextAttack = now + hold + (if c.shield then rng:NextNumber(1.1, 2.0) else rng:NextNumber(0.4, 0.9))
 		else
 			raiseShield(c)
 		end
@@ -659,11 +668,11 @@ local function strengthOf(fs): number
 	return (fs[1].count or 0) + (fs[2].count or 0) + 2 * (fs[3].count or 0)
 end
 
--- nearest living enemy of side B (the player included) to p: distance and position
-local function nearestFoeOfB(p: Vector3): (number, Vector3?)
+-- nearest living enemy of side B (the player included) to p: distance and position. footOnly skips riders.
+local function nearestFoeOfB(p: Vector3, footOnly: boolean?): (number, Vector3?)
 	local best, at = math.huge, nil
 	for _, e in battle.combatA do
-		if alive(e) then
+		if alive(e) and not (footOnly and e.horse) then
 			local d = flat(e.root.Position - p).Magnitude
 			if d < best then
 				best, at = d, e.root.Position
@@ -673,12 +682,12 @@ local function nearestFoeOfB(p: Vector3): (number, Vector3?)
 	return best, at
 end
 
--- soldiers of f in melee right now (their current target within 8 studs)
-local function engagedCount(f): number
+-- soldiers of f in melee right now (their current target within 8 studs). footOnly: only against enemies on foot.
+local function engagedCount(f, footOnly: boolean?): number
 	local n = 0
 	for _, sd in f.soldiers do
 		local t = sd.target
-		if t and alive(sd.c) and alive(t) and flat(t.root.Position - sd.c.root.Position).Magnitude < 8 then
+		if t and alive(sd.c) and alive(t) and not (footOnly and t.horse) and flat(t.root.Position - sd.c.root.Position).Magnitude < 8 then
 			n += 1
 		end
 	end
@@ -747,17 +756,26 @@ local function commanderTick(now: number)
 	-- Infantry ---------------------------------------------------------------------------
 	local inf = mine[1]
 	if myInf then
-		local foeD = nearestFoeOfB(myInf)
-		local engaged = engagedCount(inf)
+		-- only enemies on foot count as meeting the enemy: riders hitting a braced square shouldn't break it into a chase
+		local foeD = nearestFoeOfB(myInf, true)
+		local engaged = engagedCount(inf, true)
 		local cavD = if thCav and (theirs[3].count or 0) >= 2 then flat(thCav - myInf).Magnitude else math.huge
-		local cavComing = cavD < 60 and cavD < (cmd.prevCavD or math.huge) - 1
-		cmd.prevCavD = cavD
+		-- brace when their cavalry itself rides at us (not when our own advance closes the gap): from 110 studs, since a
+		-- gallop covers 60 in about two commander ticks; stay braced while charging riders are close
+		local cavRiding = false
+		if thCav and cmd.prevThCav and cavD < 110 then
+			cavRiding = (thCav - cmd.prevThCav):Dot(flat(myInf - thCav).Unit) > 3
+		end
+		cmd.prevThCav = thCav
+		if cavRiding or (cavD < 50 and theirs[3].order == "Charge") then
+			cmd.bracedUntil = now + 5
+		end
 		if inf.order == "Charge" then
 			intent(inf, "Charge")
 		elseif engaged >= 3 or foeD < 10 then
 			setOrder(inf, "Charge", nil, if thInf and flat(thInf - myInf).Magnitude < 35 then theirs[1] else nil)
 			intent(inf, "Charge")
-		elseif cavComing and engaged == 0 then
+		elseif (cmd.bracedUntil or 0) > now then
 			setArrangement(inf, if (inf.count or 0) >= 12 then "Square" else "Circle")
 			if inf.order ~= "Hold" then
 				setOrder(inf, "Hold")
@@ -1195,5 +1213,84 @@ local function banner(name: string, armyName: string, pos: Vector3, color: Color
 end
 banner("War Banner (small battle)", "Small", Vector3.new(18, 0, 12), Troops.Sides.A.color)
 banner("War Banner (large battle)", "Large", Vector3.new(26, 0, 12), Troops.Sides.B.color)
+
+-- Studio-only test hook for battle tests (the commander cases), e.g.
+-- ServerStorage.BattleDebug:Invoke("Kill", "B", 1, 10)   -- kill 10 of side B's infantry
+-- Verbs: Start(armyName), State, Kill(side, index, n), Ammo(side, index, n), Order(side, index, order, point?),
+-- Arrange(side, index, arrangement), Place(side, index, centre) (moves that formation's soldiers there at once).
+if RunService:IsStudio() then
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "BattleDebug"
+	hook.OnInvoke = function(verb: string, side: any, index: any, a: any, b: any)
+		if verb == "Start" then
+			local player = Players:GetPlayers()[1]
+			return player and BattleService.Start(player, side)
+		end
+		if not battle then
+			return nil
+		end
+		local f = if side then battle.formations[side][index] else nil
+		if verb == "State" then
+			local out = {
+				posture = battle.cmd and battle.cmd.posture,
+				cav = battle.cmd and battle.cmd.cav,
+				result = battle.result,
+				t = os.clock() - battle.started,
+			}
+			for _, sd in { "A", "B" } do
+				for i, fm in battle.formations[sd] do
+					local ce = centroid(fm)
+					local n = 0
+					for _, s in fm.soldiers do
+						if alive(s.c) then
+							n += 1
+						end
+					end
+					out[sd .. i] = string.format("%d %s %s eng=%d ammo=%.2f at=%s | %s", n, fm.order or "-", fm.arrangement,
+						engagedCount(fm), ammoShare(fm), if ce then string.format("%.0f,%.0f", ce.X, ce.Z) else "-",
+						fm.folder:GetAttribute("Intent") or "")
+				end
+			end
+			return out
+		elseif verb == "Kill" then
+			local k = 0
+			for _, s in f.soldiers do
+				if k >= a then
+					break
+				end
+				if alive(s.c) then
+					s.c.humanoid.Health = 0
+					k += 1
+				end
+			end
+			return k
+		elseif verb == "Ammo" then
+			for _, s in f.soldiers do
+				if s.c.ammo and s.c.ammo[1] ~= nil then
+					s.c.ammo[1] = a
+				end
+			end
+			return true
+		elseif verb == "Order" then
+			setOrder(f, a, b)
+			return true
+		elseif verb == "Arrange" then
+			setArrangement(f, a)
+			return true
+		elseif verb == "Place" then
+			local shift = flat(a - (centroid(f) or a))
+			f.center += shift
+			for _, s in f.soldiers do
+				if alive(s.c) then
+					local model = if s.c.horse then s.c.horse.model else s.c.model
+					model:PivotTo(model:GetPivot() + shift)
+				end
+			end
+			return true
+		end
+		return nil
+	end
+	hook.Parent = game:GetService("ServerStorage")
+end
 
 return BattleService

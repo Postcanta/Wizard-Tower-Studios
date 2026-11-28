@@ -646,25 +646,165 @@ end)
 
 -- Effects -----------------------------------------------------------------------
 
-local SOUNDS = {
-	Whoosh = "rbxasset://sounds/swordslash.wav",
-	Thrust = "rbxasset://sounds/swordlunge.wav",
-	Clash = "rbxasset://sounds/unsheath.wav",
-	Thud = "rbxasset://sounds/swordlunge.wav",
+-- Sound: a battle should sound like metal clashing, a few swings and men yelling, not a wall of noise.
+-- Every one-shot goes through voice(), which drops it when that kind already has enough sounds playing, started one
+-- too recently, or is too far from the camera. Two quiet loops (blades and shouting) swell with the fighting nearby.
+-- All of it plays through SoundService.Combat, so COMBAT_VOLUME is the one master volume.
+-- Sounds: Pro Sound Effects library on the Creator Store (licensed by Roblox for all experiences); see CREDITS.md.
+local COMBAT_VOLUME = 0.55
+local SFX = {
+	Clash = { "rbxassetid://9119747120", "rbxassetid://9119747138", "rbxassetid://9116653976" }, -- sword impacts, metal hits
+	Heavy = { "rbxassetid://9113224751" }, -- axe clang: shield breaks
+	Swing = { "rbxasset://sounds/swordslash.wav" },
+	Thrust = { "rbxasset://sounds/swordlunge.wav" },
+	Thud = { "rbxasset://sounds/swordlunge.wav" },
+	Yell = { -- male yells, grunts and death cries
+		"rbxassetid://9125650883", "rbxassetid://9125651079", "rbxassetid://9125652466", "rbxassetid://9125652443",
+		"rbxassetid://9125652432", "rbxassetid://9125651364", "rbxassetid://9125652666", "rbxassetid://9125652949",
+		"rbxassetid://9125653559", "rbxassetid://9120415730", "rbxassetid://9120415873", "rbxassetid://9120415958",
+	},
+	WarCry = { "rbxassetid://9114360476" }, -- group of men shouting: a formation charges
+}
+-- per kind: most at once, least time between two, farthest from the camera, volume
+local VOICES = {
+	Clash = { max = 4, gap = 0.08, range = 110, volume = 0.45 }, -- far clashes still sound, just quietly (roll-off)
+	Heavy = { max = 2, gap = 0.2, range = 80, volume = 0.6 },
+	Swing = { max = 2, gap = 0.3, range = 25, volume = 0.22 }, -- a few swings close by; the player's own always
+	Shot = { max = 2, gap = 0.15, range = 45, volume = 0.25 },
+	Thud = { max = 2, gap = 0.15, range = 35, volume = 0.25 },
+	Yell = { max = 2, gap = 0.35, range = 90, volume = 0.5 },
+	WarCry = { max = 2, gap = 3, range = 160, volume = 0.8 },
+}
+local BEDS = {
+	Blades = { id = "rbxassetid://9119746597", volume = 0.22 }, -- sword duel foley, looped
+	Shouts = { id = "rbxassetid://9114526505", volume = 0.3 }, -- crowd of men yelling, fighting, in pain
 }
 
-local function playSound(id: string, pos: Vector3, volume: number, pitch: number)
+local SoundService = game:GetService("SoundService")
+local combatGroup = SoundService:FindFirstChild("Combat") :: SoundGroup?
+if not combatGroup then
+	local g = Instance.new("SoundGroup")
+	g.Name = "Combat"
+	g.Parent = SoundService
+	combatGroup = g
+end
+(combatGroup :: SoundGroup).Volume = COMBAT_VOLUME
+
+local playing: { [string]: number } = {}
+local lastStart: { [string]: number } = {}
+
+local function camPos(): Vector3
+	local cam = workspace.CurrentCamera
+	return if cam then cam.CFrame.Position else Vector3.zero
+end
+
+-- play one sound of kind at pos (pool: the SFX list to pick from); returns whether it played
+local function voice(kind: string, pool: { string }, pos: Vector3, pitch: number?, loud: number?, force: boolean?): boolean
+	local v = VOICES[kind]
+	local now = os.clock()
+	local n = playing[kind] or 0
+	if not force then
+		if n >= v.max or now - (lastStart[kind] or 0) < v.gap or (pos - camPos()).Magnitude > v.range then
+			return false
+		end
+	end
+	playing[kind] = n + 1
+	lastStart[kind] = now
 	local a = Instance.new("Attachment")
 	a.WorldPosition = pos
 	a.Parent = workspace.Terrain
 	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = volume
-	s.PlaybackSpeed = pitch
-	s.RollOffMaxDistance = 120
+	s.SoundId = pool[math.random(1, #pool)]
+	s.Volume = v.volume * (loud or 1)
+	s.PlaybackSpeed = (pitch or 1) * (0.92 + math.random() * 0.16)
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 8
+	s.RollOffMaxDistance = v.range + 30
+	s.SoundGroup = combatGroup
 	s.Parent = a
 	s:Play()
-	Debris:AddItem(a, 2)
+	local done = false
+	local function finish()
+		if not done then
+			done = true
+			playing[kind] = math.max(0, (playing[kind] or 1) - 1)
+			a:Destroy()
+		end
+	end
+	s.Ended:Once(finish)
+	task.delay(4, finish) -- in case it never loads or never ends
+	return true
+end
+
+-- how much fighting is near the camera: each clash or hit adds 1, fading over a few seconds
+local heat = 0
+local lastFight: Vector3? = nil
+local function fight(pos: Vector3)
+	if (pos - camPos()).Magnitude < 110 then
+		heat += 1
+		lastFight = pos
+	end
+end
+
+local beds: { [string]: Sound } = {}
+for name, b in BEDS do
+	local s = Instance.new("Sound")
+	s.Name = "Bed" .. name
+	s.SoundId = b.id
+	s.Looped = true
+	s.Volume = 0
+	s.SoundGroup = combatGroup
+	s.Parent = SoundService
+	beds[name] = s
+end
+local yellClock = 0
+RunService.Heartbeat:Connect(function(dt)
+	heat *= math.exp(-dt / 3)
+	local level = math.clamp(heat / 14, 0, 1) -- about 14 clashes in the last few seconds = a full melee
+	for name, s in beds do
+		local target = BEDS[name].volume * level
+		s.Volume += (target - s.Volume) * math.min(1, dt * 1.5)
+		if target > 0.005 and not s.Playing then
+			s.TimePosition = math.random() * 4
+			s:Play()
+		elseif s.Volume < 0.003 and target <= 0.005 and s.Playing then
+			s:Stop()
+		end
+	end
+	-- now and then a man shouts somewhere in the fight
+	yellClock += dt
+	if yellClock >= 0.5 then
+		yellClock = 0
+		if lastFight and math.random() < level * 0.35 then
+			voice("Yell", SFX.Yell, lastFight + Vector3.new(math.random(-6, 6), 0, math.random(-6, 6)), 1, 0.8)
+		end
+	end
+end)
+
+-- war cry when a formation (either side) is ordered to charge
+local function watchFormation(f: Instance)
+	f:GetAttributeChangedSignal("Order"):Connect(function()
+		local center = f:GetAttribute("Center")
+		if f:GetAttribute("Order") == "Charge" and typeof(center) == "Vector3" and (f:GetAttribute("Count") or 1) > 2 then
+			voice("WarCry", SFX.WarCry, center, 0.95 + math.random() * 0.1)
+		end
+	end)
+end
+local function watchBattle(b: Instance)
+	if b.Name ~= "Battle" then
+		return
+	end
+	local forms = b:WaitForChild("Formations", 5)
+	if forms then
+		for _, f in forms:GetChildren() do
+			watchFormation(f)
+		end
+		forms.ChildAdded:Connect(watchFormation)
+	end
+end
+workspace.ChildAdded:Connect(watchBattle)
+if workspace:FindFirstChild("Battle") then
+	task.spawn(watchBattle, workspace.Battle)
 end
 
 local function sparks(pos: Vector3, color: Color3, count: number, speed: number)
@@ -819,7 +959,7 @@ Fx.OnClientEvent:Connect(function(kind: string, pos: any, a: any, b: any, c: any
 	elseif kind == "ShotEnd" then
 		endFlight(pos, a, b, c)
 		if a then
-			playSound(SOUNDS.Thud, a, 0.5, 0.9 + math.random() * 0.3)
+			voice("Thud", SFX.Thud, a, 0.9 + math.random() * 0.3)
 		end
 		return
 	end
@@ -829,30 +969,41 @@ Fx.OnClientEvent:Connect(function(kind: string, pos: any, a: any, b: any, c: any
 	if camDist > 110 then
 		return
 	end
+	-- the player's own actions always sound, whatever else is playing
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local mine = root ~= nil and typeof(pos) == "Vector3" and (pos - root.Position).Magnitude < 6
 	if kind == "Loose" then
-		playSound(if a == "Throw" then SOUNDS.Whoosh else SOUNDS.Thrust, pos, 0.5, if a == "Bow" then 1.7 elseif a == "Crossbow" then 1.3 else 1)
+		voice("Shot", if a == "Throw" then SFX.Swing else SFX.Thrust, pos, if a == "Bow" then 1.7 elseif a == "Crossbow" then 1.3 else 1, nil, mine)
 	elseif kind == "Kick" then
 		sparks(pos, Color3.fromRGB(200, 190, 170), 8, 8)
-		playSound(SOUNDS.Clash, pos, 0.6, 0.4)
+		voice("Thud", SFX.Thud, pos, 0.6, 1.4, mine)
 	elseif kind == "ShieldBreak" then
 		sparks(pos, Color3.fromRGB(150, 100, 60), 40, 18)
-		playSound(SOUNDS.Clash, pos, 1, 0.35)
+		voice("Heavy", SFX.Heavy, pos, 0.9, nil, mine)
+		fight(pos)
 	elseif kind == "Whoosh" then
-		playSound(a and SOUNDS.Thrust or SOUNDS.Whoosh, pos, 0.5, 0.9 + math.random() * 0.25)
+		voice("Swing", if a then SFX.Thrust else SFX.Swing, pos, 0.95, nil, mine)
 	elseif kind == "Hit" then
 		sparks(pos, Color3.fromRGB(255, 200, 120), 14, 14)
-		playSound(SOUNDS.Clash, pos, 0.7, 0.55)
+		voice("Clash", SFX.Clash, pos, 0.75, 0.8, mine) -- a blade on armour or flesh: lower, duller
+		if math.random() < 0.3 then
+			voice("Yell", SFX.Yell, pos, 1, nil, mine)
+		end
+		fight(pos)
 		if camDist < 40 then
 			damageNumber(pos, a)
 		end
 	elseif kind == "Block" then
 		sparks(pos, Color3.fromRGB(255, 255, 230), 20, 20)
-		playSound(SOUNDS.Clash, pos, 0.9, 1.1)
+		voice("Clash", SFX.Clash, pos, 1.1, nil, mine)
+		fight(pos)
 	elseif kind == "Shield" then
 		sparks(pos, Color3.fromRGB(220, 180, 120), 10, 10)
-		playSound(SOUNDS.Clash, pos, 0.8, 0.75)
+		voice("Clash", SFX.Clash, pos, 0.85, 0.9, mine)
+		fight(pos)
 	elseif kind == "Parry" then
 		sparks(pos, Color3.fromRGB(160, 220, 255), 40, 28)
-		playSound(SOUNDS.Clash, pos, 1, 1.35)
+		voice("Clash", SFX.Clash, pos, 1.25, 1.1, mine)
+		fight(pos)
 	end
 end)

@@ -204,6 +204,12 @@
   the harness saves the result to a file you can parse (used for the snapshot on 2026-11-27).
   The tool cuts results off at 100,000 characters, so split the scripts into batches of about 65,000 characters of
   source and pad each result to about 99,500 (done this way on 2026-11-28).
+- **Battle sound (CombatClient):** all through `SoundService.Combat` (`COMBAT_VOLUME`). One-shots go through
+  `voice()`, which drops a sound when its kind is over its `VOICES` limits (count, gap, range); the player's own
+  actions always play. Two loops (`BedBlades`, `BedShouts`) follow the amount of fighting near the camera; a formation
+  ordered to Charge raises a war cry. Asset ids in CREDITS.md.
+- **Commander test hook:** `ServerStorage.BattleDebug:Invoke(verb, ...)` (Studio only): Start, State, Kill, Ammo,
+  Order, Arrange, Place. See the comment above it in BattleService.
 - **Battle tests:** `workspace:SetAttribute("CommanderPaused", true)` stops the enemy commander so layouts can be
   measured. Formation layouts can be checked without a playtest by requiring a temporary ModuleScript built from
   BattleService's `slotLocal` source.
