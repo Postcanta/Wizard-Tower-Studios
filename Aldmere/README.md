@@ -4,6 +4,8 @@ Aldmere is a Roblox place (placeId 95295199570054, universe 10778922699): a medi
 set in an original world. Studio is the source of truth. This folder holds design decisions and UI references.
 
 - `DECISIONS.md`: the locked design decisions (modes, combat rules, platforms, monetization)
+- `WORLD.md`: the world and cultures: the continent, the six cultures and seven kingdoms, the low-fantasy layer, minor powers
+- `TROOPS.md`: the six culture troop trees (5 tiers plus a noble line, 83 troops) and the new gear they need
 - `ui-references/`: the user's UI reference sets. Each folder has the images plus a `SPEC.md` (flow, fields, open questions).
   The references are for function and layout only. The visuals, names and emblems must be original.
   - `01-main-menu-flow/`: main menu, saved games, loading, intro animatic, culture pick, sandbox start, advanced

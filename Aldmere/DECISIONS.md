@@ -46,3 +46,43 @@ Decisions (2026-11-26):
 
   Each class gets several tiers or variants per culture.
 - **Horses in stage 1:** couched lances, rearing and horse armor (barding) are all in.
+
+## World and cultures (decided 2026-11-28)
+The full proposal is in WORLD.md. The user locked these:
+- **Tone:** grounded medieval with low-fantasy hints. No spellcasting and no magic in battle.
+- **Six playable cultures**, each a blend of real-world influences: Frankish + Iberian, Byzantine + Persian,
+  Norse + Gaelic, Mongol/Turkic + Magyar, Arab/Berber + Mali, Slavic + Welsh/Celtic.
+- **Geography:** one continent around an inland sea, with coasts and a few islands.
+- **"Aldmere" is the inland sea**, and the game is named after it.
+- **Uncanny touches:** ruins of a lost people, omens and relics, rare strange beasts, haunted places (all hints, never proven magic).
+- **About 30 towns and castles at launch**, plus about 60 villages.
+- **Seven kingdoms:** one per culture, except the Byzantine + Persian empire, split between two rival claimants.
+- **Troop trees:** 5 tiers plus a noble line per culture.
+- **Minor powers:** mercenary companies, regional bandits, holy orders, ruin-delvers.
+- **Names approved:** Maranth (continent), Venthi (lost people), Lorvain, Kerxane (empire), Thessavel and Ashkaros (its two
+  thrones), Hvallach, Arvaq, Tazmar, Drevynn.
+- **Three invented faiths:** the Lantern Church (Kerxane, Lorvain), the Way of the Star (Tazmar), and the Knowing
+  (Hvallach, Drevynn, Arvaq). The Knowing is a play on Gnosticism: a lesser maker (the Shaper), the old gods as its
+  jailers, a spark of the Far Light in every person, freedom through hidden knowledge, and the Venthi taught as having
+  escaped (never confirmed).
+- **Faith is a full system:** the player picks and can change faith, rises in faith ranks, can convert settlements,
+  and faith counts in kingdom votes (holy wars included).
+- **Holy orders:** Wardens of the Lantern, Watchers of the Star, Barrow-keepers.
+- **Faith rank names approved:** Lantern Church: Faithful, Lampbearer, Deacon, Bishop (the Patriarchs are NPCs).
+  Way of the Star: Seeker, Reader, Scholar, Sage. The Knowing: Listener, First, Second and Third Circle.
+- **Starting wars, as two open alliances:** Thessavel, Lorvain and Arvaq against Ashkaros, Hvallach and Tazmar.
+  Drevynn is neutral.
+- **Invasion scenario:** an Arvaq great horde from beyond the map's eastern edge.
+- **Story:** campaign mode has two storylines (reunite the empire, the Venthi secret) plus rare world events.
+  Sandbox mode has no story and no scripted events.
+- **Culture bonuses approved** as in WORLD.md ("Culture bonuses"), at about 15% strength (bonuses +10-20%, drawbacks
+  −10-15%). Thessavel and Ashkaros each add one small kingdom trait (faster, cheaper ships; cheaper cataphracts).
+
+## Troop trees (decided 2026-11-28)
+The trees are in TROOPS.md. The user approved all six as drafted, plus:
+- **Standard size:** about 12 per culture plus a mariner branch in every tree, so 13-14 per culture and 83 in all.
+- **Noble line:** only from notables at high relation; noble recruits arrive at tier 3.
+- **Roles with gaps:** only Arvaq, Kerxane and Tazmar get horse archers; Hvallach's only cavalry is its noble line;
+  Lorvain has crossbows and no bow line.
+- **2 tier-5 troops per culture** (a regular signature troop plus the noble line's top). Weak lines stop at tier 3.
+- **Camels** (Tazmar) scare horses that aren't used to them.
