@@ -99,7 +99,7 @@ local QUESTS: { Quest } = {
 		dialogue = {
 			offer = {
 				"A Hollow Sentinel blocks the old path. Stone and anger, nothing inside.",
-				"Break it and the wood will settle. Bring a friend if you can.",
+				"Break it and the wood will settle. Fill your Spellbook with your hardest spells, and bring a friend.",
 			},
 			active = { "The Sentinel stands where the path splits. Mind its lightning." },
 			complete = { "The wood is quiet again. Wear my cloak, you've earned it." },
