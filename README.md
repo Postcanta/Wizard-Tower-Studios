@@ -37,7 +37,7 @@ lune run tests/run
 ```powershell
 New-Item -ItemType Directory -Force build | Out-Null; rojo build default.project.json -o build/ArcaneAcademy.rbxlx
 ```
-`stylua src tests` (without `--check`) fixes formatting.
+`stylua src tests` (without `--check`) fixes formatting. To see balance estimates after changing spells or battle rules: `lune run tests/balance/report`.
 
 ## Layout
 - `src/shared` → ReplicatedStorage.Shared (contracts and code both sides use)
