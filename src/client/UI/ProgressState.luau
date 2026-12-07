@@ -1,19 +1,23 @@
 --!strict
 -- What the progress screens show and what each tap does (U20). Owner: U. Pure: no Instances, so it runs in tests.
--- Holds the latest view from the server (ProgressTypes.Update), the reward messages to show, and the player's
--- unsaved spellbook edits. Taps return the request to send (or nil). The server re-checks everything.
+-- Holds the latest view from the server (ProgressTypes.Update), the reward and quest messages to show, the
+-- player's unsaved spellbook edits, the NPC dialogue they are in, and the quest log (U20 part 2).
+-- Taps return the request to send (or nil). The server re-checks everything.
 
 local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory")
 local ItemConfig = require("@game/ReplicatedStorage/Shared/Progression/ItemConfig")
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
+local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type View = ProgressTypes.ProgressView
 type Request = ProgressTypes.Request
 
-export type Toast = { lines: { string }, until_: number, kind: "Reward" | "LevelUp" | "Problem" }
+export type Toast = { lines: { string }, until_: number, kind: "Reward" | "LevelUp" | "Problem" | "Quest" }
 
 export type State = {
 	view: View?,
@@ -22,6 +26,21 @@ export type State = {
 	toasts: { Toast },
 	picker: { open: boolean, choice: string?, dismissed: boolean },
 	spellbook: { open: boolean, tab: "Deck" | "Items", draft: { [string]: number } },
+	-- Talking to an NPC: what they said (from the server), the quest picked from their list, and the page of its lines.
+	dialogue: { open: boolean, data: ProgressTypes.Dialogue?, questId: string?, page: number },
+	questLog: { open: boolean },
+}
+
+export type DialogueChoice = { id: string, label: string, primary: boolean }
+export type DialogueView = { name: string, text: string, choices: { DialogueChoice } }
+
+export type QuestRow = {
+	id: string,
+	title: string,
+	status: string, -- Quests.Status
+	statusText: string,
+	objective: string,
+	summary: string,
 }
 
 export type SpellRow = {
@@ -65,6 +84,8 @@ function ProgressState.new(): State
 		toasts = {},
 		picker = { open = false, choice = nil, dismissed = false },
 		spellbook = { open = false, tab = "Deck", draft = {} },
+		dialogue = { open = false, data = nil, questId = nil, page = 1 },
+		questLog = { open = false },
 	}
 end
 
@@ -108,12 +129,272 @@ function ProgressState.rewardLine(reward: any): string?
 	return if #parts > 0 then table.concat(parts, "  ·  ") else nil
 end
 
+-- Quests ---------------------------------------------------------------------------------------------------------
+
+-- "hollowmere_wood" -> "Hollowmere Wood" (zones have ids only).
+local function titleCase(id: string): string
+	return (
+		string.gsub(string.gsub(id, "_", " "), "(%a)([%w]*)", function(first: string, rest: string)
+			return string.upper(first) .. rest
+		end)
+	)
+end
+
+local function npcName(npcId: string): string
+	local npc = QuestConfig.npc(npcId)
+	return if npc then npc.displayName else titleCase(npcId)
+end
+
+local function enemyName(enemyId: string): string
+	return if enemyId == BattleRules.Enemy.Id then BattleRules.Enemy.DisplayName else titleCase(enemyId)
+end
+
+local STATUS_TEXT = table.freeze({
+	ReadyToTurnIn = "Ready to hand in",
+	Active = "Under way",
+	Available = "New",
+	Complete = "Done",
+})
+
+local STATUS_ORDER = table.freeze({ ReadyToTurnIn = 1, Active = 2, Available = 3, Complete = 4 })
+
+-- What to do next for a quest, in a few words.
+function ProgressState.objectiveText(quest: ProgressTypes.QuestView): string
+	local config = QuestConfig.get(quest.id)
+	if not config then
+		return ""
+	end
+	if quest.status == "Available" then
+		return `Talk to {npcName(config.giver)} to start`
+	elseif quest.status == "ReadyToTurnIn" then
+		return `Return to {npcName(config.turnIn)}`
+	elseif quest.status == "Complete" then
+		return "Done"
+	end
+	local step = config.steps[quest.step or 1] :: any
+	if not step then
+		return `Return to {npcName(config.turnIn)}`
+	elseif step.kind == "TalkTo" then
+		return `Talk to {npcName(step.npc)}`
+	elseif step.kind == "Visit" then
+		return `Go to {titleCase(step.zone)}`
+	else
+		return `Defeat {enemyName(step.enemy)} ({quest.progress or 0}/{step.count})`
+	end
+end
+
+-- The quest log: hand-ins first, then quests under way, new ones, and finished ones.
+function ProgressState.questRows(state: State): { QuestRow }
+	local rows: { QuestRow } = {}
+	local view = state.view
+	if not view then
+		return rows
+	end
+	for _, quest in view.quests do
+		local config = QuestConfig.get(quest.id)
+		if config then
+			table.insert(rows, {
+				id = quest.id,
+				title = config.title,
+				status = quest.status,
+				statusText = (STATUS_TEXT :: any)[quest.status] or quest.status,
+				objective = ProgressState.objectiveText(quest),
+				summary = config.summary,
+			})
+		end
+	end
+	table.sort(rows, function(a, b)
+		local oa, ob = (STATUS_ORDER :: any)[a.status] or 9, (STATUS_ORDER :: any)[b.status] or 9
+		return if oa == ob then a.id < b.id else oa < ob
+	end)
+	return rows
+end
+
+-- One line under the badge for the quest to do next, or nil.
+function ProgressState.tracker(state: State): string?
+	for _, row in ProgressState.questRows(state) do
+		if row.status == "ReadyToTurnIn" or row.status == "Active" then
+			return `{row.title}: {row.objective}`
+		end
+	end
+	return nil
+end
+
+function ProgressState.openQuestLog(state: State)
+	if state.view then
+		state.questLog.open = true
+		state.spellbook.open = false
+		changed(state)
+	end
+end
+
+function ProgressState.closeQuestLog(state: State)
+	state.questLog.open = false
+	changed(state)
+end
+
+-- Messages for quest changes between two views (none on the first view).
+local function questToasts(state: State, old: View?, new: View, now: number)
+	if not old then
+		return
+	end
+	local before: { [string]: ProgressTypes.QuestView } = {}
+	for _, quest in old.quests do
+		before[quest.id] = quest
+	end
+	for _, quest in new.quests do
+		local was = before[quest.id]
+		local config = QuestConfig.get(quest.id)
+		if was and config then
+			local line: string? = nil
+			if quest.status ~= was.status then
+				if quest.status == "Active" then
+					line = "Quest accepted"
+				elseif quest.status == "ReadyToTurnIn" then
+					line = ProgressState.objectiveText(quest)
+				elseif quest.status == "Complete" then
+					line = "Quest complete!"
+				end
+			elseif quest.status == "Active" and (quest.step ~= was.step or quest.progress ~= was.progress) then
+				line = ProgressState.objectiveText(quest)
+			end
+			if line then
+				table.insert(state.toasts, {
+					lines = { config.title, line },
+					until_ = now + ProgressState.ToastSeconds,
+					kind = "Quest",
+				})
+			end
+		end
+	end
+end
+
+-- Dialogue -------------------------------------------------------------------------------------------------------
+
+local function dialogueEntry(state: State): Quests.NpcLine?
+	local d = state.dialogue
+	if not (d.data and d.questId) then
+		return nil
+	end
+	for _, entry in d.data.entries do
+		if entry.questId == d.questId then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- What the dialogue panel shows: who is talking, what they say, and the buttons.
+function ProgressState.dialogueView(state: State): DialogueView?
+	local d = state.dialogue
+	local data = d.data
+	if not (d.open and data) then
+		return nil
+	end
+	local entry = dialogueEntry(state)
+	if not entry then
+		local choices: { DialogueChoice } = {}
+		for _, e in data.entries do
+			local config = QuestConfig.get(e.questId)
+			local title = if config then config.title else e.questId
+			local label = if e.action == "TurnIn"
+				then `{title} (done!)`
+				elseif e.action == "Active" then `{title} (under way)`
+				else title
+			table.insert(choices, { id = `quest:{e.questId}`, label = label, primary = e.action ~= "Active" })
+		end
+		table.insert(choices, { id = "close", label = "Goodbye", primary = false })
+		return { name = data.name, text = data.greeting, choices = choices }
+	end
+	local lines = entry.lines
+	local page = math.clamp(d.page, 1, math.max(#lines, 1))
+	local text = lines[page] or ""
+	local choices: { DialogueChoice } = {}
+	if page < #lines then
+		table.insert(choices, { id = "next", label = "Next", primary = true })
+	elseif entry.action == "Offer" then
+		local config = QuestConfig.get(entry.questId)
+		if config then
+			text ..= `\n\n{config.title}: {config.summary}`
+		end
+		table.insert(choices, { id = "accept", label = "Accept", primary = true })
+	elseif entry.action == "TurnIn" then
+		table.insert(choices, { id = "turnin", label = "Hand in", primary = true })
+	end
+	table.insert(
+		choices,
+		{ id = "back", label = if entry.action == "Offer" then "Not now" else "Back", primary = false }
+	)
+	return { name = data.name, text = text, choices = choices }
+end
+
+-- A dialogue button. Returns the request to send, if any.
+function ProgressState.tapDialogue(state: State, id: string): Request?
+	local d = state.dialogue
+	if not (d.open and d.data) then
+		return nil
+	end
+	local entry = dialogueEntry(state)
+	if id == "close" then
+		d.open = false
+	elseif id == "back" then
+		d.questId, d.page = nil, 1
+	elseif id == "next" and entry then
+		d.page = math.min(d.page + 1, #entry.lines)
+	elseif string.sub(id, 1, 6) == "quest:" then
+		local questId = string.sub(id, 7)
+		for _, e in d.data.entries do
+			if e.questId == questId then
+				d.questId, d.page = questId, 1
+			end
+		end
+	elseif id == "accept" and entry and entry.action == "Offer" then
+		return { kind = "AcceptQuest", questId = entry.questId }
+	elseif id == "turnin" and entry and entry.action == "TurnIn" then
+		return { kind = "TurnIn", questId = entry.questId }
+	else
+		return nil
+	end
+	changed(state)
+	return nil
+end
+
+-- A new dialogue from the server (the player used an NPC's prompt, or accepted or handed in a quest).
+local function applyDialogue(state: State, dialogue: ProgressTypes.Dialogue)
+	local d = state.dialogue
+	local sameNpc = d.open and d.data ~= nil and d.data.npcId == dialogue.npcId
+	local keep: Quests.NpcLine? = if sameNpc then dialogueEntry(state) else nil
+	d.data = dialogue
+	d.open = true
+	state.spellbook.open = false
+	state.questLog.open = false
+	-- Stay on the same quest only if it is still offered the same way (after accepting it goes back to the list).
+	local still = false
+	if keep then
+		for _, e in dialogue.entries do
+			if e.questId == keep.questId and e.action == keep.action then
+				still = true
+			end
+		end
+	end
+	if not still then
+		d.questId, d.page = nil, 1
+	end
+end
+
 function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, now: number)
 	if type(update) ~= "table" or type(update.seq) ~= "number" or update.seq <= state.seq then
 		return -- older than what we have
 	end
 	state.seq = update.seq
+	local oldView = state.view
 	state.view = update.view
+	if update.view then
+		questToasts(state, oldView, update.view, now)
+	end
+	if type(update.dialogue) == "table" then
+		applyDialogue(state, update.dialogue)
+	end
 	local reward = update.reward
 	if reward then
 		local line = ProgressState.rewardLine(reward)
@@ -237,6 +518,7 @@ function ProgressState.openSpellbook(state: State, tab: ("Deck" | "Items")?)
 		return
 	end
 	state.spellbook.open = true
+	state.questLog.open = false
 	state.spellbook.tab = tab or state.spellbook.tab
 	state.spellbook.draft = table.clone(view.deck)
 	changed(state)

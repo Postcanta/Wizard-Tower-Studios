@@ -55,3 +55,19 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 3. Spellbook: + above 3 copies or 16 cards is blocked; Save with fewer than 6 cards shows the reason.
 4. Win a battle: a reward toast appears after the battle HUD closes, and the XP bar moves.
 5. Check on the Galaxy A06 and iPhone 17 Pro in landscape: every button is at least 44 px and nothing sits under the notch.
+
+# Dialogue and quests (U20 part 2)
+
+Same files as the progress screens. The server sends a `dialogue` with the update when the player uses a character's prompt (T20 part 2); the screens never decide what a character says or whether a quest can be taken.
+
+- **Dialogue panel** (middle of the screen): the character's name and greeting on the left; on the right one button per quest they have for you ("First Lesson", "... (under way)", "... (done!)") and Goodbye. Picking a quest shows its lines page by page (Next), then Accept / Not now for an offer or Hand in / Back for a finished quest. After accepting or handing in, the panel goes back to the character's list, which the server has just updated.
+- **Quest log** (Quests button on the badge, once a school is picked): ready to hand in first, then under way, new, and done. Each row: title, status, what to do next ("Talk to Archivist Quill", "Go to Hollowmere Wood", "Defeat Hollow Sentinel (1/3)", "Return to Professor Sorrel") and the summary.
+- **Tracker**: one line under the badge for the quest to do next.
+- **Quest messages**: "Quest accepted", each step done, "Quest complete!" (with the reward message).
+- Opening the dialogue closes the spellbook and the quest log; only one panel at a time.
+
+## Manual test cases
+1. Use Professor Sorrel's prompt: the panel shows her greeting and "First Lesson". Pick it, Next, Accept: the panel goes back to her list with "First Lesson (under way)", a "Quest accepted" message shows, and the tracker says "First Lesson: Talk to Archivist Quill".
+2. Use Archivist Quill's prompt: the tracker changes to "Return to Professor Sorrel" and a message says so.
+3. Back at Sorrel: "First Lesson (done!)", Hand in: reward message, the wand appears in the Items tab, and Sorrel offers "The Restless Wood".
+4. Quests button: the log lists the quests in that order; X closes it. On the Galaxy A06 and iPhone 17 Pro every button is at least 44 px and no text is cut off.
