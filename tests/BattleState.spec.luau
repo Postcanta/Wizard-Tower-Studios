@@ -2,6 +2,7 @@
 -- Client battle state, driven by the contract fixtures. Test ids (H3...) match docs/HUD.md.
 local BattleState = require("../src/client/UI/BattleState")
 local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
+local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 
 local DEADLINE = CombatFixtures.planningSnapshot().phaseDeadline :: number
 local NOW = DEADLINE - 24
@@ -316,4 +317,79 @@ return function(T)
 			T.equal(BattleState.view(state, NOW).party[1].weakTo, nil, "players have none")
 		end
 	)
+
+	T.test("U23: health, shields and the log change when each effect lands, not when the round arrives", function()
+		local state = ready()
+		local batch = CombatFixtures.resolveBatch()
+		local _, finish, landsAt = EffectPlan.plan(batch.events)
+		local hitE1, hitP1 = landsAt[3], landsAt[8] -- Cinder Bolt hits the Sentinel; Static Strike hits you
+		local function row(view: any, id: string)
+			for _, r in view.party do
+				if r.id == id then
+					return r
+				end
+			end
+			for _, r in view.enemies do
+				if r.id == id then
+					return r
+				end
+			end
+			return nil
+		end
+		local before = row(BattleState.view(state, NOW), "E1").health
+		local burnBefore = row(BattleState.view(state, NOW), "E1").burnTurns
+
+		T.equal(BattleState.applyPresentation(state, batch, NOW), 0, "the first batch plays at once")
+		-- The server's next state arrives right behind the events...
+		local after = CombatFixtures.planningSnapshot()
+		after.seq += 10
+		after.round = 3
+		after.participants[3].health = before - 160
+		BattleState.applySnapshot(state, after, NOW)
+		-- ...but waits until the round has been shown.
+		T.equal((state.snapshot :: any).round, 2, "new round held back")
+		local view = BattleState.view(state, NOW)
+		T.equal(row(view, "E1").health, before, "nothing hit yet")
+		T.equal(#view.log, 0, "no log lines yet")
+		T.equal(view.cardsLocked, true, "no casting while the round plays")
+
+		BattleState.advance(state, NOW + hitE1 - 0.01)
+		T.equal(row(BattleState.view(state, NOW + hitE1 - 0.01), "E1").health, before, "just before the bolt hits")
+		BattleState.advance(state, NOW + hitE1)
+		view = BattleState.view(state, NOW + hitE1)
+		T.equal(row(view, "E1").health, before - 120, "the bolt's damage shows as it hits")
+		T.equal(row(view, "E1").burnTurns, burnBefore, "the new burn hasn't landed yet")
+		T.equal(view.log[#view.log], "Hollow Sentinel took 120 damage", "its log line appears with it")
+
+		local p1 = row(BattleState.view(state, NOW + hitP1 - 0.01), "P1")
+		view = BattleState.view(state, NOW + hitP1)
+		T.equal(row(view, "P1").health, p1.health - 30, "your health drops when the strike lands")
+		T.equal(row(view, "P2").shield, 150, "Player Two's barrier is up")
+		T.equal(row(view, "E1").burnTurns, 3, "the Sentinel is burning")
+		local shown = BattleState.shownSnapshot(state, NOW + hitP1) :: any
+		T.equal(shown.participants[3].health, before - 120, "the arena sees the same")
+
+		-- A second batch (the next round's start) plays after this one.
+		local start =
+			{ protocolVersion = batch.protocolVersion, seq = 9, battleId = batch.battleId, round = 3, events = {} }
+		local wait = BattleState.applyPresentation(state, start :: any, NOW + 1)
+		T.truthy(math.abs(wait - (finish - 1)) < 0.001, "queued behind the first")
+
+		T.equal(BattleState.advance(state, NOW + finish - 0.01), false)
+		T.equal(BattleState.advance(state, NOW + finish), true, "the held snapshot applies once it's all shown")
+		T.equal((state.snapshot :: any).round, 3)
+		T.equal(row(BattleState.view(state, NOW + finish), "E1").health, before - 160, "the server's numbers")
+		T.equal(BattleState.view(state, NOW + finish).cardsLocked, false, "next round: cards unlock")
+	end)
+
+	T.test("U23: closing the battle doesn't wait for effects", function()
+		local state = ready()
+		BattleState.applyPresentation(state, CombatFixtures.resolveBatch(), NOW)
+		local cleanup = CombatFixtures.planningSnapshot()
+		cleanup.seq += 10
+		cleanup.phase = "Cleanup"
+		BattleState.applySnapshot(state, cleanup, NOW)
+		T.equal(state.closed, true)
+		T.equal(#state.playing, 0, "playback dropped")
+	end)
 end

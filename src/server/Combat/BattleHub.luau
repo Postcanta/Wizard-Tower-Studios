@@ -13,6 +13,7 @@ local Battle = require("./Battle")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local CombatValidation = require("@game/ReplicatedStorage/Shared/CombatValidation")
+local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 
 type Battle = Battle.Battle
 
@@ -170,6 +171,7 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }, encounterId: st
 		enemies = enemies,
 		rules = hub.config.makeRules(),
 		clock = hub.config.clock,
+		playbackSeconds = EffectPlan.playbackSeconds, -- U23: timers wait while clients show the round
 		rng = hub.config.rng,
 		callbacks = {
 			snapshot = function(snapshot)

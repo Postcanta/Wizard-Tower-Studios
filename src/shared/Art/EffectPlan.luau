@@ -225,10 +225,14 @@ local function schoolColor(spellId: string?): string
 	return if spell then spell.school else "Burn"
 end
 
-function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): ({ Cue }, number)
+-- Returns the cues, when the last one ends, and (U23) for each event, the second its effect lands: a hit when the
+-- impact flashes, a heal or status when its look plays, a cast once the spell has flown. The battle screen changes
+-- health, statuses and the log at those moments, not when the batch arrives.
+function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): ({ Cue }, number, { number })
 	local reduceMotion = options ~= nil and options.reduceMotion == true
 	local T = EffectPlan.Timing
 	local cues: { Cue } = {}
+	local landsAt: { number } = {}
 	local t = 0
 	local function add(cue: Cue)
 		if #cues < EffectPlan.MaxCues then
@@ -236,7 +240,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		end
 	end
 
-	for _, event in events do
+	for index, event in events do
+		local landed: number? = nil
 		if event.kind == "SpellCast" then
 			local spell = SpellConfig.ById[event.spellId]
 			if spell then
@@ -297,6 +302,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.ImpactSeconds,
 				sound = if event.absorbed > 0 and event.amount == 0 then "SfxShieldBreak" else "SfxImpact",
 			})
+			landed = t
 			t += T.AfterImpact
 		elseif event.kind == "ShieldGained" then
 			add({
@@ -309,6 +315,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.ShieldSeconds,
 				sound = "SfxCastGlacier",
 			})
+			landed = t
 			t += T.AfterShield
 		elseif event.kind == "Healed" then
 			add({
@@ -320,6 +327,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.HealSeconds,
 			})
+			landed = t
 			t += T.AfterHeal
 		elseif event.kind == "StatusTick" and event.status == "Freeze" then
 			-- G29: frozen, the turn is lost: the ice shivers and chips fly (A31).
@@ -333,6 +341,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				status = "Freeze",
 				pulse = true,
 			})
+			landed = t
 			t += T.AfterStatus
 		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
 			-- G29: freeze, charm or weakness lands (A31 looks); a resisted freeze cracks and falls apart in grey.
@@ -347,6 +356,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				status = event.status,
 				resisted = resisted,
 			})
+			landed = t
 			t += T.AfterStatus
 		elseif event.kind == "StatusApplied" or event.kind == "StatusTick" then
 			if event.status == "Burn" then
@@ -359,6 +369,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 					scale = 1,
 					duration = T.BurnSeconds,
 				})
+				landed = t
 				t += T.AfterBurnFlare
 			end
 		elseif event.kind == "Defeated" then
@@ -370,6 +381,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.DefeatSeconds,
 			})
+			landed = t
 			t += T.AfterDefeat
 		elseif event.kind == "Passed" then
 			add({
@@ -380,15 +392,25 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.PassSeconds,
 			})
+			landed = t
 			t += T.AfterPass
 		end
+		landsAt[index] = landed or t
 	end
 
-	local finish = 0
+	local finish = t
 	for _, cue in cues do
 		finish = math.max(finish, cue.at + cue.duration)
 	end
-	return cues, finish
+	return cues, finish, landsAt
+end
+
+EffectPlan.MaxPlaybackSeconds = 20 -- U23: the server never waits longer than this for clients to show a round
+
+-- How long clients take to show these events at full motion (U23). The server adds it to the next deadline.
+function EffectPlan.playbackSeconds(events: { PresentationEvent }): number
+	local _, finish = EffectPlan.plan(events)
+	return math.min(finish, EffectPlan.MaxPlaybackSeconds)
 end
 
 return table.freeze(EffectPlan)

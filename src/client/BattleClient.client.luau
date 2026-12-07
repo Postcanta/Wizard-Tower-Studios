@@ -51,17 +51,21 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	end,
 })
 
+-- U23: snapshots and hands that arrive while a round is still being shown wait in BattleState until it has been;
+-- each round's effects play after the one before, and the HUD changes as each effect lands.
 remote(CombatTypes.Remotes.Snapshot).OnClientEvent:Connect(function(snapshot)
-	BattleState.applySnapshot(state, snapshot)
+	BattleState.applySnapshot(state, snapshot, now())
 	ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
 end)
 remote(CombatTypes.Remotes.PrivateHand).OnClientEvent:Connect(function(hand)
-	BattleState.applyHand(state, hand)
+	BattleState.applyHand(state, hand, now())
 	ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
 end)
 remote(CombatTypes.Remotes.Presentation).OnClientEvent:Connect(function(batch)
-	BattleState.applyPresentation(state, batch)
-	SpellEffects.play(arena, batch)
+	local reduce = SpellEffects.reduceMotion()
+	state.reduceMotion = reduce
+	local wait = BattleState.applyPresentation(state, batch, now())
+	task.delay(wait, SpellEffects.play, arena, batch, reduce)
 end)
 remote(CombatTypes.Remotes.Rejected).OnClientEvent:Connect(function(notice)
 	BattleState.applyRejection(state, notice, now())
@@ -96,7 +100,12 @@ UserInputService.InputEnded:Connect(function(input: InputObject, processed: bool
 end)
 
 RunService.RenderStepped:Connect(function()
-	BattleHud.render(hud, BattleState.view(state, now()))
+	local t = now()
+	if BattleState.advance(state, t) then
+		ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
+	end
+	ArenaView.showStatuses(arena, BattleState.shownSnapshot(state, t))
+	BattleHud.render(hud, BattleState.view(state, t))
 end)
 
 print(`[ArcaneAcademy] client loaded, combat protocol v{CombatTypes.ProtocolVersion}`)

@@ -167,7 +167,7 @@ return function(T)
 			pass(h, a, battle)
 		end
 		T.equal(battle.phase, "Finished")
-		h.now += 61
+		h.now = battle.deadline + 1 -- the rematch window, which opens once the last round has been shown (U23)
 		BattleHub.tick(h.hub)
 		T.equal(last(sentTo(h, 11, Remotes.Snapshot)).phase, "Cleanup", "client told to close")
 		T.equal(BattleHub.isBusy(h.hub, a), false)

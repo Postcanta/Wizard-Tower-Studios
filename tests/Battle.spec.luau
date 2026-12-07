@@ -264,6 +264,24 @@ return function(T)
 		T.equal(h.battle.deadline, 1060, "new deadline")
 	end)
 
+	T.test("U23: the planning timer and rematch window wait while clients show the round", function()
+		local asked = 0
+		local h = makeBattle(1, stubRules({ enemyHealth = 40 }), {
+			playbackSeconds = function(_events)
+				asked += 1
+				return 4
+			end,
+		})
+		Battle.start(h.battle)
+		T.equal(h.battle.deadline, 1000 + 4 + 30, "round 1: its start is shown first")
+		T.equal(pass(h, "P1"), nil)
+		T.equal(h.battle.deadline, 1000 + 4 + 4 + 30, "round 2: the resolve and the next start are shown first")
+		T.equal(cast(h, "P1", "E1"), nil)
+		T.equal(h.battle.phase, "Finished")
+		T.equal(h.battle.deadline, 1000 + 4 + Battle.DefaultRematchSeconds, "rematch window opens after the final blow")
+		T.truthy(asked >= 4, "asked about every batch")
+	end)
+
 	T.test("victory stops resolution; later actors do not act", function()
 		local h = makeBattle(2, stubRules({ enemyHealth = 40 }))
 		Battle.start(h.battle)
