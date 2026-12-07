@@ -115,7 +115,9 @@ the place. The game's Studio place is **Wizards**.
   - Fixed on branch `u/ALL11-phone-fixes`: square cards on phones with the name under the cost badge,
     wider side panels and taller phone rows, the hint between the side panels with an outline, touch
     controls hidden during battle, landscape only. Format clean, lint 0 errors and 0 warnings, 118 of 118
-    tests pass, Rojo build OK. Not yet merged or synced to Wizards.
+    tests pass, Rojo build OK. Merged into `arcane-academy` and synced to Wizards (landscape only set in
+    StarterGui by hand until Rojo reconnects). Checked again on both phones: every label fits, card names read
+    in full, no thumbstick in battle, no errors from the game code.
 
 ## Waiting on a person
 - Approve merging the phone fixes, then sync Wizards so they can be checked on screen.
@@ -125,5 +127,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-Check the phone fixes on screen after merging, then the disconnect and rejoin test battle (ALL11). Then the
+The disconnect and rejoin test battle (ALL11). Then the
 P1 review with you before P2 (the adventure slice).
