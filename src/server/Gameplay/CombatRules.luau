@@ -21,6 +21,12 @@ type Scaling = { handSize: number, energyGain: number, energyStart: number, ener
 
 local CombatRules = {}
 
+-- Spell damage after the caster's equipment power bonus (percent), rounded down.
+function CombatRules.boosted(caster: Participant, amount: number): number
+	local power = caster.loadout and caster.loadout.bonusPower or 0
+	return if power > 0 then math.floor(amount * (1 + power / 100)) else amount
+end
+
 -- Damage that hits shield first, then health. Returns (health lost, shield absorbed).
 function CombatRules.applyDamage(target: Participant, amount: number): (number, number)
 	local absorbed = math.min(target.shield, amount)
@@ -91,8 +97,10 @@ function CombatRules.new(): Battle.Rules
 				end
 				p.deck = Deck.build(battle, enemyDeck)
 			else
-				p.maxHealth = BattleRules.Player.MaxHealth
-				p.deck = Deck.build(battle, playerDeck)
+				local loadout = p.loadout
+				local own = loadout and loadout.deck
+				p.maxHealth = BattleRules.Player.MaxHealth + math.max(0, loadout and loadout.bonusHealth or 0)
+				p.deck = Deck.build(battle, if own and next(own) then own else playerDeck)
 			end
 			p.health = p.maxHealth
 			p.energy = 0
@@ -173,8 +181,10 @@ function CombatRules.new(): Battle.Rules
 					break
 				end
 				if effect.kind == "Damage" then
-					local lost, absorbed =
-						CombatRules.applyDamage(target, Battle.randomInt(battle, effect.min, effect.max))
+					local lost, absorbed = CombatRules.applyDamage(
+						target,
+						CombatRules.boosted(caster, Battle.randomInt(battle, effect.min, effect.max))
+					)
 					table.insert(events, {
 						kind = "Damage",
 						sourceId = caster.id,

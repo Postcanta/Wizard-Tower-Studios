@@ -32,6 +32,12 @@ export type Config = {
 	requestLimit: number?, -- requests per player per requestWindow seconds, before any checks
 	requestWindow: number?,
 	battleOptions: { [string]: any }?, -- passed through to Battle.new (planningSeconds, ...), mainly for tests
+	-- T20: what each player brings from their profile, read when the battle starts (and kept for rematches).
+	loadoutFor: ((player: PlayerRef) -> Battle.Loadout?)?,
+	-- T20: a fight ended. Called once per connected player per fight (a rematch is a new fight). Players who left
+	-- get nothing. `enemyKind` is the enemy type (BattleRules.Enemy.Id), for rewards and quests.
+	onFinished: ((player: PlayerRef, won: boolean, enemyKind: string, battleId: string) -> ())?,
+	enemyKind: string?,
 }
 
 type Seat = { battle: Battle, participantId: string, player: PlayerRef?, connected: boolean }
@@ -105,9 +111,15 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }): (Battle?, stri
 	local battleId = string.format("battle-%d-%06x", hub.counter, hub.config.rng(0, 0xFFFFFF))
 	local specs = {}
 	for index, player in players do
-		table.insert(specs, { id = `P{index}`, userId = player.UserId, displayName = player.DisplayName })
+		table.insert(specs, {
+			id = `P{index}`,
+			userId = player.UserId,
+			displayName = player.DisplayName,
+			loadout = if hub.config.loadoutFor then hub.config.loadoutFor(player) else nil,
+		})
 	end
 
+	local fights = 0
 	local battle: Battle
 	local config: Battle.Config = {
 		battleId = battleId,
@@ -129,6 +141,20 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }): (Battle?, stri
 			end,
 			presentation = function(batch)
 				sendToBattle(hub, battle, CombatTypes.Remotes.Presentation, batch)
+			end,
+			finished = function(outcome)
+				local onFinished = hub.config.onFinished
+				if not onFinished then
+					return
+				end
+				fights += 1
+				local fightId = `{battleId}#{fights}`
+				for _, seat in seatsOf(hub, battle) do
+					local player = seat.player
+					if seat.connected and player then
+						onFinished(player, outcome == "Victory", hub.config.enemyKind or hub.config.enemy.id, fightId)
+					end
+				end
 			end,
 			cleanup = function()
 				-- Final snapshot (phase Cleanup) tells clients to close the battle screen, then free the seats.

@@ -15,6 +15,9 @@ local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatRules = require("./Gameplay/CombatRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local Lobby = require("./Combat/Lobby")
+local PlayerData = require("./Data/PlayerData")
+local ProgressHub = require("./Progress/ProgressHub")
+local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 
 local START_TAG = "ArcaneBattleStart"
 
@@ -22,7 +25,11 @@ local START_TAG = "ArcaneBattleStart"
 local remotesFolder = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 remotesFolder.Name = "Remotes"
 local remotes: { [string]: RemoteEvent } = {}
-for _, name in CombatTypes.Remotes do
+local remoteNames = table.clone(CombatTypes.Remotes) :: { [string]: string }
+for key, name in ProgressTypes.Remotes do
+	remoteNames[`Progress{key}`] = name
+end
+for _, name in remoteNames do
 	local remote = remotesFolder:FindFirstChild(name)
 	if not (remote and remote:IsA("RemoteEvent")) then
 		remote = Instance.new("RemoteEvent")
@@ -38,6 +45,23 @@ local function clock(): number
 	return workspace:GetServerTimeNow()
 end
 
+-- Player progress (T20): profiles come from PlayerData (G20); rewards and requests go through ProgressHub.
+local progress = ProgressHub.new({
+	net = {
+		fire = function(player, remoteName, payload)
+			remotes[remoteName]:FireClient(player :: any, payload)
+		end,
+	},
+	getProfile = function(player)
+		local session = PlayerData.get(player :: any)
+		return if session and not session.lost then session.data else nil
+	end,
+	roll = function(): number
+		return random:NextNumber()
+	end,
+	clock = clock,
+})
+
 local hub = BattleHub.new({
 	net = {
 		fire = function(player, remoteName, payload)
@@ -50,6 +74,13 @@ local hub = BattleHub.new({
 	end,
 	makeRules = CombatRules.new,
 	enemy = { id = "E1", displayName = BattleRules.Enemy.DisplayName },
+	enemyKind = BattleRules.Enemy.Id,
+	loadoutFor = function(player)
+		return ProgressHub.loadout(progress, player)
+	end,
+	onFinished = function(player, won, enemyKind, fightId)
+		ProgressHub.battleFinished(progress, player, won, enemyKind, fightId)
+	end,
 })
 
 local lobby = Lobby.new(function(group)
@@ -70,6 +101,12 @@ end)
 
 remotes[CombatTypes.Remotes.Request].OnServerEvent:Connect(function(player: Player, payload: unknown)
 	BattleHub.onRequest(hub, player :: any, payload)
+end)
+remotes[ProgressTypes.Remotes.Request].OnServerEvent:Connect(function(player: Player, payload: unknown)
+	ProgressHub.onRequest(progress, player :: any, payload)
+end)
+PlayerData.onLoaded(function(player)
+	ProgressHub.sendUpdate(progress, player :: any, nil, nil)
 end)
 
 local function watchStartPoint(instance: Instance)
@@ -95,6 +132,7 @@ end)
 Players.PlayerRemoving:Connect(function(player: Player)
 	Lobby.leave(lobby, player :: any)
 	BattleHub.onPlayerRemoving(hub, player :: any)
+	ProgressHub.forget(progress, player :: any)
 end)
 
 RunService.Heartbeat:Connect(function()
