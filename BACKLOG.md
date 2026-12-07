@@ -59,7 +59,11 @@ another task first), **Idea** (not agreed yet).
 | A21 | Sounds for casting, hits and shield breaks (prep merged: volumes, arena ambience, `docs/SOUNDS.md`) | A | Waiting (sound assets) |
 | A22 | Real enemy figures: Hollow Sentinel and Thornling meshes (Roblox Studio mesh generation) in `ReplicatedStorage/Assets/EnemyArt`, block placeholders as fallback | A | Done (turned to face the players in A24; not yet seen) |
 | A23 | Card art and school emblems: upload the ChatGPT images from `art/cards` and `art/emblems`, register them, show them on cards | A | Waiting (image files) |
-| A24 | World art pass. Done: 1-2 terrain and courtyard/library models, 3 the wood (trees, stones, thicket, mushrooms) and ruins. Next: 4 the characters, 5 the arena | A | In progress (1-3 merged, not yet seen) |
+| A24 | World art pass. Done: 1-2 terrain and courtyard/library models, 3 the wood (trees, stones, thicket, mushrooms) and ruins, 4 the three characters. Next: 5 the arena (after A28) | A | In progress (1-4 merged, not yet seen) |
+| A25 | Walk-in school halls: Ember (SW), Glacier (NW), Tempest (SE), each with a doorway to the courtyard, dais and orb, generated roof and signature piece | A | Done (merged; not yet seen) |
+| A26 | Grand Library: twice the size, two floors, balcony and stairs | A | Next |
+| A27 | Great Hall south of the courtyard, with a clock tower | A | Planned |
+| A28 | Outer buildings: dormitories, potions classroom, greenhouse in the NE corner | A | Planned |
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
 | G24 | Thornling packs: fights with 2-3 smaller enemies, Thornling Thicket stone in the wood | G, T, A | Done (merged and built in Wizards; not tried live yet) |
 | G25 | Burn limit counts per caster (done). Two Embers still do worse together: the cause is slow burn damage, not the limit; fix needs a balance pick | G | Done (rule); balance waiting (your pick) |
