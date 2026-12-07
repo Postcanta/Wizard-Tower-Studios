@@ -130,17 +130,21 @@ the place. The game's Studio place is **Wizards**.
     test player gets a new id). The automated tests cover it (seat kept, hand sent again on rejoin); the
     first live check is in the published game with two people.
 
-- **G20 part 1, player progress and saves (branch `g/G20-progression`, not merged yet):**
+- **G20 part 1, player progress and saves (merged):**
   - Three schools (Ember, Glacier, Tempest), picked once. Levels 1 to 10, spells unlocking by level (sooner in
     your own school), deck rules (6 to 16 cards, at most 3 of a spell), starter decks, one currency: Glimmer.
   - Saves: a profile is open on one server at a time, so hopping servers cannot copy or lose progress. Autosave
     every minute, save on leave and on shutdown. Old saves are upgraded; newer ones are never overwritten.
   - Format clean, lint 0 errors and 0 warnings, 135 of 135 tests pass (25 new), Rojo build OK.
-  - Not yet tried in Studio. Real saves there need Enable Studio Access to API Services.
+  - Studio playtest with real saves (Wizards already has API access): a save is made on first join and
+    locked to that server, loaded again on the next playtest with nothing lost.
+  - Found: after one stop the save stayed locked, because the server closed before the leave-save finished.
+    That would have blocked the player from loading for 10 minutes. Fixed on `g/G20-save-on-close`
+    (shutdown waits for saves under way; in Studio a new playtest takes over an old playtest lock).
+    137 of 137 tests pass, with regression tests. Not merged yet.
 
 ## Waiting on a person
-- Approve merging G20 part 1, then sync Wizards to try saves in a playtest.
-- For real saves in Studio: Game Settings, Security, turn on Enable Studio Access to API Services.
+- Approve merging the G20 save fix, then sync Wizards to check it.
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
