@@ -415,14 +415,20 @@ the place. The game's Studio place is **Wizards**.
   - **Not seen yet:** in a real fight (checked in a play session on a dais, with no fight, to keep your save as is).
   - **Wizards save:** Roblox refused the version save for a while ("rate limit exceeded for place uploads"), so you
     saved Wizards yourself.
-  - **Combat on hold for your pick:** new spell mechanics (G29), and A26 (Grand Library) is on hold.
+  - A26 (Grand Library) is on hold.
+
+- **A30, arena grass (merged d02bba0):** grass no longer grows through the arena, plaza, ruins, library or the school hall floors. The ground under them is now Cobblestone.
+- **G29, new spell mechanics (merged f7d73af, Wizards saved as v45):**
+  - **New spells:** Stoke (Ember, the next spell does +40%), Hearthfire (Ember, heals 180), Rime Shackle (Glacier, damage plus a freeze that costs the target its next turn, no refreeze the round after), Static Hex (Tempest, the target's next spell does −40%).
+  - **School weaknesses:** enemies take +10% from schools they're weak to (Sentinel: Glacier and Tempest; Thornling: Ember). "Hit all enemies" already existed.
+  - **Sim win rates:** prototype deck 1p 74% (was 61%), 2p 83% (was 70%). Starter decks vs the Sentinel: Ember 59, Glacier 69, Tempest 62 (were 59/34/43).
+  - **Not seen yet:** a real fight in Studio. The new spells' effects are placeholders.
 
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
 - Put the ChatGPT card art and emblem images in `art/cards` and `art/emblems` (A23).
-- Pick the new spell mechanics (G29): heal, stun or freeze, hit all enemies, boost and weaken, school strengths.
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25, ALL22, G26, G27, G28, U22 and A21 prep merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
