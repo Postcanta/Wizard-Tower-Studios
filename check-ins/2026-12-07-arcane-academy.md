@@ -186,9 +186,10 @@ the place. The game's Studio place is **Wizards**.
     button is at least 44 px. No errors from the game code. No school was picked on your save.
   - Found: on desktop the picker and spellbook stretched across the whole screen (their size limit was
     wiped on each redraw), and the picker showed the same starting spells for Ember and Glacier, so the
-    choice looked empty. Fixed on `u/U20-picker-fixes` (not merged yet): the size limit stays, and each
+    choice looked empty. Fixed on `u/U20-picker-fixes`, merged and synced: the size limit stays, and each
     school now shows the spells it gets sooner (for example Flame Serpent at level 3, others 5). The new
-    wording was tried on the A06 first and fits. 160 of 160 tests pass.
+    wording was tried on the A06 first and fits. 160 of 160 tests pass. Checked again on desktop: the picker
+    (760 x 420) and spellbook (720 wide) sit in the middle of the screen, and all three school texts fit.
   - Not yet seen: deck editing and saving (needs a school), and the reward message after a battle.
 
 ## Waiting on a person
@@ -199,5 +200,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done (picker fixes waiting to merge); next T20 part 2 (talking to characters, places), U20 part 2 (quest screens)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done; next T20 part 2 (talking to characters, places), U20 part 2 (quest screens)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
