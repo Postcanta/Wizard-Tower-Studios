@@ -261,7 +261,7 @@ the place. The game's Studio place is **Wizards**.
 - **School balance check (balance sim, solo / two players; the bot plays simply, so read these as rough):**
   Starter decks: Ember 0% / 0%, Glacier 0% / 0%, Tempest 25% / 43%. With a damage deck at level 2:
   Ember 51% / 82%, Glacier 62% / 92% (Frost Lance at level 2), Tempest 51% / 82%. Level 4: all about 61% / 92%.
-- **Three fixes built on their own branches (pushed, not merged yet). Together they pass 175 of 175 tests:**
+- **Three fixes, merged and synced to Wizards (0f21191; 175 of 175 tests pass, not yet tried live):**
   - G21 `g/G21-safe-when-disconnected`: enemies only target connected players. Spells aimed at a disconnected
     player hit someone else, their burns pause until they're back, and it's a defeat when nobody still
     connected is standing.
@@ -272,11 +272,10 @@ the place. The game's Studio place is **Wizards**.
     attack spells, and Bramble's Sentinel offer says to fill your Spellbook.
 
 ## Waiting on a person
-- Merge G21, T21 and U21 (and sync to Wizards).
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run); next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21 and U21 merged; next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
 A rejoin check in the published game when two people can play together.
