@@ -19,6 +19,9 @@ the place. The game's Studio place is **Wizards**.
   - T11, connecting battles to players: built and merged. Works in a Studio playtest.
   - U10, the battle screens: built and merged. Works in a Studio playtest.
   - A10, the arena and spell effects: built and merged. Works in a Studio playtest.
+  - ALL11, test battles: solo, two players, phones and a disconnect. Fixes merged.
+- **P2, adventure slice: started.** First up: G20, player progress and saves (schools, levels, spell unlocks,
+  deck rules, one currency, saving).
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -129,11 +132,10 @@ the place. The game's Studio place is **Wizards**.
 
 ## Waiting on a person
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
-- P1 review: approve the combat slice as done, so P2 (the adventure slice) can start.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-After your P1 approval: P2, the adventure slice (T20, G20, A20, U20). A rejoin check in the published game
-when two people can play together.
+P2, the adventure slice: G20 (progress and saves) now, then T20 (rewards and world), U20 (school pick, spellbook)
+and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
