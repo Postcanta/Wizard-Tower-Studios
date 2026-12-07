@@ -1,0 +1,216 @@
+--!strict
+-- Turns a round's presentation events into a timed list of visual and sound cues (A10). Owner: A.
+-- Pure, so it is tested outside Roblox; src/client/Presentation/SpellEffects.luau plays the cues.
+-- Cues only show what the server already decided. They never change the battle.
+
+local CombatTypes = require("../CombatTypes")
+local SpellConfig = require("../Spells/SpellConfig")
+
+type PresentationEvent = CombatTypes.PresentationEvent
+
+-- Projectile: flies from caster to target. Strike: falls from the sky onto each target hit.
+-- Shield: bubble on the target. Impact: hit flash. Burn: flames flare. Defeated: target fades. Pass: small puff.
+export type EffectKind = "Projectile" | "Strike" | "Shield" | "Impact" | "Burn" | "Defeated" | "Pass"
+
+export type Cue = {
+	at: number, -- seconds after the batch arrives
+	effect: EffectKind,
+	template: string?, -- AssetRegistry key of the VFX template; nil = no template needed
+	fromId: string?,
+	toId: string,
+	color: string, -- Palette name
+	scale: number,
+	duration: number,
+	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
+}
+
+export type Visual = {
+	effect: "Projectile" | "Strike" | "Shield",
+	template: string,
+	scale: number,
+	travel: number, -- seconds from cast to impact (0 for strikes and shields)
+	sound: string,
+}
+
+local EffectPlan = {}
+
+-- One visual per spell. Every spell in SpellConfig needs an entry (tested).
+EffectPlan.Visuals = table.freeze({
+	ember_cinder_bolt = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 1,
+		travel = 0.45,
+		sound = "SfxCastEmber",
+	}),
+	ember_flame_serpent = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 2,
+		travel = 0.7,
+		sound = "SfxCastEmber",
+	}),
+	glacier_frost_lance = table.freeze({
+		effect = "Projectile",
+		template = "VfxGlacierProjectile",
+		scale = 1,
+		travel = 0.35,
+		sound = "SfxCastGlacier",
+	}),
+	glacier_crystal_barrier = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 1,
+		travel = 0,
+		sound = "SfxCastGlacier",
+	}),
+	tempest_static_strike = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 1,
+		travel = 0,
+		sound = "SfxCastTempest",
+	}),
+	tempest_thunder_drake = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 1.8,
+		travel = 0,
+		sound = "SfxCastTempest",
+	}),
+} :: { [string]: Visual })
+
+-- Pauses between beats, in seconds.
+EffectPlan.Timing = table.freeze({
+	AfterImpact = 0.35,
+	AfterShield = 0.5,
+	AfterBurnFlare = 0.15,
+	AfterDefeat = 0.6,
+	AfterPass = 0.25,
+	ImpactSeconds = 0.4,
+	ShieldSeconds = 0.8,
+	StrikeSeconds = 0.3,
+	BurnSeconds = 0.6,
+	DefeatSeconds = 1,
+	PassSeconds = 0.5,
+})
+
+EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
+
+local function schoolColor(spellId: string?): string
+	local spell = if spellId then SpellConfig.ById[spellId] else nil
+	return if spell then spell.school else "Burn"
+end
+
+function EffectPlan.plan(events: { PresentationEvent }): ({ Cue }, number)
+	local T = EffectPlan.Timing
+	local cues: { Cue } = {}
+	local t = 0
+	local function add(cue: Cue)
+		if #cues < EffectPlan.MaxCues then
+			table.insert(cues, cue)
+		end
+	end
+
+	for _, event in events do
+		if event.kind == "SpellCast" then
+			local visual = EffectPlan.Visuals[event.spellId]
+			if visual and visual.effect == "Projectile" then
+				add({
+					at = t,
+					effect = "Projectile",
+					template = visual.template,
+					fromId = event.casterId,
+					toId = event.targetId,
+					color = schoolColor(event.spellId),
+					scale = visual.scale,
+					duration = visual.travel,
+					sound = visual.sound,
+				})
+				t += visual.travel
+			end
+		elseif event.kind == "Damage" then
+			local visual = if event.spellId then EffectPlan.Visuals[event.spellId] else nil
+			local color = schoolColor(event.spellId)
+			if visual and visual.effect == "Strike" then
+				add({
+					at = t,
+					effect = "Strike",
+					template = visual.template,
+					fromId = event.sourceId,
+					toId = event.targetId,
+					color = color,
+					scale = visual.scale,
+					duration = T.StrikeSeconds,
+					sound = visual.sound,
+				})
+				t += T.StrikeSeconds
+			end
+			add({
+				at = t,
+				effect = "Impact",
+				template = "VfxImpact",
+				fromId = event.sourceId,
+				toId = event.targetId,
+				color = color,
+				scale = if event.amount >= 200 then 1.6 elseif event.amount >= 100 then 1.2 else 1,
+				duration = T.ImpactSeconds,
+				sound = if event.absorbed > 0 and event.amount == 0 then "SfxShieldBreak" else "SfxImpact",
+			})
+			t += T.AfterImpact
+		elseif event.kind == "ShieldGained" then
+			add({
+				at = t,
+				effect = "Shield",
+				template = "VfxGlacierShield",
+				toId = event.targetId,
+				color = "Glacier",
+				scale = 1,
+				duration = T.ShieldSeconds,
+				sound = "SfxCastGlacier",
+			})
+			t += T.AfterShield
+		elseif event.kind == "StatusApplied" or event.kind == "StatusTick" then
+			if event.status == "Burn" then
+				add({
+					at = t,
+					effect = "Burn",
+					template = "VfxBurn",
+					toId = event.targetId,
+					color = "Burn",
+					scale = 1,
+					duration = T.BurnSeconds,
+				})
+				t += T.AfterBurnFlare
+			end
+		elseif event.kind == "Defeated" then
+			add({
+				at = t,
+				effect = "Defeated",
+				toId = event.participantId,
+				color = "Mist",
+				scale = 1,
+				duration = T.DefeatSeconds,
+			})
+			t += T.AfterDefeat
+		elseif event.kind == "Passed" then
+			add({
+				at = t,
+				effect = "Pass",
+				toId = event.participantId,
+				color = "Mist",
+				scale = 1,
+				duration = T.PassSeconds,
+			})
+			t += T.AfterPass
+		end
+	end
+
+	local finish = 0
+	for _, cue in cues do
+		finish = math.max(finish, cue.at + cue.duration)
+	end
+	return cues, finish
+end
+
+return table.freeze(EffectPlan)

@@ -1,15 +1,17 @@
 --!strict
 -- Combat client entry point (U10). Owner: U. Listens to the server's battle messages, keeps BattleState up to
 -- date, draws it with BattleHud every frame, and sends the player's choices as requests. The server decides
--- everything; this only shows it.
+-- everything; this only shows it. ArenaView and SpellEffects (A10) show the same battle in the 3D arena.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ArenaView = require("./Presentation/ArenaView")
 local BattleHud = require("./UI/BattleHud")
 local BattleState = require("./UI/BattleState")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local SpellEffects = require("./Presentation/SpellEffects")
 
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
@@ -22,6 +24,7 @@ local function now(): number
 end
 
 local state = BattleState.new()
+local arena = ArenaView.new() -- 3D side of the battle (A10)
 local function send(message: CombatTypes.ClientRequest?)
 	if message then
 		request:FireServer(message)
@@ -45,12 +48,15 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 
 remote(CombatTypes.Remotes.Snapshot).OnClientEvent:Connect(function(snapshot)
 	BattleState.applySnapshot(state, snapshot)
+	ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
 end)
 remote(CombatTypes.Remotes.PrivateHand).OnClientEvent:Connect(function(hand)
 	BattleState.applyHand(state, hand)
+	ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
 end)
 remote(CombatTypes.Remotes.Presentation).OnClientEvent:Connect(function(batch)
 	BattleState.applyPresentation(state, batch)
+	SpellEffects.play(arena, batch)
 end)
 remote(CombatTypes.Remotes.Rejected).OnClientEvent:Connect(function(notice)
 	BattleState.applyRejection(state, notice, now())

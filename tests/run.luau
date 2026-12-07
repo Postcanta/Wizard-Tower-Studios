@@ -16,5 +16,6 @@ require("./Battle.spec")(TestKit)
 require("./CombatRules.spec")(TestKit)
 require("./BattleHub.spec")(TestKit)
 require("./BattleState.spec")(TestKit)
+require("./Arena.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

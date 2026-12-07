@@ -1,0 +1,46 @@
+# Battle arena and spell effects (A10)
+
+Owner: A. Code: `src/shared/Art/ArenaBlueprint.luau` (arena and enemy as data), `src/shared/Art/EffectPlan.luau` (what plays when), `src/client/Presentation/ArenaView.luau` and `SpellEffects.luau` (playing it in Roblox), `tools/studio/` (builds the Studio parts). Tests: `tests/Arena.spec.luau`.
+
+## What is in the Wizards place
+Built by `tools/studio`, Studio-owned (not synced by Rojo), all placeholders made from plain parts:
+
+| Path | What |
+|---|---|
+| `Workspace/Arena` | Stone floor (radius 30) at (0, 1, 80), ahead of the spawn. Glowing rune circle, two player daises and one enemy dais, six pillars with school-colored lanterns, and the **Battle Gate**. |
+| `Workspace/Arena/Center` | Invisible marker. All arena positions are relative to it. |
+| `Workspace/Arena/Slot_<Team>_<n>` | Invisible markers on top of each dais. The client stands characters and enemies here and aims effects at them. |
+| `Workspace/Arena/BattleGate` | Pedestal whose ProximityPrompt is tagged `ArcaneBattleStart`. Players who use it within 8 seconds of each other fight together. |
+| `ReplicatedStorage/Assets/Enemies/HollowSentinel` | Placeholder enemy: stone block figure with a lantern, facing the players. |
+| `ReplicatedStorage/Assets/Vfx/*` | Six effect templates: EmberProjectile, GlacierProjectile, GlacierShield, TempestStrike, Burn, Impact. Particles use Roblox's default texture. |
+
+To rebuild after changing `ArenaBlueprint` or the palette:
+```powershell
+lune run tools/studio/make-arena-script
+```
+Then paste `build/studio/build-arena.luau` into Studio's command bar (View → Command Bar) with the place open in Edit mode, and save the place. It replaces only the items above and is one undo step. Anything else built by hand in the arena would be lost on a rebuild, so make lasting art changes in the blueprint, or stop using the script once the arena is hand-built.
+
+## During a battle (on each player's screen)
+- The camera moves behind the players (`ArenaLayout.Camera`). The character is placed on its dais and can't walk or jump until the battle ends.
+- The enemy figure is placed on its dais (a local copy).
+- Each round's events play in order: Cinder Bolt and Flame Serpent fly as fireballs (the serpent is twice the size), Frost Lance as an ice shard, Static Strike and Thunder Drake as lightning from above, Crystal Barrier as a growing bubble. Every hit flashes in the school's color; burns flare.
+- Shield bubbles and burn flames stay on whoever has them, until the status runs out.
+- A defeated enemy fades.
+- Everything is shown on that player's screen only. The server decides the battle; nothing here changes it.
+
+## Performance budget
+| Item | Limit | Now |
+|---|---|---|
+| Arena parts | 60 | 29 |
+| Arena lights | 12 | 8 |
+| Enemy parts | 15 | 8 |
+| Effects alive at once (per player) | 12 | capped in `SpellEffects` |
+| Cues in one round | 40 | capped in `EffectPlan` |
+
+Parts are anchored. Effects don't collide, can't be hit by raycasts or touches, and cast no shadows. No lights cast shadows. The tests keep the blueprint inside the budget.
+
+## Not done yet
+- **Sounds:** cast, impact and shield-break sounds are wired up but silent. Each needs a real sound chosen or uploaded in Roblox and its asset ID copied into `AssetRegistry`. IDs are never made up.
+- **Tapping targets in the arena:** targets are still picked from the HUD panel (docs/HUD.md).
+- **One arena:** two separate battles at the same time would share the same daises. Fine for the first playtests; more arenas or instancing come later.
+- Final models, card art and animations (A20).

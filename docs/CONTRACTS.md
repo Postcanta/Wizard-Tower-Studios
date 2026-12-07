@@ -28,7 +28,7 @@ Folders get created when the first file needs them.
 | `src/shared/Combat*.luau` (contracts, validation, fixtures) | T |
 | `src/server/Combat/` (battle state machine, hub, lobby), `src/server/CombatServer.server.luau` (Roblox wiring) | T |
 | `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
-| `src/client/Presentation/` (VFX/audio playback) | A |
+| `src/client/Presentation/` (VFX/audio playback), `src/shared/Art/` (palette, layout, arena blueprint, effect plan, asset registry), `tools/studio/` (Studio build scripts) | A |
 | `src/client/UI/` (HUD, hand, targeting) | U |
 | `tests/` | whoever owns the code under test |
 

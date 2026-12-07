@@ -19,10 +19,10 @@ jobs:
           "$HOME/.rokit/bin/rokit" install --no-trust-check
 
       - name: Format check
-        run: stylua --check src tests
+        run: stylua --check src tests tools
 
       - name: Lint
-        run: selene src tests
+        run: selene src tests tools
 
       - name: Unit tests
         run: lune run tests/run

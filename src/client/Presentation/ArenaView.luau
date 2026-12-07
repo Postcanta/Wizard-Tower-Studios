@@ -1,0 +1,229 @@
+--!strict
+-- Puts a battle into the 3D arena on this client (A10). Owner: A.
+-- While the player is in a battle: stands their character on its dais, places the enemy figure on the enemy
+-- dais, points the camera from ArenaLayout.Camera, and keeps shield bubbles and burn flames on whoever has them.
+-- Everything here is local presentation. The server decides the battle; nothing here is sent back.
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local ArenaBlueprint = require("@game/ReplicatedStorage/Shared/Art/ArenaBlueprint")
+local ArenaLayout = require("@game/ReplicatedStorage/Shared/Art/ArenaLayout")
+local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry")
+local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+
+type BattleSnapshot = CombatTypes.BattleSnapshot
+type ParticipantPublic = CombatTypes.ParticipantPublic
+
+export type ArenaView = {
+	folder: Folder?, -- local-only parts for this battle (enemy figures, auras, effects)
+	battleId: string?,
+	enemies: { [string]: Model },
+	auras: { [string]: Instance }, -- "<participantId>:Shield" / ":Burn"
+	snapshot: BattleSnapshot?,
+	saved: { walkSpeed: number, jumpHeight: number, jumpPower: number }?,
+}
+
+local ArenaView = {}
+
+-- Height above a slot marker that effects aim at (roughly chest height).
+ArenaView.AimHeight = { Players = 3, Enemies = 4 }
+
+-- Finds a Studio-owned asset from its AssetRegistry path, e.g. "ReplicatedStorage/Assets/Vfx/Burn".
+function ArenaView.findAsset(key: string): Instance?
+	local entry = AssetRegistry.get(key)
+	if not (entry and entry.path) then
+		return nil
+	end
+	local node: Instance? = game
+	for name in string.gmatch(entry.path, "[^/]+") do
+		node = if node then node:FindFirstChild(name) else nil
+	end
+	return node
+end
+
+function ArenaView.new(): ArenaView
+	return { folder = nil, battleId = nil, enemies = {}, auras = {}, snapshot = nil, saved = nil }
+end
+
+local function arena(): Instance?
+	return Workspace:FindFirstChild("Arena")
+end
+
+local function marker(team: string, slot: number): BasePart?
+	local root = arena()
+	local found = root and root:FindFirstChild(ArenaBlueprint.slotMarkerName(team, slot), true)
+	return if found and found:IsA("BasePart") then found else nil
+end
+
+local function participant(snapshot: BattleSnapshot?, id: string): ParticipantPublic?
+	if snapshot then
+		for _, p in snapshot.participants do
+			if p.id == id then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
+-- Where effects aimed at this participant should go, or nil if the arena isn't built.
+function ArenaView.aimPoint(view: ArenaView, id: string): Vector3?
+	local p = participant(view.snapshot, id)
+	local m = p and marker(p.team, p.slot)
+	if not (p and m) then
+		return nil
+	end
+	return m.Position + Vector3.new(0, ArenaView.AimHeight[p.team] or 3, 0)
+end
+
+function ArenaView.enemyModel(view: ArenaView, id: string): Model?
+	return view.enemies[id]
+end
+
+function ArenaView.effectsFolder(view: ArenaView): Folder?
+	return view.folder
+end
+
+local function character(): (Model?, Humanoid?, BasePart?)
+	local char = Players.LocalPlayer.Character
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return char, humanoid, if root and root:IsA("BasePart") then root else nil
+end
+
+local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
+	local folder = Instance.new("Folder")
+	folder.Name = "ArcaneBattleLocal"
+	folder.Parent = Workspace
+	view.folder = folder
+	view.battleId = snapshot.battleId
+
+	-- Enemy figures on their daises (local copies of the Studio placeholder).
+	local template = ArenaView.findAsset("HollowSentinel")
+	for _, p in snapshot.participants do
+		local m = marker(p.team, p.slot)
+		if p.team == "Enemies" and m and template and template:IsA("Model") then
+			local model = template:Clone()
+			model:PivotTo(m.CFrame)
+			model.Parent = folder
+			view.enemies[p.id] = model
+		end
+	end
+
+	-- Stand the player on their dais, facing the enemy, and hold them there.
+	local me = myId and participant(snapshot, myId)
+	local m = me and marker(me.team, me.slot)
+	local char, humanoid, root = character()
+	if m and char and humanoid and root then
+		local at = m.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+		local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
+		local facing = if center and center:IsA("BasePart") then center.Position else at - m.CFrame.LookVector
+		char:PivotTo(CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z)))
+		view.saved =
+			{ walkSpeed = humanoid.WalkSpeed, jumpHeight = humanoid.JumpHeight, jumpPower = humanoid.JumpPower }
+		humanoid.WalkSpeed = 0
+		humanoid.JumpHeight = 0
+		humanoid.JumpPower = 0
+	end
+
+	-- Battle camera, relative to the arena's Center.
+	local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
+	local camera = Workspace.CurrentCamera
+	if center and center:IsA("BasePart") and camera then
+		local c = ArenaLayout.Camera
+		local from = center.CFrame:PointToWorldSpace(Vector3.new(c.position.x, c.position.y, c.position.z))
+		local to = center.CFrame:PointToWorldSpace(Vector3.new(c.lookAt.x, c.lookAt.y, c.lookAt.z))
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(from, to)
+		camera.FieldOfView = c.fieldOfView
+	end
+end
+
+local function leave(view: ArenaView)
+	if view.folder then
+		view.folder:Destroy()
+	end
+	view.folder = nil
+	view.battleId = nil
+	view.enemies = {}
+	view.auras = {}
+	local _, humanoid = character()
+	if humanoid and view.saved then
+		humanoid.WalkSpeed = view.saved.walkSpeed
+		humanoid.JumpHeight = view.saved.jumpHeight
+		humanoid.JumpPower = view.saved.jumpPower
+	end
+	view.saved = nil
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+	end
+end
+
+-- Shield bubbles and burn flames that last as long as the status does.
+local function syncAuras(view: ArenaView, snapshot: BattleSnapshot)
+	local wanted: { [string]: { id: string, key: string } } = {}
+	for _, p in snapshot.participants do
+		if p.health > 0 then
+			for _, status in p.statuses do
+				local key = if status.kind == "Shield" then "VfxGlacierShield" else "VfxBurn"
+				if status.amount > 0 then
+					wanted[`{p.id}:{status.kind}`] = { id = p.id, key = key }
+				end
+			end
+		end
+	end
+	for name, aura in view.auras do
+		if not wanted[name] then
+			aura:Destroy()
+			view.auras[name] = nil
+		end
+	end
+	for name, want in wanted do
+		local template = ArenaView.findAsset(want.key)
+		local at = ArenaView.aimPoint(view, want.id)
+		if not view.auras[name] and template and template:IsA("BasePart") and at and view.folder then
+			local aura = template:Clone()
+			aura.CFrame = CFrame.new(at)
+			for _, d in aura:GetDescendants() do
+				if d:IsA("ParticleEmitter") then
+					d.Enabled = true
+				end
+			end
+			aura.Parent = view.folder
+			view.auras[name] = aura
+		end
+	end
+end
+
+-- Call with every snapshot (and when the hand arrives). `closed` = the battle was cleaned up.
+function ArenaView.sync(view: ArenaView, snapshot: BattleSnapshot?, myId: string?, closed: boolean)
+	local active = snapshot ~= nil and not closed and snapshot.phase ~= "Cleanup"
+	if not active or (snapshot and view.battleId and snapshot.battleId ~= view.battleId) then
+		if view.battleId then
+			leave(view)
+		end
+		view.snapshot = nil
+		if not active then
+			return
+		end
+	end
+	local current = snapshot :: BattleSnapshot
+	view.snapshot = current
+	if not view.battleId and myId then
+		enter(view, current, myId)
+	end
+	if view.battleId then
+		syncAuras(view, current)
+	end
+end
+
+function ArenaView.destroy(view: ArenaView)
+	if view.battleId then
+		leave(view)
+	end
+end
+
+return ArenaView

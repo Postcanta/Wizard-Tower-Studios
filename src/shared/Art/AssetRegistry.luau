@@ -5,6 +5,7 @@
 --   * `assetId` is copied from Roblox after upload (Creator Hub / Asset Manager). Never invent one: leave it nil
 --     until the real asset exists. Code must cope with nil (skip the sound, use a placeholder).
 --   * Only original or properly licensed work. Note the source in `source`.
+--   * Status: Needed = nothing yet; Placeholder = a stand-in exists at `path`; Final = the real asset.
 
 export type Kind = "Model" | "VfxTemplate" | "Sound" | "Image" | "Animation"
 export type Status = "Needed" | "Placeholder" | "Final"
@@ -24,7 +25,8 @@ local ENTRIES: { Entry } = {
 		key = "Arena",
 		kind = "Model",
 		path = "Workspace/Arena",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Floor, daises, rune circle, Center marker",
 	},
 	{ key = "ArenaAmbience", kind = "Sound", status = "Needed", note = "Low wind and distant chimes, looping" },
@@ -34,7 +36,8 @@ local ENTRIES: { Entry } = {
 		key = "HollowSentinel",
 		kind = "Model",
 		path = "ReplicatedStorage/Assets/Enemies/HollowSentinel",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Stone-and-lantern guardian; placeholder block rig first",
 	},
 
@@ -43,42 +46,48 @@ local ENTRIES: { Entry } = {
 		key = "VfxEmberProjectile",
 		kind = "VfxTemplate",
 		path = "ReplicatedStorage/Assets/Vfx/EmberProjectile",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Cinder Bolt; Flame Serpent uses it scaled up",
 	},
 	{
 		key = "VfxGlacierProjectile",
 		kind = "VfxTemplate",
 		path = "ReplicatedStorage/Assets/Vfx/GlacierProjectile",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Frost Lance",
 	},
 	{
 		key = "VfxGlacierShield",
 		kind = "VfxTemplate",
 		path = "ReplicatedStorage/Assets/Vfx/GlacierShield",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Crystal Barrier, stays while shield > 0",
 	},
 	{
 		key = "VfxTempestStrike",
 		kind = "VfxTemplate",
 		path = "ReplicatedStorage/Assets/Vfx/TempestStrike",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Static Strike from above; Thunder Drake sweeps all enemies",
 	},
 	{
 		key = "VfxBurn",
 		kind = "VfxTemplate",
 		path = "ReplicatedStorage/Assets/Vfx/Burn",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Lingering flames on a burning target",
 	},
 	{
 		key = "VfxImpact",
 		kind = "VfxTemplate",
 		path = "ReplicatedStorage/Assets/Vfx/Impact",
-		status = "Needed",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Hit flash, tinted by school",
 	},
 
