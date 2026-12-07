@@ -46,7 +46,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 - **Progress badge** (top left, inside the safe area): level, Glimmer, XP bar, a Spellbook button, and a "Choose school" button while no school is picked.
 - **Toasts** (top center, 4 s): rewards ("+45 XP, +12 Glimmer, Hollow Shard"), level-ups, and the server's reason when a request is refused.
 - **School picker**: opens by itself when the player has no school, unless they chose "Decide later". Tapping a card only selects it; the choice is saved only after "Confirm", because it cannot be changed.
-- **Spellbook**: a Deck tab (unlocked spells, -/+ copies, deck size and rule check, Save) and an Items tab (equip / unequip, or why an item can't be equipped). The server checks every request again.
+- **Spellbook**: a Deck tab (unlocked spells, -/+ copies, deck size and rule check, Save) and an Items tab (what you start a battle with: health, starting energy and power (G26); then equip / unequip, or why an item can't be equipped). The server checks every request again.
 - **Deck hint** (U21): when a level-up unlocks spells, the level-up toast names them ("New spell: Static Strike" / "Add it to your deck in the Spellbook."), the Spellbook button gets a NEW tag and opens on the Deck tab, and the new spells are tagged NEW in the list. The tags clear when the player closes the Deck tab. Losing a battle suggests more attack spells, and Warden Bramble's Sentinel offer says to fill the Spellbook with your hardest spells.
 - Everything hides while the battle HUD is on.
 

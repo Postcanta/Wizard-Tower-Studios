@@ -86,8 +86,9 @@ export type Callbacks = {
 -- What a player brings into battle from their saved profile (T20). Missing fields use the prototype defaults.
 export type Loadout = {
 	deck: { [string]: number }?, -- spell id -> copies; nil or empty: the prototype deck
-	bonusHealth: number?, -- added to max health (equipment)
+	bonusHealth: number?, -- added to max health (equipment and levels, G26)
 	bonusPower: number?, -- percent added to spell damage (equipment)
+	bonusEnergy: number?, -- added to starting energy in round 1 (levels, G26)
 }
 
 export type PlayerSpec = { id: string, userId: number?, displayName: string, loadout: Loadout? }

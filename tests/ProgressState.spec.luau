@@ -13,6 +13,18 @@ local function update(seq: number, data: Profile.ProfileData, extra: { [string]:
 end
 
 return function(T)
+	T.test("G26: the level-up line names the growth, and the Items tab shows battle stats", function()
+		T.equal(ProgressState.growthLine(4, 5), "+10 max health, +1 starting energy")
+		T.equal(ProgressState.growthLine(1, 3), "+20 max health")
+		T.equal(ProgressState.growthLine(5, 5), nil)
+		local s = ProgressState.new()
+		T.equal(ProgressState.battleStatsText(s), nil, "nothing before the first update")
+		s.view = { battleStats = { health = 790, energy = 3, power = 12 } } :: any
+		T.equal(ProgressState.battleStatsText(s), "In battle: 790 health  ·  3 energy at the start  ·  +12% power")
+		s.view = { battleStats = { health = 700, energy = 2, power = 0 } } :: any
+		T.equal(ProgressState.battleStatsText(s), "In battle: 700 health  ·  2 energy at the start")
+	end)
+
 	T.test("first join without a school opens the picker; 'decide later' keeps it closed", function()
 		local s = ProgressState.new()
 		local data = Profile.new(0)
@@ -53,7 +65,7 @@ return function(T)
 		local toasts = ProgressState.toasts(s, 10)
 		T.equal(#toasts, 2, "reward and level-up")
 		T.equal(toasts[1].lines[1], "+45 XP  ·  +12 Glimmer  ·  Hollow Shard", "reward line")
-		T.equal(toasts[2].lines[1], "Level 2!", "level up")
+		T.equal(toasts[2].lines[1], "Level 2!  +10 max health", "level up")
 		T.equal(#ProgressState.toasts(s, 10 + ProgressState.ToastSeconds), 1, "reward gone, level-up lasts longer")
 		T.equal(#ProgressState.toasts(s, 100), 0, "all gone")
 		ProgressState.applyUpdate(s, update(7, data, { reason = "not owned" }), 0)
@@ -255,7 +267,7 @@ return function(T)
 				levelUp = toast
 			end
 		end
-		T.equal(levelUp.lines[1], "Level 2!")
+		T.equal(levelUp.lines[1], "Level 2!  +10 max health", "says what the level gave (G26)")
 		T.equal(levelUp.lines[2], "New spell: Static Strike", "names the spell")
 		T.equal(levelUp.lines[3], "Add it to your deck in the Spellbook.", "and says where")
 		T.truthy(ProgressState.hasNewSpells(s), "Spellbook button tagged")

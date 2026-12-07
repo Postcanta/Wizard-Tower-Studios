@@ -1,6 +1,24 @@
-# G26 options: health and energy growth from levels and clothing (needs the user's pick)
+# G26: health and energy growth from levels and clothing (option B picked)
 
-Status: **options only**, nothing changed in the game. Today every player starts a battle with 700 health and 2 energy
+Status: **option B picked and built** (branch `g/G26-growth`): +10 health per level after the first and +1 starting
+energy from level 5, on top of gear. Numbers in `ProgressionConfig.Growth`. The rest of this page is the comparison
+that led to it.
+
+Result in the sim (starter decks, no gear, no new spells; `lune run tests/balance/report`), Sentinel, alone / two of a school:
+
+| Level | Ember | Glacier | Tempest |
+|---|---|---|---|
+| 1 | 59% / 46% | 34% / 74% | 43% / 68% |
+| 3 | 64% / 54% | 36% / 79% | 46% / 72% |
+| 5 | 83% / 80% | 42% / 85% | 50% / 77% |
+| 10 | 91% / 90% | 55% / 94% | 61% / 84% |
+
+The energy at level 5 helps Ember most (Flame Serpent on turn 1). Solo Glacier stays the weakest; G27 (new spells)
+is the place to fix that.
+
+## Before the pick
+
+Before G26, every player started a battle with 700 health and 2 energy
 (`BattleRules`). Gear already adds health: Novice Hat +20, Trail Boots +30, Warden's Cloak +60 (+110 by the end of
 the current quests). Levels add nothing yet.
 

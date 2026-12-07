@@ -22,6 +22,9 @@ export type QuestView = {
 	progress: number?,
 }
 
+-- What a player starts a battle with (G26): max health, energy in round 1, and percent power.
+export type BattleStats = { health: number, energy: number, power: number }
+
 -- Everything the owner may see about their own progress.
 export type ProgressView = {
 	school: string?,
@@ -33,7 +36,8 @@ export type ProgressView = {
 	unlocked: { string }, -- spell ids that can go in a deck now
 	inventory: { [string]: number },
 	equipped: { [string]: string },
-	bonuses: { health: number, power: number },
+	bonuses: { health: number, power: number }, -- equipment only
+	battleStats: BattleStats, -- levels and equipment together (G26)
 	quests: { QuestView }, -- every quest that isn't Locked
 	stats: { battlesWon: number, battlesLost: number },
 }

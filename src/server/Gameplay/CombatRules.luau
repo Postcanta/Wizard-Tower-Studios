@@ -93,9 +93,11 @@ function CombatRules.new(): Battle.Rules
 				then BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id] or BattleRules.Enemy
 				else nil
 			local scale = if kind then BattleRules.enemyActions(playerCount, kind) else 1
+			local loadout = p.loadout
+			local bonusEnergy = if kind then 0 else math.max(0, loadout and loadout.bonusEnergy or 0) -- levels (G26)
 			scaling[p.id] = {
 				handSize = (if kind then kind.HandSize else BattleRules.Player.HandSize) * scale,
-				energyStart = BattleRules.Energy.Start * scale,
+				energyStart = (BattleRules.Energy.Start + bonusEnergy) * scale,
 				energyGain = BattleRules.Energy.PerRound * scale,
 				energyMax = BattleRules.Energy.Max * scale,
 				actions = scale,
@@ -109,7 +111,6 @@ function CombatRules.new(): Battle.Rules
 				p.deck = Deck.build(battle, enemyDeck)
 				p.loadout = if kind.Power ~= 0 then { bonusPower = kind.Power } else nil
 			else
-				local loadout = p.loadout
 				local own = loadout and loadout.deck
 				p.maxHealth = BattleRules.Player.MaxHealth + math.max(0, loadout and loadout.bonusHealth or 0)
 				p.deck = Deck.build(battle, if own and next(own) then own else playerDeck)

@@ -144,7 +144,8 @@ return function(T)
 		w.profiles[1] = data
 		local battle = BattleHub.startBattle(w.hub, { a }) :: any
 		local me = battle.byId.P1
-		T.equal(me.maxHealth, 760, "700 + 60 from the cloak")
+		T.equal(me.maxHealth, 780, "700 + 20 for level 3 + 60 from the cloak")
+		T.equal(me.energy, 2, "no extra energy before level 5")
 		local cards = #me.deck + #me.hand + #me.discard
 		T.equal(cards, 7, "Glacier starter deck: 7 cards, not the 12-card prototype deck")
 		for _, list in { me.deck, me.hand } do
@@ -153,6 +154,30 @@ return function(T)
 			end
 		end
 		T.equal(CombatRules.boosted(me, 100), 112, "power +12%")
+	end)
+
+	T.test("G26: levels add 10 health each and 1 starting energy from level 5; the view shows the totals", function()
+		for _, case in
+			{
+				{ level = 1, health = 700, energy = 2 },
+				{ level = 5, health = 740, energy = 3 },
+				{ level = 10, health = 790, energy = 3 },
+			}
+		do
+			local w = makeWorld()
+			local a = player(1)
+			local data = student("Ember")
+			data.level = case.level
+			w.profiles[1] = data
+			local battle = BattleHub.startBattle(w.hub, { a }) :: any
+			local me = battle.byId.P1
+			T.equal(me.maxHealth, case.health, `level {case.level} health`)
+			T.equal(me.energy, case.energy, `level {case.level} energy in round 1`)
+			local stats = ProgressHub.view(data).battleStats
+			T.equal(stats.health, case.health, "the view matches the battle")
+			T.equal(stats.energy, case.energy)
+			T.equal(stats.power, 0)
+		end
 	end)
 
 	T.test("players without a school (or a profile) use the prototype deck", function()

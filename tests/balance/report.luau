@@ -46,3 +46,17 @@ for _, school in ProgressionConfig.Schools do
 		)
 	end
 end
+
+-- Level growth (G26): the starter decks at level 1, 3, 5 and 10 (+10 health a level, +1 starting energy from 5).
+-- No equipment and no new spells, so real players at those levels do better.
+for _, level in { 1, 3, 5, 10 } do
+	local parts = {}
+	for _, school in ProgressionConfig.Schools do
+		for playerCount = 1, 2 do
+			local deck = ProgressionConfig.StarterDecks[school] :: any
+			local s = BalanceSim.run(playerCount, 2000, 1234, deck, nil, level)
+			table.insert(parts, string.format("%s %dp %.0f%%", school, playerCount, s.winRate * 100))
+		end
+	end
+	print(string.format("Sentinel at level %d: %s", level, table.concat(parts, ", ")))
+end

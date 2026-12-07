@@ -426,6 +426,10 @@ function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, n
 		end
 		if leveled then
 			local lines = { `Level {reward.newLevel}!` }
+			local growth = ProgressState.growthLine(reward.newLevel - reward.levelsGained, reward.newLevel)
+			if growth then
+				lines[1] ..= `  {growth}` -- same line, so the message stays short (G26)
+			end
 			for _, l in hint or {} do
 				table.insert(lines, l)
 			end
@@ -724,6 +728,33 @@ function ProgressState.tapItem(state: State, itemId: string): Request?
 		end
 	end
 	return nil
+end
+
+-- What the player starts a battle with (G26), for the Spellbook's Items tab. Nil before the first update.
+function ProgressState.battleStatsText(state: State): string?
+	local stats = state.view and state.view.battleStats
+	if not stats then
+		return nil
+	end
+	local parts = { `{stats.health} health`, `{stats.energy} energy at the start` }
+	if stats.power ~= 0 then
+		table.insert(parts, `+{stats.power}% power`)
+	end
+	return "In battle: " .. table.concat(parts, "  ·  ")
+end
+
+-- What a level-up adds (G26), e.g. "+10 max health, +1 starting energy", or nil.
+function ProgressState.growthLine(oldLevel: number, newLevel: number): string?
+	local parts = {}
+	local health = ProgressionConfig.levelHealth(newLevel) - ProgressionConfig.levelHealth(oldLevel)
+	if health > 0 then
+		table.insert(parts, `+{health} max health`)
+	end
+	local energy = ProgressionConfig.levelEnergy(newLevel) - ProgressionConfig.levelEnergy(oldLevel)
+	if energy > 0 then
+		table.insert(parts, `+{energy} starting energy`)
+	end
+	return if #parts > 0 then table.concat(parts, ", ") else nil
 end
 
 -- Badge text.
