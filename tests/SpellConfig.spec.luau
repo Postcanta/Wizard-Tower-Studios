@@ -1,0 +1,88 @@
+--!strict
+local BattleRules = require("../src/shared/Spells/BattleRules")
+local CombatFixtures = require("../src/shared/CombatFixtures")
+local SpellConfig = require("../src/shared/Spells/SpellConfig")
+local BalanceSim = require("./balance/BalanceSim")
+
+local TARGETING = { SingleEnemy = true, AllEnemies = true, SingleAlly = true }
+local SCHOOLS = { Ember = true, Glacier = true, Tempest = true }
+
+local function averageDamage(spell: SpellConfig.Spell): number
+	local total = 0
+	for _, effect in spell.effects do
+		if effect.kind == "Damage" then
+			total += (effect.min + effect.max) / 2
+		elseif effect.kind == "Burn" then
+			total += effect.damagePerTurn * effect.turns
+		end
+	end
+	return total
+end
+
+return function(T)
+	T.test("the six prototype spells match the contract fixtures", function()
+		T.equal(#SpellConfig.All, 6, "spell count")
+		for _, id in CombatFixtures.SpellIds do
+			T.truthy(SpellConfig.get(id), `spell {id}`)
+		end
+	end)
+
+	T.test("every spell is well formed", function()
+		for _, spell in SpellConfig.All do
+			T.truthy(SCHOOLS[spell.school], `{spell.id} school`)
+			T.truthy(TARGETING[spell.targeting], `{spell.id} targeting`)
+			T.truthy(#spell.displayName > 0 and #spell.description > 0, `{spell.id} text`)
+			T.truthy(spell.cost >= 1 and spell.cost <= BattleRules.Energy.Max, `{spell.id} cost`)
+			T.truthy(#spell.effects > 0, `{spell.id} effects`)
+			for _, effect in spell.effects do
+				if effect.kind == "Damage" then
+					T.truthy(effect.min > 0 and effect.min <= effect.max, `{spell.id} damage range`)
+				elseif effect.kind == "Shield" then
+					T.truthy(effect.amount > 0 and effect.amount <= BattleRules.ShieldCap, `{spell.id} shield`)
+				elseif effect.kind == "Burn" then
+					T.truthy(effect.damagePerTurn > 0 and effect.turns > 0, `{spell.id} burn`)
+				end
+			end
+		end
+	end)
+
+	T.test("damage spells give similar value per energy", function()
+		for _, spell in SpellConfig.All do
+			local perEnergy = averageDamage(spell) / spell.cost
+			if perEnergy > 0 then
+				T.truthy(perEnergy >= 75 and perEnergy <= 95, `{spell.id} damage per energy {perEnergy}`)
+			end
+		end
+	end)
+
+	T.test("config is read-only", function()
+		T.truthy(table.isfrozen(SpellConfig.All), "list")
+		T.truthy(table.isfrozen(SpellConfig.All[1]), "spell")
+		T.truthy(table.isfrozen(SpellConfig.All[1].effects[1]), "effect")
+		T.truthy(table.isfrozen(BattleRules.Enemy.Deck), "enemy deck")
+	end)
+
+	T.test("enemy deck uses known spells and scales with players", function()
+		for spellId, copies in BattleRules.Enemy.Deck do
+			T.truthy(SpellConfig.get(spellId), `enemy spell {spellId}`)
+			T.truthy(copies >= 1, `enemy copies {spellId}`)
+		end
+		T.equal(BattleRules.enemyHealth(1), BattleRules.Enemy.BaseHealth, "solo health")
+		T.equal(BattleRules.enemyHealth(2), BattleRules.Enemy.BaseHealth + BattleRules.Enemy.HealthPerExtraPlayer)
+		T.equal(BattleRules.enemyActions(1), 1, "solo actions")
+		T.equal(BattleRules.enemyActions(2), 2, "duo actions")
+	end)
+
+	-- Guard rails, not exact targets: tuning that moves outside these needs a fresh look at balance.
+	T.test("simulated battles stay winnable but not trivial, and short", function()
+		for playerCount = 1, BattleRules.MaxPlayers do
+			local stats = BalanceSim.run(playerCount, 1000, 42)
+			T.truthy(stats.winRate >= 0.55 and stats.winRate <= 0.9, `{playerCount}p win rate {stats.winRate}`)
+			T.truthy(
+				stats.averageRounds >= 5 and stats.averageRounds <= 10,
+				`{playerCount}p rounds {stats.averageRounds}`
+			)
+			T.equal(stats.timeouts, 0, `{playerCount}p timeouts`)
+		end
+	end)
+end
