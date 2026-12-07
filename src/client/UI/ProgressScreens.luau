@@ -84,7 +84,7 @@ end
 
 local function clear(parent: Instance)
 	for _, child in parent:GetChildren() do
-		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+		if not child:IsA("UIComponent") then
 			child:Destroy()
 		end
 	end
@@ -389,10 +389,10 @@ local function drawPicker(screens: Screens)
 			Name = "Blurb",
 			Position = UDim2.fromOffset(10, 38),
 			Size = UDim2.new(1, -20, 1, -44),
-			Text = `{ProgressState.SchoolBlurbs[school]}\n\nStarts with: {table.concat(
-				ProgressState.starterSpells(school),
-				", "
-			)}`,
+			Text = `{ProgressState.SchoolBlurbs[school]}\n\nYour school's spells:\n{table.concat(
+				ProgressState.schoolSpells(school),
+				"\n"
+			)}\n\nStarts with: {table.concat(ProgressState.starterSpells(school), ", ")}`,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			TextScaled = true,
 			ZIndex = 13,

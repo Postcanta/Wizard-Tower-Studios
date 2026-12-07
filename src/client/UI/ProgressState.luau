@@ -210,6 +210,30 @@ function ProgressState.starterSpells(school: string): { string }
 	return names
 end
 
+-- A school's own spells and the level each unlocks for its students (sooner than for other schools).
+function ProgressState.schoolSpells(school: string): { string }
+	local rows = {}
+	for _, spell in SpellConfig.All do
+		local unlock = ProgressionConfig.Unlocks[spell.id]
+		if spell.school == school and unlock then
+			table.insert(rows, { level = unlock.own, other = unlock.other, name = spell.displayName })
+		end
+	end
+	table.sort(rows, function(a, b)
+		return if a.level == b.level then a.name < b.name else a.level < b.level
+	end)
+	local lines = {}
+	for _, row in rows do
+		table.insert(
+			lines,
+			if row.level < row.other
+				then `{row.name}: level {row.level} (others: {row.other})`
+				else `{row.name}: level {row.level}`
+		)
+	end
+	return lines
+end
+
 -- Spellbook ----------------------------------------------------------------------------------------------------
 
 function ProgressState.openSpellbook(state: State, tab: ("Deck" | "Items")?)
