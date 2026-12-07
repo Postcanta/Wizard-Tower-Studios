@@ -1,6 +1,6 @@
 --!strict
--- Progress screens (U20). Owner: U. Draws ProgressState: the level badge, reward messages, the school picker and
--- the spellbook (deck and items). Holds no rules: taps go to the handlers, which ask ProgressState what to send.
+-- Progress screens (U20). Owner: U. Draws ProgressState: the level badge and quest tracker, reward and quest
+-- messages, the school picker, the spellbook (deck and items), NPC dialogue and the quest log. Holds no rules: taps go to the handlers, which ask ProgressState what to send.
 -- Rebuilt only when the state's version changes. Hidden while a battle is on screen.
 -- Sizes: every tap target is at least 44 px; text is at least 14 px. Panels shrink with the screen (Scale sizes
 -- with a max size), so the same layout works on phones and desktops.
@@ -23,6 +23,8 @@ export type Screens = {
 	toastList: Frame,
 	pickerBackdrop: Frame,
 	spellbookBackdrop: Frame,
+	dialogueBackdrop: Frame,
+	questBackdrop: Frame,
 	drawnVersion: number,
 	toastCount: number,
 }
@@ -146,7 +148,7 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		Parent = gui,
 		Name = "Badge",
 		Position = UDim2.fromOffset(8, 8),
-		Size = UDim2.fromOffset(220, 112),
+		Size = UDim2.fromOffset(220, 140),
 		BackgroundTransparency = 1,
 	})
 	local card: Frame = make("Frame", {
@@ -201,6 +203,19 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		BackgroundTransparency = 1,
 	})
 	list(buttons, Enum.FillDirection.Horizontal, 6)
+	local tracker = text({
+		Parent = badge,
+		Name = "Tracker",
+		Position = UDim2.fromOffset(0, 116),
+		Size = UDim2.fromOffset(300, 24),
+		BackgroundTransparency = 0.25,
+		BackgroundColor3 = color("Night"),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = false,
+		Visible = false,
+	})
+	corner(6).Parent = tracker
+	make("UIPadding", { Parent = tracker, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
 
 	local toastList: Frame = make("Frame", {
 		Parent = gui,
@@ -215,6 +230,8 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 
 	local pickerBackdrop = modal(gui, "SchoolPicker", 760, 420)
 	local spellbookBackdrop = modal(gui, "Spellbook", 720, 520)
+	local dialogueBackdrop = modal(gui, "Dialogue", 680, 300)
+	local questBackdrop = modal(gui, "QuestLog", 640, 440)
 
 	gui.Parent = playerGui
 	return {
@@ -225,6 +242,8 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		toastList = toastList,
 		pickerBackdrop = pickerBackdrop,
 		spellbookBackdrop = spellbookBackdrop,
+		dialogueBackdrop = dialogueBackdrop,
+		questBackdrop = questBackdrop,
 		drawnVersion = -1,
 		toastCount = -1,
 	}
@@ -267,7 +286,21 @@ local function drawBadge(screens: Screens)
 			ProgressState.openSpellbook(state, nil)
 		end)
 	end)
-	if state.view and state.view.school == nil then
+	if state.view and state.view.school ~= nil then
+		button({
+			Parent = buttons,
+			Name = "QuestsButton",
+			Text = "Quests",
+			Size = UDim2.fromOffset(104, 44),
+			LayoutOrder = 2,
+			BackgroundColor3 = color("SlateLight"),
+			TextColor3 = color("Parchment"),
+		}, function()
+			local_(screens, function()
+				ProgressState.openQuestLog(state)
+			end)
+		end)
+	elseif state.view then
 		button({
 			Parent = buttons,
 			Name = "ChooseSchoolButton",
@@ -282,13 +315,21 @@ local function drawBadge(screens: Screens)
 			end)
 		end)
 	end
+	local tracker = screens.badge:FindFirstChild("Tracker") :: TextLabel
+	local next_ = ProgressState.tracker(state)
+	tracker.Visible = next_ ~= nil
+	tracker.Text = next_ or ""
 end
 
 local function drawToasts(screens: Screens, now: number)
 	local toasts = ProgressState.toasts(screens.state, now)
 	clear(screens.toastList)
 	for index, toast in toasts do
-		local tint = if toast.kind == "Problem" then "HealthLow" elseif toast.kind == "LevelUp" then "Gold" else "Slate"
+		local tint = if toast.kind == "Problem"
+			then "HealthLow"
+			elseif toast.kind == "LevelUp" then "Gold"
+			elseif toast.kind == "Quest" then "SlateLight"
+			else "Slate"
 		local box: Frame = make("Frame", {
 			Parent = screens.toastList,
 			Name = `Toast{index}`,
@@ -687,6 +728,197 @@ local function drawSpellbook(screens: Screens)
 	end
 end
 
+local function closeButton(screens: Screens, panel: Frame, onTap: () -> ())
+	button({
+		Parent = panel,
+		Name = "CloseButton",
+		Text = "X",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = color("SlateLight"),
+		TextColor3 = color("Parchment"),
+		ZIndex = 13,
+	}, function()
+		local_(screens, onTap)
+	end)
+end
+
+-- NPC dialogue: who is talking and what they say on the left, the choices on the right.
+local function drawDialogue(screens: Screens)
+	local state = screens.state
+	local backdrop = screens.dialogueBackdrop
+	local view = ProgressState.dialogueView(state)
+	backdrop.Visible = view ~= nil
+	local panel = backdrop:FindFirstChild("Panel") :: Frame
+	clear(panel)
+	if not view then
+		return
+	end
+	text({
+		Parent = panel,
+		Name = "Speaker",
+		Size = UDim2.new(1, -52, 0, 28),
+		Text = view.name,
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
+		TextColor3 = color("Gold"),
+		ZIndex = 12,
+	})
+	closeButton(screens, panel, function()
+		ProgressState.tapDialogue(state, "close")
+	end)
+	local said = text({
+		Parent = panel,
+		Name = "Text",
+		Position = UDim2.fromOffset(0, 50),
+		Size = UDim2.new(0.58, -12, 1, -50),
+		Text = view.text,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextScaled = true,
+		ZIndex = 12,
+	})
+	make("UITextSizeConstraint", { Parent = said, MinTextSize = 14, MaxTextSize = 18 })
+	local choices: ScrollingFrame = make("ScrollingFrame", {
+		Parent = panel,
+		Name = "Choices",
+		Position = UDim2.new(0.58, 0, 0, 50),
+		Size = UDim2.new(0.42, 0, 1, -50),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 12,
+	})
+	list(choices, nil, 6)
+	for index, choice in view.choices do
+		local b = button({
+			Parent = choices,
+			Name = `Choice_{choice.id}`,
+			LayoutOrder = index,
+			Text = choice.label,
+			Size = UDim2.new(1, -10, 0, 44),
+			BackgroundColor3 = color(if choice.primary then "Gold" else "SlateLight"),
+			TextColor3 = color(if choice.primary then "Night" else "Parchment"),
+			TextScaled = true,
+			ZIndex = 13,
+		}, function()
+			local request = ProgressState.tapDialogue(state, choice.id)
+			if request then
+				send(screens, request)
+			else
+				screens.handlers.onChanged()
+			end
+		end)
+		make("UITextSizeConstraint", { Parent = b, MinTextSize = 14, MaxTextSize = 16 })
+		make("UIPadding", { Parent = b, PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
+	end
+end
+
+-- Quest log: one row per quest that isn't locked, hand-ins first.
+local function drawQuestLog(screens: Screens)
+	local state = screens.state
+	local backdrop = screens.questBackdrop
+	backdrop.Visible = state.questLog.open
+	local panel = backdrop:FindFirstChild("Panel") :: Frame
+	clear(panel)
+	if not state.questLog.open then
+		return
+	end
+	text({
+		Parent = panel,
+		Name = "Title",
+		Size = UDim2.new(1, -52, 0, 44),
+		Text = "Quests",
+		Font = Enum.Font.GothamBold,
+		TextSize = 22,
+		ZIndex = 12,
+	})
+	closeButton(screens, panel, function()
+		ProgressState.closeQuestLog(state)
+	end)
+	local body: ScrollingFrame = make("ScrollingFrame", {
+		Parent = panel,
+		Name = "Body",
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 1, -52),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 12,
+	})
+	list(body, nil, 6)
+	local rows = ProgressState.questRows(state)
+	if #rows == 0 then
+		text({
+			Parent = body,
+			Name = "Empty",
+			Size = UDim2.new(1, -10, 0, 44),
+			Text = "No quests yet. Talk to Professor Sorrel in the academy courtyard.",
+			TextColor3 = color("Mist"),
+			ZIndex = 13,
+		})
+	end
+	for index, row in rows do
+		local done = row.status == "Complete"
+		local r: Frame = make("Frame", {
+			Parent = body,
+			Name = row.id,
+			LayoutOrder = index,
+			Size = UDim2.new(1, -10, 0, 74),
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = if done then 0.5 else 0,
+			ZIndex = 12,
+		}, { corner(8) })
+		text({
+			Parent = r,
+			Name = "Name",
+			Position = UDim2.fromOffset(12, 4),
+			Size = UDim2.new(1, -150, 0, 22),
+			Text = row.title,
+			Font = Enum.Font.GothamBold,
+			TextSize = 16,
+			TextColor3 = color(if done then "Mist" else "Parchment"),
+			ZIndex = 13,
+		})
+		text({
+			Parent = r,
+			Name = "Status",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 4),
+			Size = UDim2.fromOffset(130, 22),
+			Text = row.statusText,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Font = Enum.Font.GothamBold,
+			TextColor3 = color(if row.status == "ReadyToTurnIn" then "Gold" else "Mist"),
+			ZIndex = 13,
+		})
+		text({
+			Parent = r,
+			Name = "Objective",
+			Position = UDim2.fromOffset(12, 27),
+			Size = UDim2.new(1, -24, 0, 20),
+			Text = row.objective,
+			TextSize = 15,
+			ZIndex = 13,
+		})
+		text({
+			Parent = r,
+			Name = "Summary",
+			Position = UDim2.fromOffset(12, 49),
+			Size = UDim2.new(1, -24, 0, 20),
+			Text = row.summary,
+			TextColor3 = color("Mist"),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextWrapped = false,
+			ZIndex = 13,
+		})
+	end
+end
+
 -- Call every frame. Redraws only what changed. `inBattle`: the battle HUD is showing, so stay out of its way.
 function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean)
 	screens.gui.Enabled = not inBattle
@@ -700,6 +932,8 @@ function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean
 		drawBadge(screens)
 		drawPicker(screens)
 		drawSpellbook(screens)
+		drawDialogue(screens)
+		drawQuestLog(screens)
 		drawToasts(screens, now)
 		screens.toastCount = toastCount
 	elseif toastCount ~= screens.toastCount then

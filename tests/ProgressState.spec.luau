@@ -133,4 +133,106 @@ return function(T)
 		T.equal(badge.xpFraction, 0.45)
 		T.equal(badge.currency, "12 Glimmer")
 	end)
+
+	T.test("dialogue and quests: the first lesson end to end against the real server hub", function()
+		local data = Profile.new(0)
+		Profile.chooseSchool(data, "Ember")
+		local now = 100
+		local s = ProgressState.new()
+		local hub = ProgressHub.new({
+			net = {
+				fire = function(_, _, payload)
+					ProgressState.applyUpdate(s, payload, now)
+				end,
+			},
+			getProfile = function()
+				return data
+			end,
+			roll = function()
+				return 0.5
+			end,
+			clock = function()
+				return now
+			end,
+		})
+		local me = { UserId = 1, DisplayName = "Me" }
+		local function tap(id: string)
+			now += 1
+			local request = ProgressState.tapDialogue(s, id)
+			if request then
+				ProgressHub.onRequest(hub, me, request)
+			end
+		end
+		local function choiceIds(): { string }
+			local ids = {}
+			for _, c in (ProgressState.dialogueView(s) :: any).choices do
+				table.insert(ids, c.id)
+			end
+			return ids
+		end
+		ProgressHub.sendUpdate(hub, me, nil, nil)
+		T.equal(ProgressState.tracker(s), nil, "nothing under way yet")
+		T.equal(ProgressState.questRows(s)[1].objective, "Talk to Professor Sorrel to start", "log says how to start")
+
+		ProgressHub.talkTo(hub, me, "professor_sorrel")
+		local v = ProgressState.dialogueView(s) :: any
+		T.equal(v.name, "Professor Sorrel", "dialogue opens")
+		T.equal(table.concat(choiceIds(), ","), "quest:first_lesson,close", "quest and goodbye")
+		tap("quest:first_lesson")
+		T.equal(table.concat(choiceIds(), ","), "next,back", "two lines of offer")
+		tap("next")
+		T.equal(table.concat(choiceIds(), ","), "accept,back", "then accept")
+		T.truthy(string.find((ProgressState.dialogueView(s) :: any).text, "First Lesson:", 1, true), "summary shown")
+		tap("accept")
+		T.equal(s.dialogue.questId, nil, "back to the list after accepting")
+		T.equal(ProgressState.tracker(s), "First Lesson: Talk to Archivist Quill", "tracker")
+		T.equal(s.toasts[#s.toasts].lines[2], "Quest accepted", "accepted message")
+
+		ProgressHub.talkTo(hub, me, "archivist_quill")
+		T.equal((ProgressState.dialogueView(s) :: any).name, "Archivist Quill", "new NPC")
+		T.equal(table.concat(choiceIds(), ","), "close", "Quill has nothing to offer")
+		T.equal(ProgressState.tracker(s), "First Lesson: Return to Professor Sorrel", "step done")
+		T.equal(s.toasts[#s.toasts].lines[2], "Return to Professor Sorrel", "step message")
+		tap("close")
+		T.equal(ProgressState.dialogueView(s), nil, "closed")
+
+		now += 5
+		ProgressHub.talkTo(hub, me, "professor_sorrel")
+		tap("quest:first_lesson")
+		T.equal(table.concat(choiceIds(), ","), "turnin,back", "hand in")
+		tap("turnin")
+		T.equal(data.currency, 20, "paid by the server")
+		local kinds = {}
+		for _, toast in s.toasts do
+			kinds[toast.kind] = true
+		end
+		T.truthy(kinds.Reward and kinds.Quest, "reward and quest messages")
+		T.equal(ProgressState.questRows(s)[1].id, "restless_wood", "next quest first in the log")
+		T.equal(choiceIds()[1], "quest:restless_wood", "Sorrel offers the next quest")
+		T.equal(ProgressState.tapDialogue(s, "accept"), nil, "accept needs a quest picked")
+	end)
+
+	T.test("quest log rows, objective text and panels", function()
+		local data = Profile.new(0)
+		Profile.chooseSchool(data, "Glacier")
+		data.claimed["quest:first_lesson"] = true
+		data.claimed["quest:restless_wood"] = true
+		data.quests.hollow_sentinel = { step = 1, progress = 0 }
+		local s = ProgressState.new()
+		ProgressState.applyUpdate(s, update(1, data), 0)
+		local rows = ProgressState.questRows(s)
+		T.equal(rows[1].objective, "Defeat Hollow Sentinel (0/1)", "defeat objective")
+		T.equal(rows[1].statusText, "Under way", "status text")
+		T.equal(rows[#rows].status, "Complete", "finished quests last")
+		ProgressState.openSpellbook(s, nil)
+		ProgressState.openQuestLog(s)
+		T.truthy(s.questLog.open and not s.spellbook.open, "one panel at a time")
+		ProgressState.closeQuestLog(s)
+		T.truthy(not s.questLog.open, "closed")
+		T.equal(
+			ProgressState.objectiveText({ id = "echoes_in_the_ruins", status = "Active", step = 2, progress = 0 }),
+			"Go to Sunken Ruins",
+			"visit objective"
+		)
+	end)
 end
