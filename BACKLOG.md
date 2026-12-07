@@ -57,6 +57,8 @@ another task first), **Idea** (not agreed yet).
 |---|---|---|---|
 | G22 | Starter decks per school: each school starts with its own spell (option 1, 7 cards) | G | Done (not tried live yet) |
 | A21 | Sounds for casting, hits and shield breaks (prep merged: volumes, arena ambience, `docs/SOUNDS.md`) | A | Waiting (sound assets) |
+| A22 | Real enemy figures: Hollow Sentinel and Thornling meshes (Roblox Studio mesh generation) in `ReplicatedStorage/Assets/EnemyArt`, block placeholders as fallback | A | Done (facing not yet seen in Studio) |
+| A23 | Card art and school emblems: upload the ChatGPT images from `art/cards` and `art/emblems`, register them, show them on cards | A | Waiting (image files) |
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
 | G24 | Thornling packs: fights with 2-3 smaller enemies, Thornling Thicket stone in the wood | G, T, A | Done (merged and built in Wizards; not tried live yet) |
 | G25 | Burn limit counts per caster (done). Two Embers still do worse together: the cause is slow burn damage, not the limit; fix needs a balance pick | G | Done (rule); balance waiting (your pick) |
