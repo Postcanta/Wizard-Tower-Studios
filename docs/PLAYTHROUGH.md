@@ -44,8 +44,8 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] Wood look: trees, path, stream and lights. It reads as a different place from the academy. Frame rate is fine.
 - [ ] **Warden Bramble** stands near the wood's entrance. Hand in. You get the Novice Hat and **level 2**.
 - [ ] Ember and Glacier: the level-up message names Static Strike, and the Spellbook button has a NEW tag (Tempest
-      already has it, so no tag). Spellbook → Deck: Static
-      Strike is tagged NEW. Adding it is optional: every starter deck can beat the Sentinel (G22).
+      already has it, so no tag). Spellbook → Deck: Static Strike is tagged NEW. Adding it is optional: every
+      starter deck can beat the Sentinel (G22).
 
 ## 5. The Hollow Sentinel (battle)
 
