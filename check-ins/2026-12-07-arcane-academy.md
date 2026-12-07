@@ -3,8 +3,8 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `6bb5da8`. Today's tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`, `t/T11-network`, `u/U10-battle-hud`) and merged in
+Latest commit there: `4cf620a`. Today's tasks were built on their own branches (`g/G00-spell-config`,
+`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`, `t/T11-network`, `u/U10-battle-hud`, `a/A10-arena`) and merged in
 after the user approved.
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
@@ -18,7 +18,7 @@ the place. The game's Studio place is **Wizards**.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
   - T11, connecting battles to players: server side built and merged. Not run in Studio yet.
   - U10, the battle screens: built and merged. Not run in Studio yet.
-  - A10, the arena and spell effects: built on `a/A10-arena` (commit `a918573`), waiting for review. The arena is
+  - A10, the arena and spell effects: built and merged. The arena is
     already in the Wizards place (not saved yet); the effects code has not run in a playtest.
 
 ## Done today
@@ -65,7 +65,7 @@ the place. The game's Studio place is **Wizards**.
   - Round, phase and timer (turns amber, then red, near the end), health, shields, burns, energy and who is ready.
   - A short battle log in plain words, refusals explained, and a Victory or Defeat banner with Rematch.
   - The screen logic is tested (14 new tests). Tapping things in the 3D arena comes with A10.
-- **A10, arena and spell effects (waiting for review):**
+- **A10, arena and spell effects:**
   - In Wizards, ahead of the spawn: a stone arena with a glowing rune circle, two player daises, an enemy dais,
     six lantern pillars, and the Battle Gate where players start a battle. A block-figure Hollow Sentinel and six
     effect templates. All placeholders made of plain parts.
@@ -74,7 +74,7 @@ the place. The game's Studio place is **Wizards**.
   - Effects: fireballs, ice shard, lightning from above, shield bubble, hit flashes, burn flames, enemy fade.
     During a battle the camera moves behind the players and each player stands on their dais.
   - Sounds are wired but silent until real sounds are picked in Roblox.
-- **Checks run on the A10 branch:** format clean, lint 0 errors and 0 warnings, 109 of 109 tests pass, Rojo build
+- **Checks run after merging A10:** format clean, lint 0 errors and 0 warnings, 109 of 109 tests pass, Rojo build
   succeeds.
 - **Checks run after merging U10:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
   succeeds.
@@ -88,5 +88,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-Review and merge A10, then sync the code into Wizards with Rojo and play the first test battle (ALL11): solo,
+Sync the code into Wizards with Rojo and play the first test battle (ALL11): solo,
 two players, and on a phone screen.
