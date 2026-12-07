@@ -4,7 +4,9 @@ Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op 
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
 Latest commit there: `218ccf8`. Today's tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`) and merged in after the user approved.
+`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`) and merged in after the user approved. The combat
+rules are on [`g/G10-combat-rules`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/g/G10-combat-rules)
+(`457f75b`), waiting for review.
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
 the place. The game's Studio place is **Wizards**.
@@ -14,8 +16,9 @@ the place. The game's Studio place is **Wizards**.
   sync test.
 - **P1, combat vertical slice: started.**
   - T10, the battle state machine: built and merged.
-  - Not started: spells, decks and enemy AI in code (G10), the arena and effects in Studio (A10), the HUD screens
-    (U10), and wiring it all to the network (T11).
+  - G10, spells, decks and enemy AI in code: built, waiting for review. Whole battles now play out in tests.
+  - Not started: the arena and effects in Studio (A10), the HUD screens (U10), and wiring it all to the network
+    (T11).
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -23,7 +26,7 @@ the place. The game's Studio place is **Wizards**.
     Static Strike, Thunder Drake.
   - Health, energy, hand and deck sizes, timer, shield and burn limits, turn order.
   - The Hollow Sentinel enemy gets more health and one action per player in two-player battles.
-  - A balance simulator with simple bots: solo players win about 71%, pairs about 78%, in 7-8 rounds.
+  - A first balance estimate with simple bots: solo players win about 71%, pairs about 78%, in 7-8 rounds.
 - **A00, art plan:**
   - An original palette: twilight stone, parchment text, one color per school. Text contrast is tested.
   - The arena layout: player and enemy positions, rune circle, battle camera.
@@ -38,14 +41,26 @@ the place. The game's Studio place is **Wizards**.
   - Disconnect and rejoin, rematch when every player asks, and cleanup when everyone leaves.
   - Refuses cheating or broken requests: wrong round, acting twice, acting when defeated, spamming. Each player's
     cards are only ever sent to that player.
-- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 65 of 65 tests pass, Rojo build
-  succeeds.
+- **G10, combat rules:**
+  - Shuffled 12-card decks, drawing, and reshuffling the discard pile when the deck runs out.
+  - Energy gain each round up to the cap.
+  - Spells that check hand, energy and target, then deal damage, shield (absorbs first, capped at 300) and burn
+    (up to 3 at once, ticking at the end of each round).
+  - A spell aimed at someone who already fell that round finds a new target.
+  - Enemy AI: shields itself when hurt, otherwise casts its strongest affordable attack, usually at the weakest
+    player.
+  - The balance simulator now plays real battles through the actual game code. Solo stayed at about 69% wins.
+    Pairs dropped to 48%, because the AI picks on the weakest player, so the enemy's extra health in two-player
+    battles went from 450 down to 250. Pairs now win about 74%, in about 6 rounds.
+- **Checks:** format clean, lint 0 errors and 0 warnings, Rojo build succeeds. 65 of 65 tests pass on
+  `arcane-academy`, 77 of 77 on the G10 branch.
 
 ## Waiting on a person
+- Review and merge `g/G10-combat-rules`.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Install the Rojo plugin and test live sync in the Wizards place.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-G10: spells, decks, energy, damage, shields, burn and the enemy's AI in code, plugged into the T10 battle. Then the
-network wiring (T11), so a battle can be played in Studio.
+T11: wire the battle to the network (remotes, starting a battle, snapshots to players), so a battle can be played
+in Studio. Then the HUD screens (U10) and the arena (A10).
