@@ -5,12 +5,15 @@
 -- Saves are versioned. `migrate` turns whatever is in the DataStore into a current profile, filling gaps and
 -- dropping bad values, and refuses saves from a newer version so an old server never overwrites them.
 
+local ItemConfig = require("@game/ReplicatedStorage/Shared/Progression/ItemConfig")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
+local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type School = ProgressionConfig.School
 
 export type Deck = { [string]: number } -- spell id -> copies
+export type QuestState = { step: number, progress: number } -- step index (1-based) and count toward it
 
 export type ProfileData = {
 	version: number,
@@ -21,12 +24,15 @@ export type ProfileData = {
 	deck: Deck,
 	stats: { battlesWon: number, battlesLost: number },
 	claimed: { [string]: boolean }, -- one-time rewards already given (quests, first clears), by reward id
+	inventory: { [string]: number }, -- item id -> count (version 2)
+	equipped: { [string]: string }, -- slot -> item id (version 2)
+	quests: { [string]: QuestState }, -- active quests (version 2); finished ones are claimed "quest:<id>"
 	createdAt: number,
 }
 
 local Profile = {}
 
-Profile.Version = 1
+Profile.Version = 2 -- 2: inventory, equipment and quests
 
 local Config = ProgressionConfig
 
@@ -51,6 +57,9 @@ function Profile.new(now: number): ProfileData
 		deck = {},
 		stats = { battlesWon = 0, battlesLost = 0 },
 		claimed = {},
+		inventory = {},
+		equipped = {},
+		quests = {},
 		createdAt = now,
 	}
 end
@@ -74,7 +83,8 @@ function Profile.migrate(raw: unknown, now: number): (ProfileData?, string?)
 	if version > Profile.Version then
 		return nil, `save is from a newer version ({version})`
 	end
-	-- Version 0 (no version field) and 1 share a shape, so one pass of cleaning covers both.
+	-- Every older version is a subset of the current shape (0: no version field, 1: no inventory, equipment or
+	-- quests), so one pass of cleaning upgrades them all: missing fields start empty.
 	local data = Profile.new(if type(old.createdAt) == "number" then old.createdAt else now)
 	data.school = if isSchool(old.school) then old.school else nil
 	data.level = wholeNumber(old.level, 1, Config.MaxLevel, 1)
@@ -99,6 +109,34 @@ function Profile.migrate(raw: unknown, now: number): (ProfileData?, string?)
 				if n > 0 then
 					data.deck[id] = n
 				end
+			end
+		end
+	end
+	if type(old.inventory) == "table" then
+		for id, count in old.inventory do
+			local item = type(id) == "string" and ItemConfig.get(id)
+			if item then
+				local n = wholeNumber(count, 0, item.maxStack, 0)
+				if n > 0 then
+					data.inventory[id] = n
+				end
+			end
+		end
+	end
+	if type(old.equipped) == "table" then
+		for slot, id in old.equipped do
+			local item = type(id) == "string" and ItemConfig.get(id)
+			if item and item.slot == slot and data.inventory[id] then
+				data.equipped[slot] = id
+			end
+		end
+	end
+	if type(old.quests) == "table" then
+		for id, state in old.quests do
+			local quest = type(id) == "string" and QuestConfig.get(id)
+			if quest and type(state) == "table" and not data.claimed[`quest:{id}`] then
+				local step = wholeNumber(state.step, 1, #quest.steps + 1, 1)
+				data.quests[id] = { step = step, progress = wholeNumber(state.progress, 0, math.huge, 0) }
 			end
 		end
 	end

@@ -19,5 +19,7 @@ require("./BattleState.spec")(TestKit)
 require("./Arena.spec")(TestKit)
 require("./Profile.spec")(TestKit)
 require("./ProfileStore.spec")(TestKit)
+require("./Inventory.spec")(TestKit)
+require("./Quests.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

@@ -47,4 +47,16 @@ ProgressionConfig.StarterDecks = table.freeze({
 	Tempest = table.freeze({ tempest_static_strike = 3, ember_cinder_bolt = 3, glacier_crystal_barrier = 2 }),
 } :: { [School]: { [string]: number } })
 
+-- What each player in a won battle gets, by enemy id (BattleRules.Enemy.Id). Losing gives nothing. Each drop rolls
+-- once per player with the server RNG.
+ProgressionConfig.BattleRewards = table.freeze({
+	hollow_sentinel = table.freeze({
+		xp = 45,
+		currency = 12,
+		drops = table.freeze({ { item = "hollow_shard", chance = 0.5, count = 1 } }),
+	}),
+} :: {
+	[string]: { xp: number, currency: number, drops: { { item: string, chance: number, count: number } } },
+})
+
 return table.freeze(ProgressionConfig)

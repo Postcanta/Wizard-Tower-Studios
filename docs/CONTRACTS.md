@@ -43,6 +43,7 @@ Folders get created when the first file needs them.
 - One DataStore, `ArcaneProfiles`, key `player_<UserId>`. Each record is `{ data, session }`: `data` is a versioned `ProfileData` (`src/shared/Progression/Profile.luau`), `session` is the lock of the server that has the player.
 - Only the server changes profiles, through `Profile` functions, on the session from `PlayerData.get(player)`. Saves happen every 60 seconds, when the player leaves and when the server shuts down.
 - A profile is open on one server at a time. Another server waits for the lock and only takes it over after 10 minutes without a save. A server that has lost the lock stops saving. Rewards given once (quests, first clears) are recorded with `Profile.claim`.
+- What a profile holds (version 2): school, level and XP, Glimmer, deck, inventory and equipment, active quests, battle stats, and claimed one-time rewards (a finished quest is claimed as `quest:<id>`). Rules: `Inventory`, `Quests` and `Rewards` in `src/shared/Progression/`; content: `ItemConfig` and `QuestConfig`.
 - Changing the save format: bump `Profile.Version` and teach `Profile.migrate` the old shape, with a test. Saves from a newer version are never overwritten.
 - Studio: real saves need Game Settings > Security > Enable Studio Access to API Services. Without it, saves last for the playtest only.
 
