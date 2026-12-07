@@ -337,10 +337,27 @@ the place. The game's Studio place is **Wizards**.
   new-spell deck vs starter deck, Sentinel alone: Ember 57% (68%), Glacier 64% (40%), Tempest 57% (49%); Thornlings
   alone: 72%, 84%, 88%. 187 of 187 tests pass. Saves already past level 6 or 9 don't get the robe or hat (G28 idea).
 
+- **Afternoon batch while you were away (three branches, pushed, not merged: you'll approve each):**
+  - **Smoke test in Studio (no code change):** started a play session. Your save was untouched (no fight finished,
+    nothing paid, no deck saved). The game loads with no errors. On the server, a scripted 2-player Thornling fight
+    with every new spell ran to the end with the right enemies (3 Thornlings at 650 health), health 740 and energy 3
+    from level growth, and the right reward key. On your client, a test fight placed 2 Thornlings on the E1 and E2
+    daises and stood you on your dais, with no errors on either side. Not seen: the HUD and effects, because Studio
+    wasn't drawing frames (window minimized or covered), so screenshots timed out. The thicket's prompt also never
+    showed for the same reason.
+  - **G28 (`g/G28-level-reward-catchup`):** saves already past level 6 or 9 get the robe or hat they missed, once,
+    when they load, shown as a reward message. Tests 189.
+  - **U22 (`u/U22-hud-extras`):** tap or click a figure in the arena to target it; a refused or unaffordable card
+    shakes; with Roblox's reduce motion on, no timer pulse and no shake. Tests 190. Checklist in `docs/HUD.md`.
+  - **A21 prep (`a/A21-sound-prep`):** a volume per sound, the arena ambience loop (listed but never played before),
+    and `docs/SOUNDS.md` on how to add a sound. No sound IDs added: they need your pick.
+  - All three merge cleanly together: 193 of 193 tests pass.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
-- Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
+- Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`, once A21 prep is merged).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
+- Merge G28, U22 and A21 prep (on branches).
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25, ALL22, G26 and G27 merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
