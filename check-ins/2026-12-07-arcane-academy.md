@@ -371,6 +371,18 @@ the place. The game's Studio place is **Wizards**.
   - **Not seen yet:** how any of it looks, because Studio was not drawing.
   - **Next:** stage 3 (the wood and ruins), stage 4 (characters), stage 5 (arena).
 
+- **A24 stage 3, the wood and ruins (`a/A24-world-art-3`, you approved; merged 07bfac8, synced, Wizards saved as
+  version 37; 197 of 197 tests pass):**
+  - **The wood:** 16 generated trees (oak and birch, alternating), the rune-carved Sentinel Stone, a vine-wrapped stump
+    and 4 thorny bushes at the Thornling Thicket, and 6 glowing mushroom clusters.
+  - **The ruins:** broken columns, a fallen column and the carved rune slab.
+  - **How it fits:** art spots can now be scaled. The old blocks stay as invisible colliders with their prompts and
+    lights.
+  - **Worked around:**
+    - The "fallen column" generation came out as a thin sliver, so the broken column mesh is laid on its side instead.
+    - One stump prompt was blocked by Roblox's content filter; a plainer prompt worked.
+  - **Not seen yet:** how it looks.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
