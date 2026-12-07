@@ -3,16 +3,21 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `62a555a`. Today's three tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`) and merged in after the user approved.
+Latest commit there: `62a555a`. Today's P0 tasks were built on their own branches (`g/G00-spell-config`,
+`a/A00-art-plan`, `u/U00-hud-layout`) and merged in after the user approved. The battle state machine is on
+[`t/T10-battle-state`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/t/T10-battle-state) (`78f41a4`),
+waiting for review.
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
-the place.
+the place. The game's Studio place is **Wizards**.
 
 ## Where it stands
-- **P0, setup: all five tasks built** (T00, T01, G00, A00, U00). The P0 gate needs a person's review and a live
-  Studio sync test.
-- **Not started:** the battle itself (P1): state machine, spell effects in code, arena build, HUD screens, enemy AI.
+- **P0, setup: all five tasks built and merged** (T00, T01, G00, A00, U00). The P0 gate still needs a live Studio
+  sync test.
+- **P1, combat vertical slice: started.**
+  - T10, the battle state machine: built, waiting for review.
+  - Not started: spells, decks and enemy AI in code (G10), the arena and effects in Studio (A10), the HUD screens
+    (U10), and wiring it all to the network (T11).
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -28,14 +33,22 @@ the place.
 - **U00, battle HUD:**
   - Phone-first screen layout, checked on five screen sizes (no overlaps, buttons big enough to tap, arena visible).
   - Tap-to-target rules and 14 manual test cases.
-- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 50 of 50 tests pass, Rojo build
-  succeeds.
+- **T10, battle state machine:**
+  - Turn phases from start to finish, with a 30-second planning timer. Running out of time counts as a pass.
+  - Turn order: players first, then the enemy. The battle stops the moment one side is wiped out.
+  - Victory, defeat, and defeat when the round limit runs out.
+  - Disconnect and rejoin, rematch when every player asks, and cleanup when everyone leaves.
+  - Refuses cheating or broken requests: wrong round, acting twice, acting when defeated, spamming. Each player's
+    cards are only ever sent to that player.
+- **Checks:** format clean, lint 0 errors and 0 warnings, Rojo build succeeds. 50 of 50 tests pass on
+  `arcane-academy`, 65 of 65 on the T10 branch.
 
 ## Waiting on a person
+- Review and merge `t/T10-battle-state`.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
-- Pick which Studio place is Arcane Academy's, install the Rojo plugin and test live sync.
+- Install the Rojo plugin and test live sync in the Wizards place.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P1, the combat vertical slice: the battle state machine (T10), then spells, decks and enemy AI in code (G10), the
-arena and effects in Studio (A10) and the HUD screens (U10).
+G10: spells, decks, energy, damage, shields, burn and the enemy's AI in code, plugged into the T10 battle. Then the
+network wiring (T11), so a battle can be played in Studio.
