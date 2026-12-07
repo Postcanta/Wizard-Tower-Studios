@@ -104,12 +104,11 @@ the place. The game's Studio place is **Wizards**.
     Player2's Frost Lance hit the Sentinel for 178. Shield bubbles, lightning, fireballs, ice shards and hit
     flashes all played on Player2's screen.
   - No errors from the game code on the server or either player.
-  - Needs a person to check: clicks on the middle of an enemy panel (where the health bar is) never selected it
-    in the test tool, while clicks on the panel's text did. It may be the test tool, or a real tapping problem.
+  - Clicks on the middle of an enemy panel (where the health bar is) never selected it in the test tool. Checked
+    by hand: tapping there works, so it was the test tool, not the game.
 
 ## Waiting on a person
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
-- Tap an enemy panel right on its health bar during a battle: does it select the target?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
