@@ -1,0 +1,95 @@
+--!strict
+local HudLayout = require("../src/client/UI/HudLayout")
+
+type Rect = HudLayout.Rect
+
+-- Landscape screens with Roblox's top-bar inset (58) plus device notches/home bar where the device has them.
+local SCREENS = {
+	{ name = "small phone 667x375", w = 667, h = 375, insets = { left = 0, top = 58, right = 0, bottom = 0 } },
+	{ name = "notched phone 844x390", w = 844, h = 390, insets = { left = 47, top = 58, right = 47, bottom = 21 } },
+	{ name = "tablet 1024x768", w = 1024, h = 768, insets = { left = 0, top = 58, right = 0, bottom = 20 } },
+	{ name = "laptop 1280x720", w = 1280, h = 720, insets = { left = 0, top = 58, right = 0, bottom = 0 } },
+	{ name = "desktop 1920x1080", w = 1920, h = 1080, insets = { left = 0, top = 58, right = 0, bottom = 0 } },
+}
+
+local function overlaps(a: Rect, b: Rect): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+local function inside(inner: Rect, outer: Rect): boolean
+	return inner.x >= outer.x
+		and inner.y >= outer.y
+		and inner.x + inner.w <= outer.x + outer.w
+		and inner.y + inner.h <= outer.y + outer.h
+end
+
+return function(T)
+	local rules = HudLayout.Rules
+
+	for _, screen in SCREENS do
+		local layout = HudLayout.compute(screen.w, screen.h, screen.insets, 2, 1)
+		local safe = {
+			x = screen.insets.left,
+			y = screen.insets.top,
+			w = screen.w - screen.insets.left - screen.insets.right,
+			h = screen.h - screen.insets.top - screen.insets.bottom,
+		}
+		local regions = {
+			topBar = layout.topBar,
+			party = layout.party,
+			enemy = layout.enemy,
+			hint = layout.hint,
+			hand = layout.hand,
+			pass = layout.pass,
+		}
+
+		T.test(`{screen.name}: everything inside the safe area`, function()
+			for name, r in regions do
+				T.truthy(inside(r, safe), name)
+			end
+		end)
+
+		T.test(`{screen.name}: HUD regions never overlap`, function()
+			for nameA, a in regions do
+				for nameB, b in regions do
+					if nameA < nameB then
+						T.truthy(not overlaps(a, b), `{nameA} / {nameB}`)
+					end
+				end
+			end
+		end)
+
+		T.test(`{screen.name}: five cards fit, separate and big enough to tap`, function()
+			T.equal(#layout.cards, rules.MaxHandCards, "card count")
+			for i, card in layout.cards do
+				T.truthy(inside(card, layout.hand), `card {i} in hand`)
+				T.truthy(card.w >= rules.MinCardWidth and card.h >= rules.MinTouchTarget, `card {i} size`)
+				if i > 1 then
+					T.truthy(not overlaps(card, layout.cards[i - 1]), `card {i} overlap`)
+				end
+			end
+		end)
+
+		T.test(`{screen.name}: tap targets meet the minimum`, function()
+			local targets = { layout.pass }
+			for _, row in layout.partyRows do
+				table.insert(targets, row)
+			end
+			for _, row in layout.enemyRows do
+				table.insert(targets, row)
+			end
+			for i, r in targets do
+				T.truthy(r.w >= rules.MinTouchTarget and r.h >= rules.MinTouchTarget, `target {i}`)
+			end
+		end)
+
+		T.test(`{screen.name}: arena stays visible`, function()
+			T.truthy(layout.battleView.h >= screen.h * rules.MinBattleViewShare, `battle view {layout.battleView.h}`)
+		end)
+	end
+
+	T.test("phones use the compact layout, bigger screens do not", function()
+		T.equal(HudLayout.compute(667, 375, { left = 0, top = 58, right = 0, bottom = 0 }).compact, true)
+		T.equal(HudLayout.compute(1920, 1080, { left = 0, top = 58, right = 0, bottom = 0 }).compact, false)
+	end)
+end

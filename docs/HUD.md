@@ -1,0 +1,40 @@
+# Battle HUD (U00)
+
+Owner: U. Layout math: `src/client/UI/HudLayout.luau` (diagram at the top of the file). Automated checks: `tests/HudLayout.spec.luau` (5 screen sizes: safe area, no overlaps, card and button sizes, arena visible). Colors come from `src/shared/Art/Palette.luau`.
+
+## Regions
+| Region | Shows | Input |
+|---|---|---|
+| Top bar | Round number, phase, countdown from `phaseDeadline` | none |
+| Party panel (left) | Each player: name, health bar, shield, burn icon, energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
+| Enemy panel (right) | Enemy name, health bar, shield, burn | tap to target |
+| Battle view | The 3D arena. HUD never draws over it, except the panels in its top corners | tap a participant in 3D to target |
+| Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
+| Hand | Up to 5 cards: name, cost, school color, short effect text. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
+| Pass | Ends your turn without casting | tap |
+
+## Interaction rules
+- Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
+- After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes, and the hint shows the reason.
+- The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
+- Victory or Defeat: full-screen banner with **Rematch** and **Leave**. Rematch shows "Waiting for Player Two" until everyone has accepted.
+- Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
+- Nothing in the HUD decides outcomes: it only shows server snapshots and sends `ClientRequest`s.
+
+## Manual test cases (run in Studio's device emulator, then on a real phone)
+| # | Setup | Steps | Expected |
+|---|---|---|---|
+| H1 | Phone 667x375 | Open fixture battle (`CombatFixtures.planningSnapshot` + `privateHand`) | All regions visible, nothing cut off or overlapping, arena visible in the middle |
+| H2 | Notched phone 844x390 | Rotate between the two landscape directions | HUD stays clear of the notch and home bar both ways |
+| H3 | Phone | Tap each card | Selected card lifts. Dimmed cards show "Needs N energy" and can't be selected |
+| H4 | Phone | Select Cinder Bolt, tap the enemy | Cast request sent with the enemy's id, hand locks, hint says waiting |
+| H5 | Phone | Select Crystal Barrier, tap yourself, then tap your teammate | Only allies highlighted; either one can be targeted |
+| H6 | Phone | Select Thunder Drake | All enemies highlighted; a second tap on the card casts |
+| H7 | Any | Let the timer run out | Timer turns Gold at 10 s and pulses at 5 s; at 0 the turn counts as passed |
+| H8 | Any | Tap Pass | Pass request sent; hand locks |
+| H9 | Any | Server rejects an action (e.g. a stale round) | Card shakes, reason shown, hand stays usable |
+| H10 | 2 players | One player acts first | Their row shows the ready tick to both players; neither sees the other's hand |
+| H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues |
+| H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players |
+| H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger; hover shows card details |
+| H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; pulses and shakes are reduced |
