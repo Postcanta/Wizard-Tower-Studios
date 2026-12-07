@@ -172,14 +172,24 @@ the place. The game's Studio place is **Wizards**.
     12 Glimmer and a Hollow Shard, saved and unlocked after stopping. No errors from the game code. Your test
     save now has those, plus 1 win and 1 loss. I did not pick a school for you (that choice is permanent).
 
-- **U20 part 1, progress screens (branch `u/U20-progress-screens`, not merged yet):**
+- **U20 part 1, progress screens (merged and synced to Wizards):**
   - A progress badge (level, Glimmer, XP bar), reward and level-up messages after battles, and the
     reason shown when the server refuses something.
   - A school picker that opens for players without a school. Tapping a school only selects it; it is saved
     only after Confirm, because the choice is permanent. "Decide later" is allowed.
   - A spellbook: build your deck from unlocked spells (with the deck rules shown) and equip items.
   - Hidden during battles. Format clean, lint 0 errors and 0 warnings, 160 of 160 tests pass (5 new),
-    Rojo build OK. Not yet seen in Studio.
+    Rojo build OK.
+  - Checked in a Studio playtest on desktop, Galaxy A06 and iPhone 17 Pro: the picker opened by itself,
+    "Decide later" closed it, the badge showed Level 1, 45 / 100 XP and 12 Glimmer, the spellbook opened
+    with both tabs, and the Items tab listed the Hollow Shard. On both phones no text is cut off and every
+    button is at least 44 px. No errors from the game code. No school was picked on your save.
+  - Found: on desktop the picker and spellbook stretched across the whole screen (their size limit was
+    wiped on each redraw), and the picker showed the same starting spells for Ember and Glacier, so the
+    choice looked empty. Fixed on `u/U20-picker-fixes` (not merged yet): the size limit stays, and each
+    school now shows the spells it gets sooner (for example Flame Serpent at level 3, others 5). The new
+    wording was tried on the A06 first and fits. 160 of 160 tests pass.
+  - Not yet seen: deck editing and saving (needs a school), and the reward message after a battle.
 
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
@@ -189,5 +199,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 waiting to merge; then a look in Studio on desktop and phones, T20 part 2 (talking to characters, places), U20 part 2 (quest screens)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done (picker fixes waiting to merge); next T20 part 2 (talking to characters, places), U20 part 2 (quest screens)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
