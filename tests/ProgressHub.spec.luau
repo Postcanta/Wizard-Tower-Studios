@@ -242,4 +242,93 @@ return function(T)
 		T.equal(#view.unlocked, 2, "two spells unlocked at level 1 for Ember")
 		T.equal(CombatTypes.Remotes.Snapshot ~= ProgressTypes.Remotes.Update, true, "distinct remotes")
 	end)
+
+	T.test("quests: talk, accept, progress by talking and visiting, turn in once", function()
+		local w = makeWorld()
+		local a = player(1)
+		w.profiles[1] = student("Ember")
+		local function last(): ProgressTypes.Update
+			local list = updates(w, 1)
+			return list[#list]
+		end
+		local function send(payload: any): ProgressTypes.Update
+			w.now += 1
+			ProgressHub.onRequest(w.progress, a, payload)
+			return last()
+		end
+		local function talk(npcId: string): ProgressTypes.Update
+			w.now += 2
+			ProgressHub.talkTo(w.progress, a, npcId)
+			return last()
+		end
+
+		-- Accepting needs a recent talk with the giver.
+		T.equal(send({ kind = "AcceptQuest", questId = "first_lesson" }).reason, "talk to them first", "not talking")
+		local u = talk("professor_sorrel")
+		T.equal(u.dialogue and u.dialogue.name, "Professor Sorrel", "dialogue sent")
+		T.equal(u.dialogue and u.dialogue.entries[1].action, "Offer", "offers the first lesson")
+		T.equal(send({ kind = "AcceptQuest", questId = "nope" }).reason, "unknown quest", "unknown quest")
+		u = send({ kind = "AcceptQuest", questId = "first_lesson" })
+		T.equal(u.reason, nil, "accepted")
+		T.equal(u.dialogue and u.dialogue.entries[1].action, "Active", "dialogue refreshed after accepting")
+		T.equal(Quests.status(w.profiles[1], "first_lesson"), "Active", "active")
+
+		-- Talking to Quill finishes the step; the reward is paid only at Sorrel.
+		talk("archivist_quill")
+		T.equal(Quests.status(w.profiles[1], "first_lesson"), "ReadyToTurnIn", "talk step done")
+		u = send({ kind = "TurnIn", questId = "first_lesson" })
+		T.equal(u.reason, "wrong person", "Quill can't complete Sorrel's quest")
+		T.equal(w.profiles[1].currency, 0, "nothing paid yet")
+		talk("professor_sorrel")
+		u = send({ kind = "TurnIn", questId = "first_lesson" })
+		T.equal(u.reason, nil, "turned in")
+		T.equal(u.reward and u.reward.currency, 20, "reward sent with the update")
+		T.equal(Inventory.count(w.profiles[1], "apprentice_wand"), 1, "item paid")
+		T.truthy(send({ kind = "TurnIn", questId = "first_lesson" }).reason, "second turn-in refused")
+		T.equal(w.profiles[1].currency, 20, "paid once")
+
+		-- Visiting a zone moves a Visit quest on, once per entry.
+		send({ kind = "AcceptQuest", questId = "restless_wood" })
+		T.equal(Quests.status(w.profiles[1], "restless_wood"), "Active", "second quest accepted")
+		local before = #updates(w, 1)
+		ProgressHub.setZone(w.progress, a, "academy_courtyard")
+		T.equal(#updates(w, 1), before, "a zone no quest needs sends nothing")
+		ProgressHub.setZone(w.progress, a, "hollowmere_wood")
+		T.equal(Quests.status(w.profiles[1], "restless_wood"), "ReadyToTurnIn", "visited")
+		T.equal(#updates(w, 1), before + 1, "one update for the change")
+		ProgressHub.setZone(w.progress, a, "hollowmere_wood")
+		T.equal(#updates(w, 1), before + 1, "staying in the zone counts once")
+		ProgressHub.setZone(w.progress, a, "made_up_zone")
+		T.equal(#updates(w, 1), before + 1, "unknown zones are ignored")
+	end)
+
+	T.test("talks go stale, repeat talks are throttled, unknown NPCs are ignored", function()
+		local w = makeWorld()
+		local a = player(1)
+		w.profiles[1] = student("Ember")
+		ProgressHub.talkTo(w.progress, a, "made_up_npc")
+		T.equal(#updates(w, 1), 0, "unknown NPC ignored")
+		ProgressHub.talkTo(w.progress, a, "professor_sorrel")
+		ProgressHub.talkTo(w.progress, a, "professor_sorrel")
+		T.equal(#updates(w, 1), 1, "double prompt within the cooldown counts once")
+		w.now += ProgressHub.DialogueSeconds + 1
+		ProgressHub.onRequest(w.progress, a, { kind = "AcceptQuest", questId = "first_lesson" })
+		local list = updates(w, 1)
+		T.equal(list[#list].reason, "talk to them first", "stale talk")
+		T.equal(Quests.status(w.profiles[1], "first_lesson"), "Available", "not accepted")
+		-- Talking to the wrong NPC doesn't let you accept someone else's quest.
+		ProgressHub.talkTo(w.progress, a, "warden_bramble")
+		ProgressHub.onRequest(w.progress, a, { kind = "AcceptQuest", questId = "first_lesson" })
+		list = updates(w, 1)
+		T.equal(list[#list].reason, "talk to them first", "wrong giver")
+		-- No talk or zone state is kept for players without a profile, and leaving clears it.
+		ProgressHub.talkTo(w.progress, player(9), "professor_sorrel")
+		ProgressHub.setZone(w.progress, player(9), "hollowmere_wood")
+		T.equal(#updates(w, 9), 0, "nothing for an unloaded player")
+		ProgressHub.forget(w.progress, a)
+		T.equal(w.progress.talking[1], nil, "talk forgotten on leave")
+		local request = ProgressTypes.validateRequest({ kind = "TurnIn", questId = "first_lesson" })
+		T.equal(request and (request :: any).questId, "first_lesson", "valid turn-in shape")
+		T.equal(select(2, ProgressTypes.validateRequest({ kind = "AcceptQuest" })), "bad questId", "needs an id")
+	end)
 end
