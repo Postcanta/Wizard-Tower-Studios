@@ -1,6 +1,6 @@
 # Battle HUD (U00)
 
-Owner: U. Layout math: `src/client/UI/HudLayout.luau` (diagram at the top of the file). Automated checks: `tests/HudLayout.spec.luau` (5 screen sizes: safe area, no overlaps, card and button sizes, arena visible). Colors come from `src/shared/Art/Palette.luau`.
+Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top), `src/client/UI/BattleState.luau` (what to show and what a tap does; tested in `tests/BattleState.spec.luau`), `src/client/UI/BattleHud.luau` (draws it), `src/client/BattleClient.client.luau` (connects it to the server). Layout math: Automated checks: `tests/HudLayout.spec.luau` (5 screen sizes: safe area, no overlaps, card and button sizes, arena visible). Colors come from `src/shared/Art/Palette.luau`.
 
 ## Regions
 | Region | Shows | Input |
@@ -8,16 +8,16 @@ Owner: U. Layout math: `src/client/UI/HudLayout.luau` (diagram at the top of the
 | Top bar | Round number, phase, countdown from `phaseDeadline` | none |
 | Party panel (left) | Each player: name, health bar, shield, burn icon, energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
 | Enemy panel (right) | Enemy name, health bar, shield, burn | tap to target |
-| Battle view | The 3D arena. HUD never draws over it, except the panels in its top corners | tap a participant in 3D to target |
+| Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap a participant in 3D to target (comes with the arena, A10; until then target by tapping panel rows) |
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
-| Hand | Up to 5 cards: name, cost, school color, short effect text. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
+| Hand | Up to 5 cards: name, cost, school color, and short effect text on bigger screens. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
 | Pass | Ends your turn without casting | tap |
 
 ## Interaction rules
 - Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
 - After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes, and the hint shows the reason.
 - The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
-- Victory or Defeat: full-screen banner with **Rematch** and **Leave**. Rematch shows "Waiting for Player Two" until everyone has accepted.
+- Victory or Defeat: banner with **Rematch** (Leave comes later; for now the battle closes on its own after the rematch window). Rematch shows "Waiting for Player Two" until everyone has accepted.
 - Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
 - Nothing in the HUD decides outcomes: it only shows server snapshots and sends `ClientRequest`s.
 
