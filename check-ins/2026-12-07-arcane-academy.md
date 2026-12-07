@@ -159,7 +159,17 @@ the place. The game's Studio place is **Wizards**.
   - Format clean, lint 0 errors and 0 warnings, 147 of 147 tests pass (10 new), Rojo build OK.
   - Synced to Wizards: a playtest upgraded the save to version 2, no errors from the game code.
 
+- **T20 part 1, rewards and saved decks in battles (branch `t/T20-rewards`, not merged yet):**
+  - Winning a battle now pays XP, Glimmer and drops into the save, once per player per fight. Players who
+    left before the end get nothing. A rematch is a new fight. Wins also count for "defeat" quests.
+  - Battles use each player's saved deck once they have a school, plus their equipment's health and power.
+  - The server answers requests to pick a school, set a deck and equip items, checking every one. No
+    request can pay anything. Each player is sent only their own progress.
+  - Format clean, lint 0 errors and 0 warnings, 155 of 155 tests pass (8 new), Rojo build OK.
+  - No screens show this yet (U20). Talking to characters and entering places come with the world (A20).
+
 ## Waiting on a person
+- Approve merging T20 part 1, then sync Wizards to try a rewarded battle.
 - Are the quest, character and item names right for the game? (Easy to change.)
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
