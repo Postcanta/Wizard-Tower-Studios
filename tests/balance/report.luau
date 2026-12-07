@@ -19,3 +19,13 @@ for playerCount = 1, 2 do
 		)
 	)
 end
+
+-- Starter decks (ProgressionConfig.StarterDecks): what a new player brings to their first Sentinel.
+local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
+for _, school in ProgressionConfig.Schools do
+	for playerCount = 1, 2 do
+		local deck = ProgressionConfig.StarterDecks[school] :: any
+		local s = BalanceSim.run(playerCount, 2000, 1234, deck)
+		print(string.format("%s starter, %d player(s): win %.0f%%", school, playerCount, s.winRate * 100))
+	end
+end

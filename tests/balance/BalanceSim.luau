@@ -54,11 +54,15 @@ local function botRequest(battle: Battle, p: Participant): any
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 
-local function playOne(playerCount: number, rng: (number, number) -> number): (boolean, number, boolean)
+local function playOne(
+	playerCount: number,
+	rng: (number, number) -> number,
+	deck: { [string]: number }?
+): (boolean, number, boolean)
 	local now = 0
 	local players = {}
 	for i = 1, playerCount do
-		table.insert(players, { id = `P{i}`, displayName = `Bot {i}` })
+		table.insert(players, { id = `P{i}`, displayName = `Bot {i}`, loadout = if deck then { deck = deck } else nil })
 	end
 	local noop = function() end
 	local battle = Battle.new({
@@ -89,11 +93,12 @@ end
 
 local BalanceSim = {}
 
-function BalanceSim.run(playerCount: number, battles: number, seed: number): Stats
+-- `deck` (spell id -> copies) is every bot's deck; nil: the prototype deck (2 of each spell).
+function BalanceSim.run(playerCount: number, battles: number, seed: number, deck: { [string]: number }?): Stats
 	local rng = seededRng(seed)
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
 	for _ = 1, battles do
-		local won, rounds, timedOut = playOne(playerCount, rng)
+		local won, rounds, timedOut = playOne(playerCount, rng, deck)
 		wins += if won then 1 else 0
 		timeouts += if timedOut then 1 else 0
 		totalRounds += rounds
