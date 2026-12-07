@@ -39,7 +39,7 @@ Option A, plus non-spell rewards so no level is empty. Ties in with G26 (health 
 |---|---|---|
 | 2 | — | Tempest: **Ball Lightning** (moved from 3) |
 | 3 | — | Ember: **Kindle**; Glacier: **Hailstorm** |
-| 4 | — | Tempest: Thunder Drake (as now); Ember and Glacier: a 4-energy signature (below) |
+| 4 | — | Tempest: Thunder Drake (as now); Ember and Glacier: a signature spell (below) |
 | 5 | +health (G26) | — |
 | 6 | a gear reward (robe or hat with +power) | — |
 | 7 | — | (others' spells, as now) |
