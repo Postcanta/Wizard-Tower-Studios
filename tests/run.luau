@@ -24,5 +24,6 @@ require("./Quests.spec")(TestKit)
 require("./ProgressHub.spec")(TestKit)
 require("./ProgressState.spec")(TestKit)
 require("./World.spec")(TestKit)
+require("./Playthrough.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)
