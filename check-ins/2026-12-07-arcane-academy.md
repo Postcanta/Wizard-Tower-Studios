@@ -252,15 +252,30 @@ the place. The game's Studio place is **Wizards**.
   - `docs/PLAYTHROUGH.md`: the step-by-step list for the live run in Studio, with what each screen should show.
   - Nothing was changed in Wizards or on your save.
 
+- **Your answers to the open questions (recorded):**
+  - Names: keep them for now. I'll remind you to rename them later.
+  - Disconnected players can't be attacked.
+  - 700 health and 2 energy per round stay. Both grow later with clothing and levels.
+  - Starter decks: add a hint rather than change the numbers.
+  - Battles get a Leave button.
+- **School balance check (balance sim, solo / two players; the bot plays simply, so read these as rough):**
+  Starter decks: Ember 0% / 0%, Glacier 0% / 0%, Tempest 25% / 43%. With a damage deck at level 2:
+  Ember 51% / 82%, Glacier 62% / 92% (Frost Lance at level 2), Tempest 51% / 82%. Level 4: all about 61% / 92%.
+- **Three fixes built on their own branches (pushed, not merged yet). Together they pass 175 of 175 tests:**
+  - G21 `g/G21-safe-when-disconnected`: enemies only target connected players. Spells aimed at a disconnected
+    player hit someone else, their burns pause until they're back, and it's a defeat when nobody still
+    connected is standing.
+  - T21 `t/T21-leave-button`: the result banner has a Leave button next to Rematch. Leaving closes the battle for
+    you at once and puts you back where you started. The others keep their rematch. You can't leave mid-fight.
+  - U21 `u/U21-deck-hint`: a level-up names the new spells and says to add them in the Spellbook. The
+    Spellbook button gets a NEW tag and opens on the deck, and new spells are tagged NEW. A defeat suggests more
+    attack spells, and Bramble's Sentinel offer says to fill your Spellbook.
+
 ## Waiting on a person
-- Are the quest, character and item names right for the game? (Easy to change.)
-- Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
-- Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
+- Merge G21, T21 and U21 (and sync to Wizards).
+- Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
-- Starter decks can't beat the first Sentinel (Ember and Glacier 0%). Stronger starters, a weaker first Sentinel,
-  or a hint to rebuild the deck at level 2?
-- After every fight you wait up to a minute in the arena (only Rematch, no Leave). Add a Leave button or shorten it?
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run); next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
