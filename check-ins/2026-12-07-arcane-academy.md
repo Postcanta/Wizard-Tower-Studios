@@ -3,10 +3,9 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `5849005`. Today's tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`) and merged in after the user
-approved. The server-side network wiring is on
-[`t/T11-network`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/t/T11-network) (`b204bb4`), waiting for review.
+Latest commit there: `ad168a8`. Today's tasks were built on their own branches (`g/G00-spell-config`,
+`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`, `t/T11-network`) and merged in
+after the user approved.
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
 the place. The game's Studio place is **Wizards**.
@@ -17,7 +16,7 @@ the place. The game's Studio place is **Wizards**.
 - **P1, combat vertical slice: started.**
   - T10, the battle state machine: built and merged.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
-  - T11, connecting battles to players: server side built, waiting for review. Not run in Studio yet.
+  - T11, connecting battles to players: server side built and merged. Not run in Studio yet.
   - Not started: the arena and effects in Studio (A10) and the HUD screens (U10).
 
 ## Done today
@@ -58,11 +57,10 @@ the place. The game's Studio place is **Wizards**.
   - Every request goes through a spam limit, then a shape check, then the battle rules.
   - Starting a battle: players use a start point in the arena; the first opens an 8-second window for a friend.
   - Leaving keeps your seat, so rejoining the server puts you back in your battle.
-- **Checks:** format clean, lint 0 errors and 0 warnings, Rojo build succeeds. 77 of 77 tests pass on
-  `arcane-academy`, 86 of 86 on the T11 branch.
+- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 86 of 86 tests pass, Rojo build
+  succeeds.
 
 ## Waiting on a person
-- Review and merge `t/T11-network`.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Install the Rojo plugin and test live sync in the Wizards place.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
