@@ -20,7 +20,7 @@ Original Roblox wizard game with turn-based spell-card combat. Project rules: `C
    rojo serve
    ```
 2. In Studio, open the game's place, then **Plugins → Rojo → Connect**.
-3. Code from `src/` appears in Studio and updates when you save. Press Play: the Output window shows `[ArcaneAcademy] server loaded` and `client loaded`.
+3. Code from `src/` appears in Studio and updates when you save. Press Play: the Output window shows `[ArcaneAcademy] combat server ready` and `[ArcaneAcademy] client loaded`.
 
 What Rojo controls and what stays in Studio: see `docs/CONTRACTS.md`.
 

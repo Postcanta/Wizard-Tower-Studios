@@ -10,6 +10,7 @@ Owner: T. Changing anything here needs T review. A breaking change to a contract
 | `src/shared/CombatFixtures.luau` | Mock snapshots, hand, resolve events and valid requests for UI/VFX work before integration. Placeholder numbers, not balance. |
 
 ## Data flow
+- All RemoteEvents live in `ReplicatedStorage.Remotes`, created by the server at startup (`src/server/CombatServer.server.luau`), never by Rojo or Studio. Clients wait for them.
 - Client → server: one RemoteEvent `Combat_Request` carrying a `ClientRequest` (`Cast`, `Pass` or `Rematch`).
   - The server works out who is acting from the `Player`. Clients never send a participant id.
   - Shape check first (`CombatValidation`), then battle checks in `src/server/Combat/Battle.luau` (T10): right battle, phase, round, not defeated, one accepted action per player per round, card in hand, energy and target (via the rules, G10), and a rate limit. Refusals go back on `Combat_Rejected` (`RejectionNotice`) to that player only.
@@ -25,7 +26,7 @@ Folders get created when the first file needs them.
 | Path | Owner |
 |---|---|
 | `src/shared/Combat*.luau` (contracts, validation, fixtures) | T |
-| `src/server/Combat/` (state machine, remotes, integration) | T |
+| `src/server/Combat/` (battle state machine, hub, lobby), `src/server/CombatServer.server.luau` (Roblox wiring) | T |
 | `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
 | `src/client/Presentation/` (VFX/audio playback) | A |
 | `src/client/UI/` (HUD, hand, targeting) | U |
@@ -33,7 +34,7 @@ Folders get created when the first file needs them.
 
 ## Studio / Rojo boundary
 - **Rojo owns** (code, in Git): `ReplicatedStorage.Shared` ← `src/shared`, `ServerScriptService.Server` ← `src/server`, `StarterPlayerScripts.Client` ← `src/client`. Anything made in Studio inside these is replaced on the next sync. Never edit there in Studio.
-- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
+- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers, battle start points: any ProximityPrompt tagged `ArcaneBattleStart`), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
 - Code finds Studio assets by path or by asset ID through one asset registry module (A00). Asset IDs are only ever copied from Roblox, never invented.
 - The place file is saved/published from Studio, not committed.
 
