@@ -3,8 +3,8 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `ad168a8`. Today's tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`, `t/T11-network`) and merged in
+Latest commit there: `6bb5da8`. Today's tasks were built on their own branches (`g/G00-spell-config`,
+`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`, `t/T11-network`, `u/U10-battle-hud`) and merged in
 after the user approved.
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
@@ -17,7 +17,7 @@ the place. The game's Studio place is **Wizards**.
   - T10, the battle state machine: built and merged.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
   - T11, connecting battles to players: server side built and merged. Not run in Studio yet.
-  - U10, the battle screens: built on `u/U10-battle-hud` (commit `d2a3dfe`), waiting for review. Not run in Studio
+  - U10, the battle screens: built and merged. Not run in Studio
     yet.
   - Not started: the arena and effects in Studio (A10).
 
@@ -59,13 +59,13 @@ the place. The game's Studio place is **Wizards**.
   - Every request goes through a spam limit, then a shape check, then the battle rules.
   - Starting a battle: players use a start point in the arena; the first opens an 8-second window for a friend.
   - Leaving keeps your seat, so rejoining the server puts you back in your battle.
-- **U10, battle screens (waiting for review):**
+- **U10, battle screens:**
   - Your hand of cards, with cards you cannot afford marked and explained when tapped.
   - Tap a card, then tap a target in the party or enemy panel. Tap an all-enemy spell twice to cast it. Pass button.
   - Round, phase and timer (turns amber, then red, near the end), health, shields, burns, energy and who is ready.
   - A short battle log in plain words, refusals explained, and a Victory or Defeat banner with Rematch.
   - The screen logic is tested (14 new tests). Tapping things in the 3D arena comes with A10.
-- **Checks run on the U10 branch:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
+- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
   succeeds.
 
 ## Waiting on a person
@@ -74,5 +74,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-Review and merge U10, then a test battle in the Wizards place (needs the Rojo plugin). Then the
+A test battle in the Wizards place (needs the Rojo plugin). Then the
 arena and spell effects (A10).
