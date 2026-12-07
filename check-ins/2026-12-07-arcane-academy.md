@@ -359,6 +359,18 @@ the place. The game's Studio place is **Wizards**.
   generation, kept in `ReplicatedStorage/Assets/EnemyArt` (the arena script leaves that folder alone). If one is
   missing, the battle uses the old block figure. Not seen yet: which way they face in a battle (Studio was not drawing).
 
+- **A24 stages 1-2, world art (`a/A24-world-art`, you approved; merged a46710c, synced, Wizards saved as version 34;
+  197 of 197 tests pass):**
+  - **Terrain:** grass ground, a leafy forest floor, cobblestone and dirt paths, a stream with sandy banks and water,
+    and hills around the edge. The baseplate is hidden under the ground as a safety floor.
+  - **Generated models:** fountain, gate pillars, lamp posts, library roof, bookshelves and reading desk, placed over
+    the old blocks. The blocks are now invisible but still collide and carry the prompts and lights.
+  - **Enemy fix:** generated models face +Z, so the A22 enemy figures had been standing backwards. They are turned
+    around in Wizards.
+  - **Checked:** in a short play session (no fight, save untouched) the character stood at the right height everywhere.
+  - **Not seen yet:** how any of it looks, because Studio was not drawing.
+  - **Next:** stage 3 (the wood and ruins), stage 4 (characters), stage 5 (arena).
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
