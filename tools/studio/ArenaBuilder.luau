@@ -2,8 +2,8 @@
 -- Studio-side builder for the A10 arena, placeholder enemy and VFX templates. Owner: A.
 -- Not synced by Rojo and not run by the game. `lune run tools/studio/make-arena-script` wraps this with the
 -- data from ArenaBlueprint and the palette, and the result is run once in Studio (command bar or the Studio MCP).
--- It replaces only what it owns: Workspace.Arena, ReplicatedStorage.Assets.Enemies.HollowSentinel and the six
--- templates in ReplicatedStorage.Assets.Vfx. Particles use Roblox's built-in default texture (no asset ids).
+-- It replaces only what it owns: Workspace.Arena, ReplicatedStorage.Assets.Enemies.HollowSentinel and .Thornling (G24),
+-- and the six templates in ReplicatedStorage.Assets.Vfx. Particles use Roblox's built-in default texture (no asset ids).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,7 @@ type Data = {
 	arena: { any },
 	enemy: { any },
 	enemyRoot: string,
+	thornling: { any }?,
 	palette: { [string]: string },
 }
 
@@ -111,6 +112,18 @@ return function(data: Data): string
 	enemy:SetAttribute("Placeholder", true)
 	replace(enemies, enemy)
 
+	-- Thornling placeholder (G24), same way.
+	if data.thornling then
+		local thornling = Instance.new("Model")
+		thornling.Name = "Thornling"
+		for _, piece in data.thornling do
+			makePart(piece, CFrame.identity).Parent = thornling
+		end
+		thornling.PrimaryPart = thornling:FindFirstChild(data.enemyRoot) :: BasePart
+		thornling:SetAttribute("Placeholder", true)
+		replace(enemies, thornling)
+	end
+
 	-- VFX templates -------------------------------------------------------------------------------------------
 	local vfx = folder(assets, "Vfx")
 
@@ -185,5 +198,5 @@ return function(data: Data): string
 		replace(vfx, template)
 	end
 
-	return `built Arena ({#arena:GetChildren()} parts), HollowSentinel, {#vfx:GetChildren()} VFX templates`
+	return `built Arena ({#arena:GetChildren()} parts), HollowSentinel, Thornling, {#vfx:GetChildren()} VFX templates`
 end

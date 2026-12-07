@@ -1,6 +1,7 @@
 --!strict
 local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
 local ArenaLayout = require("../src/shared/Art/ArenaLayout")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local Palette = require("../src/shared/Art/Palette")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
@@ -160,42 +161,56 @@ return function(T)
 		T.truthy(inside({ x = spawn.x, y = 3, z = spawn.z }, courtyard), "players spawn in the courtyard")
 	end)
 
-	T.test("A20: nothing solid on the spawn, the arena or the paths; the Sentinel Stone starts battles", function()
-		local spawn = WorldBlueprint.Spawn
-		local half = spawn.size / 2 + 1
-		local spawnMin = { x = spawn.x - half, y = 0.5, z = spawn.z - half }
-		local spawnMax = { x = spawn.x + half, y = 8, z = spawn.z + half }
-		local o, r = ArenaBlueprint.Origin, ArenaLayout.FloorRadius + 1
-		local arenaMin = { x = o.x - r, y = -1, z = o.z - r }
-		local arenaMax = { x = o.x + r, y = 30, z = o.z + r }
-		-- The walking routes: courtyard -> library, courtyard -> gate -> wood -> stream -> ruins, and to the stone.
-		local routes = {
-			{ { x = -44, y = 1, z = -2 }, { x = -26, y = 6, z = 2 } },
-			{ { x = 26, y = 1, z = -2 }, { x = 172, y = 6, z = 2 } },
-			{ { x = 110, y = 1, z = 3 }, { x = 114, y = 6, z = 21 } },
-		}
-		local starts = 0
-		for _, entry in allPieces() do
-			local piece = entry.piece
-			local label = `{entry.area}.{piece.name}`
-			local lo, hi = box(piece)
-			if piece.collide then
-				T.truthy(not overlaps(lo, hi, spawnMin, spawnMax), `{label} keeps the spawn clear`)
-				for i, route in routes do
-					T.truthy(not overlaps(lo, hi, route[1], route[2]), `{label} keeps route {i} clear`)
+	T.test(
+		"A20, G24: nothing solid on the spawn, the arena or the paths; the wood's two stones start battles",
+		function()
+			local spawn = WorldBlueprint.Spawn
+			local half = spawn.size / 2 + 1
+			local spawnMin = { x = spawn.x - half, y = 0.5, z = spawn.z - half }
+			local spawnMax = { x = spawn.x + half, y = 8, z = spawn.z + half }
+			local o, r = ArenaBlueprint.Origin, ArenaLayout.FloorRadius + 1
+			local arenaMin = { x = o.x - r, y = -1, z = o.z - r }
+			local arenaMax = { x = o.x + r, y = 30, z = o.z + r }
+			-- The walking routes: courtyard -> library, courtyard -> gate -> wood -> stream -> ruins, and to the stone.
+			local routes = {
+				{ { x = -44, y = 1, z = -2 }, { x = -26, y = 6, z = 2 } },
+				{ { x = 26, y = 1, z = -2 }, { x = 172, y = 6, z = 2 } },
+				{ { x = 110, y = 1, z = 3 }, { x = 114, y = 6, z = 21 } },
+				{ { x = 108, y = 1, z = -21 }, { x = 112, y = 6, z = -3 } },
+			}
+			local starts, encounters = 0, {}
+			for _, entry in allPieces() do
+				local piece = entry.piece
+				local label = `{entry.area}.{piece.name}`
+				local lo, hi = box(piece)
+				if piece.collide then
+					T.truthy(not overlaps(lo, hi, spawnMin, spawnMax), `{label} keeps the spawn clear`)
+					for i, route in routes do
+						T.truthy(not overlaps(lo, hi, route[1], route[2]), `{label} keeps route {i} clear`)
+					end
+				end
+				T.truthy(not overlaps(lo, hi, arenaMin, arenaMax), `{label} stays off the arena`)
+				if piece.prompt and piece.prompt.tag == ArenaBlueprint.StartTag then
+					starts += 1
+					T.truthy(piece.position.x > 68, `{label} is in the wood`)
+					local attributes = piece.promptAttributes or {}
+					local encounterId = attributes[ArenaBlueprint.EncounterAttribute] or BattleRules.DefaultEncounter
+					T.truthy(BattleRules.Encounters[encounterId], `{label} starts a known encounter`)
+					encounters[encounterId] = true
 				end
 			end
-			T.truthy(not overlaps(lo, hi, arenaMin, arenaMax), `{label} stays off the arena`)
-			if piece.prompt and piece.prompt.tag == ArenaBlueprint.StartTag then
-				starts += 1
-				T.truthy(piece.position.x > 68, "the stone is in the wood")
-			end
+			T.equal(starts, 2, "two battle start points in the world")
+			T.truthy(encounters.hollow_sentinel and encounters.thornling_thicket, "one per encounter")
+			local stone = WorldBlueprint.SentinelStone
+			T.truthy(
+				inside({ x = stone.x, y = 2, z = stone.z }, zoneById("hollowmere_wood") :: any),
+				"the Sentinel Stone is in Hollowmere Wood"
+			)
+			local thicket = WorldBlueprint.ThornlingThicket
+			T.truthy(
+				inside({ x = thicket.x, y = 2, z = thicket.z }, zoneById("hollowmere_wood") :: any),
+				"the Thornling Thicket is in Hollowmere Wood"
+			)
 		end
-		T.equal(starts, 1, "one battle start point in the world")
-		local stone = WorldBlueprint.SentinelStone
-		T.truthy(
-			inside({ x = stone.x, y = 2, z = stone.z }, zoneById("hollowmere_wood") :: any),
-			"the Sentinel Stone is in Hollowmere Wood"
-		)
-	end)
+	)
 end

@@ -1,5 +1,6 @@
 --!strict
 local ArenaLayout = require("../src/shared/Art/ArenaLayout")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local AssetRegistry = require("../src/shared/Art/AssetRegistry")
 local Palette = require("../src/shared/Art/Palette")
 
@@ -67,7 +68,10 @@ return function(T)
 		end
 		T.truthy(ArenaLayout.slot("Players", 2), "P2 slot")
 		T.truthy(ArenaLayout.slot("Enemies", 1), "E1 slot")
-		T.equal(ArenaLayout.slot("Enemies", 2), nil, "no E2 slot")
+		for i = 1, BattleRules.MaxEnemies do
+			T.truthy(ArenaLayout.slot("Enemies", i), `E{i} slot for every enemy an encounter can bring (G24)`)
+		end
+		T.equal(ArenaLayout.slot("Enemies", BattleRules.MaxEnemies + 1), nil, "no more enemy slots than enemies")
 	end)
 
 	T.test("asset registry entries are unique and never carry made-up ids", function()

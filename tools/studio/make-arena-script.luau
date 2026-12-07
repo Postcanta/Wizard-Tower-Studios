@@ -14,6 +14,7 @@ local data = {
 	arena = ArenaBlueprint.Arena,
 	enemy = ArenaBlueprint.Enemy,
 	enemyRoot = ArenaBlueprint.EnemyRoot,
+	thornling = ArenaBlueprint.Thornling,
 	palette = Palette.Hex,
 }
 

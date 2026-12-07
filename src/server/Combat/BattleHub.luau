@@ -10,6 +10,7 @@
 --   * Private hands go only to their owner. Refusals go only to the requester.
 
 local Battle = require("./Battle")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local CombatValidation = require("@game/ReplicatedStorage/Shared/CombatValidation")
 
@@ -35,7 +36,7 @@ export type Config = {
 	-- T20: what each player brings from their profile, read when the battle starts (and kept for rematches).
 	loadoutFor: ((player: PlayerRef) -> Battle.Loadout?)?,
 	-- T20: a fight ended. Called once per connected player per fight (a rematch is a new fight). Players who left
-	-- get nothing. `enemyKind` is the enemy type (BattleRules.Enemy.Id), for rewards and quests.
+	-- get nothing. `enemyKind` is the encounter id (or `enemyKind` below for the configured enemy), for rewards and quests.
 	onFinished: ((player: PlayerRef, won: boolean, enemyKind: string, battleId: string) -> ())?,
 	enemyKind: string?,
 }
@@ -96,8 +97,40 @@ function BattleHub.isBusy(hub: Hub, player: PlayerRef): boolean
 	return hub.seats[player.UserId] ~= nil
 end
 
--- Starts a battle for these players against the configured enemy. Returns the battle, or nil and why.
-function BattleHub.startBattle(hub: Hub, players: { PlayerRef }): (Battle?, string?)
+-- The enemies for an encounter (BattleRules.Encounters), ids E1..En in arena slot order. Repeated kinds are
+-- numbered ("Thornling 1", "Thornling 2") so players can tell them apart. Returns the enemies and the kind that
+-- rewards and quests see (the encounter id).
+function BattleHub.encounterEnemies(encounterId: string, playerCount: number?): ({ Battle.EnemySpec }?, string?)
+	local encounter = BattleRules.Encounters[encounterId]
+	if not encounter then
+		return nil, nil
+	end
+	local kinds = table.clone(encounter.Enemies)
+	for _ = 2, playerCount or 1 do
+		for _, kindId in encounter.EnemiesPerExtraPlayer or {} do
+			if #kinds < BattleRules.MaxEnemies then
+				table.insert(kinds, kindId)
+			end
+		end
+	end
+	local counts: { [string]: number } = {}
+	for _, kindId in kinds do
+		counts[kindId] = (counts[kindId] or 0) + 1
+	end
+	local seen: { [string]: number } = {}
+	local enemies = {}
+	for index, kindId in kinds do
+		local kind = BattleRules.Enemies[kindId]
+		seen[kindId] = (seen[kindId] or 0) + 1
+		local name = if counts[kindId] > 1 then `{kind.DisplayName} {seen[kindId]}` else kind.DisplayName
+		table.insert(enemies, { id = `E{index}`, displayName = name, kind = kindId })
+	end
+	return enemies, encounter.Id
+end
+
+-- Starts a battle for these players. `encounterId` picks the enemies (BattleRules.Encounters); without it, the
+-- configured single enemy. Returns the battle, or nil and why.
+function BattleHub.startBattle(hub: Hub, players: { PlayerRef }, encounterId: string?): (Battle?, string?)
 	if #players == 0 then
 		return nil, "no players"
 	end
@@ -105,6 +138,16 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }): (Battle?, stri
 		if BattleHub.isBusy(hub, player) then
 			return nil, `{player.DisplayName} is already in a battle`
 		end
+	end
+
+	local enemies: { Battle.EnemySpec } = { hub.config.enemy }
+	local rewardKind = hub.config.enemyKind or hub.config.enemy.id
+	if encounterId then
+		local list, kind = BattleHub.encounterEnemies(encounterId, #players)
+		if not list then
+			return nil, `unknown encounter {encounterId}`
+		end
+		enemies, rewardKind = list, kind :: string
 	end
 
 	hub.counter += 1
@@ -124,7 +167,7 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }): (Battle?, stri
 	local config: Battle.Config = {
 		battleId = battleId,
 		players = specs,
-		enemies = { hub.config.enemy },
+		enemies = enemies,
 		rules = hub.config.makeRules(),
 		clock = hub.config.clock,
 		rng = hub.config.rng,
@@ -152,7 +195,7 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }): (Battle?, stri
 				for _, seat in seatsOf(hub, battle) do
 					local player = seat.player
 					if seat.connected and player then
-						onFinished(player, outcome == "Victory", hub.config.enemyKind or hub.config.enemy.id, fightId)
+						onFinished(player, outcome == "Victory", rewardKind, fightId)
 					end
 				end
 			end,

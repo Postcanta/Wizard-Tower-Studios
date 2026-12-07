@@ -39,9 +39,11 @@ ArenaBlueprint.Budget = table.freeze({
 	MaxEnemyParts = 15,
 })
 
-ArenaBlueprint.Materials = table.freeze({ "Slate", "Cobblestone", "Neon", "SmoothPlastic" })
+ArenaBlueprint.Materials = table.freeze({ "Slate", "Cobblestone", "Neon", "SmoothPlastic", "Wood", "Grass" })
 
 ArenaBlueprint.StartTag = "ArcaneBattleStart" -- read by src/server/CombatServer.server.luau
+-- On a start point's prompt: which BattleRules.Encounters fight it starts (G24). None: BattleRules.DefaultEncounter.
+ArenaBlueprint.EncounterAttribute = "EncounterId"
 
 local DAIS_RADIUS = 3
 local DAIS_HEIGHT = 1
@@ -313,8 +315,89 @@ local function buildEnemy(): { Piece }
 	}
 end
 
+-- Thornling placeholder (G24): a small knot of brambles on stubby legs, glowing eyes, feet at y = 0, facing -Z.
+local function buildThornling(): { Piece }
+	return {
+		{
+			name = "Root",
+			shape = "Block",
+			size = v(2, 1, 2),
+			position = v(0, 0.5, 0),
+			color = "Bark",
+			material = "SmoothPlastic",
+			transparency = 1,
+			collide = false,
+		},
+		{
+			name = "LegLeft",
+			shape = "Block",
+			size = v(0.6, 1.4, 0.6),
+			position = v(-0.7, 0.7, 0),
+			color = "Bark",
+			material = "Wood",
+			collide = false,
+		},
+		{
+			name = "LegRight",
+			shape = "Block",
+			size = v(0.6, 1.4, 0.6),
+			position = v(0.7, 0.7, 0),
+			color = "Bark",
+			material = "Wood",
+			collide = false,
+		},
+		{
+			name = "Body",
+			shape = "Ball",
+			size = v(3, 3, 3),
+			position = v(0, 2.8, 0),
+			color = "Leaf",
+			material = "Grass",
+			collide = false,
+		},
+		{
+			name = "ThornTop",
+			shape = "Block",
+			size = v(0.4, 1.6, 0.4),
+			position = v(0, 4.6, 0),
+			color = "Bark",
+			material = "Wood",
+			collide = false,
+		},
+		{
+			name = "ThornLeft",
+			shape = "Block",
+			size = v(1.6, 0.4, 0.4),
+			position = v(-1.9, 3.1, 0),
+			color = "Bark",
+			material = "Wood",
+			collide = false,
+		},
+		{
+			name = "ThornRight",
+			shape = "Block",
+			size = v(1.6, 0.4, 0.4),
+			position = v(1.9, 3.1, 0),
+			color = "Bark",
+			material = "Wood",
+			collide = false,
+		},
+		{
+			name = "Eyes",
+			shape = "Block",
+			size = v(1.2, 0.25, 0.2),
+			position = v(0, 3.2, -1.45),
+			color = "Gold",
+			material = "Neon",
+			collide = false,
+			light = { color = "Gold", range = 8, brightness = 1 },
+		},
+	}
+end
+
 ArenaBlueprint.Arena = table.freeze(buildArena())
 ArenaBlueprint.Enemy = table.freeze(buildEnemy())
 ArenaBlueprint.EnemyRoot = "Root"
+ArenaBlueprint.Thornling = table.freeze(buildThornling()) -- same root name (G24)
 
 return table.freeze(ArenaBlueprint)

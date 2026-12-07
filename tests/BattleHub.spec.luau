@@ -173,6 +173,47 @@ return function(T)
 		T.equal(BattleHub.isBusy(h.hub, a), false)
 	end)
 
+	T.test("G24: encounters name their enemies, add one per extra player, and pass their id to rewards", function()
+		local solo = BattleHub.encounterEnemies("thornling_thicket", 1) :: { any }
+		T.equal(#solo, 2)
+		T.equal(solo[1].id, "E1")
+		T.equal(solo[2].displayName, "Thornling 2")
+		T.equal(solo[2].kind, "thornling")
+		local duo, id = BattleHub.encounterEnemies("thornling_thicket", 2)
+		T.equal(#(duo :: { any }), 3, "one more Thornling for the second player")
+		T.equal(id, "thornling_thicket")
+		local sentinel = BattleHub.encounterEnemies("hollow_sentinel", 2) :: { any }
+		T.equal(#sentinel, 1, "the Sentinel scales itself instead")
+		T.equal(sentinel[1].displayName, "Hollow Sentinel", "no number when there is only one")
+		T.equal(BattleHub.encounterEnemies("nope", 1), nil)
+
+		local h = makeHub()
+		local finished = {}
+		h.hub.config.onFinished = function(_, won, enemyKind)
+			table.insert(finished, { won = won, kind = enemyKind })
+		end
+		local a = player(11)
+		local battle = BattleHub.startBattle(h.hub, { a }, "thornling_thicket") :: any
+		T.truthy(battle, "battle started")
+		local snapshot = last(sentTo(h, 11, Remotes.Snapshot))
+		local enemies = 0
+		for _, p in snapshot.participants do
+			if p.team == "Enemies" then
+				enemies += 1
+				T.equal(p.enemyKind, "thornling", "the client learns which figure to show")
+			end
+		end
+		T.equal(enemies, 2)
+		local guard = 0
+		while battle.phase == "Planning" and guard < 100 do
+			guard += 1
+			pass(h, a, battle)
+		end
+		T.equal(battle.phase, "Finished")
+		T.truthy(#finished >= 1, "the fight finished")
+		T.equal(finished[1].kind, "thornling_thicket", "rewards are keyed by encounter")
+	end)
+
 	T.test("lobby: a lone player starts after the wait, a second player starts it right away", function()
 		local started: { { BattleHub.PlayerRef } } = {}
 		local lobby = Lobby.new(function(group)
