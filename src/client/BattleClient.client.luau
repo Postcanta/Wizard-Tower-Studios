@@ -6,12 +6,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local ArenaView = require("./Presentation/ArenaView")
 local BattleHud = require("./UI/BattleHud")
 local BattleState = require("./UI/BattleState")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local SpellEffects = require("./Presentation/SpellEffects")
+local TapTargeting = require("./UI/TapTargeting")
 
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
@@ -63,6 +65,34 @@ remote(CombatTypes.Remotes.Presentation).OnClientEvent:Connect(function(batch)
 end)
 remote(CombatTypes.Remotes.Rejected).OnClientEvent:Connect(function(notice)
 	BattleState.applyRejection(state, notice, now())
+end)
+
+-- Tap or click a figure in the arena to target it (U22), as well as its row in the panels. Only taps the HUD didn't
+-- take, and only while a card that needs a target is selected.
+local function tapArena(x: number, y: number)
+	local camera = workspace.CurrentCamera
+	if not camera or not state.selectedCardId then
+		return
+	end
+	local points = {}
+	for id in BattleState.validTargets(state) do
+		local p = ArenaView.aimPoint(arena, id)
+		if p then
+			points[id] = { x = p.X, y = p.Y, z = p.Z }
+		end
+	end
+	local ray = camera:ViewportPointToRay(x, y)
+	local o, d = ray.Origin, ray.Direction
+	local id = TapTargeting.pick({ x = o.X, y = o.Y, z = o.Z }, { x = d.X, y = d.Y, z = d.Z }, points)
+	if id then
+		send(BattleState.tapTarget(state, id))
+	end
+end
+UserInputService.InputEnded:Connect(function(input: InputObject, processed: boolean)
+	local kind = input.UserInputType
+	if not processed and (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch) then
+		tapArena(input.Position.X, input.Position.Y)
+	end
 end)
 
 RunService.RenderStepped:Connect(function()

@@ -3,6 +3,8 @@
 -- colored by the A00 palette. Holds no game logic: taps go straight to the handlers.
 -- Built once, then updated in place every frame; re-laid out when the screen size or party size changes.
 
+local GuiService = game:GetService("GuiService")
+
 local HudLayout = require("./HudLayout")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 
@@ -50,6 +52,14 @@ export type Hud = {
 }
 
 local BattleHud = {}
+
+-- The player's "reduce motion" setting (U22): when on, no timer pulse and no card shake.
+local function motionAllowed(): boolean
+	local ok, reduced = pcall(function()
+		return (GuiService :: any).ReducedMotionEnabled
+	end)
+	return not (ok and reduced == true)
+end
 
 local function color(name: string): Color3
 	return Palette.color(name)
@@ -412,7 +422,8 @@ function BattleHud.render(hud: Hud, view: View)
 	local timer = if view.secondsLeft then `  ·  {view.secondsLeft}s` else ""
 	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}`
 	hud.topBar.TextColor3 = color(if view.urgency == "Normal" then "Parchment" else "Gold")
-	hud.topBar.TextTransparency = if view.urgency == "Critical" and os.clock() % 1 < 0.5 then 0.35 else 0
+	local motion = motionAllowed()
+	hud.topBar.TextTransparency = if motion and view.urgency == "Critical" and os.clock() % 1 < 0.5 then 0.35 else 0
 	hud.hint.Text = view.hint
 	hud.log.Text = table.concat(view.log, "\n")
 
@@ -445,14 +456,16 @@ function BattleHud.render(hud: Hud, view: View)
 			ui.button.BackgroundTransparency = if dim then 0.45 else 0
 		end
 	end
-	-- Lift the selected card a little.
+	-- Lift the selected card a little; shake a refused one (U22).
 	local layout = hud.layout
 	if layout then
 		for index, ui in hud.cards do
 			local card = view.cards[index]
 			local rect = layout.cards[index]
 			if rect then
-				ui.button.Position = UDim2.fromOffset(rect.x, rect.y - (if card and card.selected then 12 else 0))
+				local shakeX = if card and card.shaking and motion then math.sin(os.clock() * 60) * 6 else 0
+				ui.button.Position =
+					UDim2.fromOffset(rect.x + shakeX, rect.y - (if card and card.selected then 12 else 0))
 			end
 		end
 	end
