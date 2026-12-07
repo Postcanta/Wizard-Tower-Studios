@@ -146,7 +146,7 @@ return function(T)
 		local me = battle.byId.P1
 		T.equal(me.maxHealth, 760, "700 + 60 from the cloak")
 		local cards = #me.deck + #me.hand + #me.discard
-		T.equal(cards, 6, "Glacier starter deck: 6 cards, not the 12-card prototype deck")
+		T.equal(cards, 7, "Glacier starter deck: 7 cards, not the 12-card prototype deck")
 		for _, list in { me.deck, me.hand } do
 			for _, card in list do
 				T.truthy(data.deck[card.spellId], `{card.spellId} is in the saved deck`)
@@ -239,7 +239,7 @@ return function(T)
 		local view = w.sent[1].payload.view
 		T.equal(view.quests[1].id, "first_lesson", "first quest offered")
 		T.equal(view.quests[1].status, "Available", "available")
-		T.equal(#view.unlocked, 2, "two spells unlocked at level 1 for Ember")
+		T.equal(#view.unlocked, 3, "three spells unlocked at level 1 for Ember (Flame Serpent is their own)")
 		T.equal(CombatTypes.Remotes.Snapshot ~= ProgressTypes.Remotes.Update, true, "distinct remotes")
 	end)
 

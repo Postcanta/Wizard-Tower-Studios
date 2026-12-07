@@ -29,8 +29,8 @@ ProgressionConfig.Unlocks = table.freeze({
 	ember_cinder_bolt = table.freeze({ own = 1, other = 1 }),
 	glacier_crystal_barrier = table.freeze({ own = 1, other = 1 }),
 	tempest_static_strike = table.freeze({ own = 1, other = 2 }),
-	glacier_frost_lance = table.freeze({ own = 2, other = 4 }),
-	ember_flame_serpent = table.freeze({ own = 3, other = 5 }),
+	glacier_frost_lance = table.freeze({ own = 1, other = 4 }),
+	ember_flame_serpent = table.freeze({ own = 1, other = 5 }),
 	tempest_thunder_drake = table.freeze({ own = 4, other = 7 }),
 } :: { [string]: { own: number, other: number } })
 
@@ -42,9 +42,9 @@ ProgressionConfig.Deck = table.freeze({
 
 -- The deck a player gets when they pick their school: only spells unlocked at level 1 for that school.
 ProgressionConfig.StarterDecks = table.freeze({
-	Ember = table.freeze({ ember_cinder_bolt = 3, glacier_crystal_barrier = 3 }),
-	Glacier = table.freeze({ ember_cinder_bolt = 3, glacier_crystal_barrier = 3 }),
-	Tempest = table.freeze({ tempest_static_strike = 3, ember_cinder_bolt = 3, glacier_crystal_barrier = 2 }),
+	Ember = table.freeze({ ember_flame_serpent = 2, ember_cinder_bolt = 3, glacier_crystal_barrier = 2 }),
+	Glacier = table.freeze({ glacier_frost_lance = 3, ember_cinder_bolt = 2, glacier_crystal_barrier = 2 }),
+	Tempest = table.freeze({ tempest_static_strike = 3, ember_cinder_bolt = 3, glacier_crystal_barrier = 1 }),
 } :: { [School]: { [string]: number } })
 
 -- What each player in a won battle gets, by enemy id (BattleRules.Enemy.Id). Losing gives nothing. Each drop rolls

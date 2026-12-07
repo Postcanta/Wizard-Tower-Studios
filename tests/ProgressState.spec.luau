@@ -36,7 +36,7 @@ return function(T)
 		T.equal(#ProgressState.starterSpells("Tempest"), 3, "Tempest starter spells listed")
 		local ember = ProgressState.schoolSpells("Ember")
 		T.equal(#ember, 1, "only spells that unlock sooner are listed")
-		T.equal(ember[1], "Flame Serpent at level 3 (others 5)", "sooner for Ember students")
+		T.equal(ember[1], "Flame Serpent at level 1 (others 5)", "sooner for Ember students")
 		T.equal(#ProgressState.schoolSpells("Tempest"), 2, "Tempest has two")
 	end)
 
@@ -64,37 +64,39 @@ return function(T)
 	T.test("deck editing follows the same rules as the server", function()
 		local s = ProgressState.new()
 		local data = Profile.new(0)
-		Profile.chooseSchool(data, "Ember") -- starter: 3 Cinder Bolt, 3 Crystal Barrier
+		Profile.chooseSchool(data, "Ember") -- starter: 2 Flame Serpent, 3 Cinder Bolt, 2 Crystal Barrier
 		ProgressState.applyUpdate(s, update(1, data), 0)
 		ProgressState.openSpellbook(s, "Deck")
 		local status = ProgressState.deckStatus(s)
-		T.equal(status.total, 6, "six cards")
+		T.equal(status.total, 7, "seven cards")
 		T.truthy(not status.canSave, "unchanged: nothing to save")
-		local serpent
+		local lance
 		for _, row in ProgressState.spellRows(s) do
-			if row.spellId == "ember_flame_serpent" then
-				serpent = row
+			if row.spellId == "glacier_frost_lance" then
+				lance = row
 			end
 		end
-		T.truthy(serpent and not serpent.unlocked and serpent.lockText == "Level 3", "serpent locked until 3")
-		ProgressState.changeCopies(s, "ember_flame_serpent", 1)
-		T.equal(s.spellbook.draft.ember_flame_serpent, nil, "can't add a locked spell")
+		T.truthy(lance and not lance.unlocked and lance.lockText == "Level 4", "Glacier's lance locked until 4")
+		ProgressState.changeCopies(s, "glacier_frost_lance", 1)
+		T.equal(s.spellbook.draft.glacier_frost_lance, nil, "can't add a locked spell")
 		ProgressState.changeCopies(s, "ember_cinder_bolt", 1)
 		T.equal(s.spellbook.draft.ember_cinder_bolt, 3, "max 3 copies")
-		ProgressState.changeCopies(s, "ember_cinder_bolt", -1)
+		ProgressState.changeCopies(s, "glacier_crystal_barrier", -1)
+		ProgressState.changeCopies(s, "glacier_crystal_barrier", -1)
 		status = ProgressState.deckStatus(s)
 		T.equal(status.message, "Add 1 more", "too small says how many")
 		T.equal(ProgressState.saveDeck(s), nil, "can't save a short deck")
-		ProgressState.changeCopies(s, "ember_cinder_bolt", 1)
+		ProgressState.changeCopies(s, "glacier_crystal_barrier", 1)
+		ProgressState.changeCopies(s, "glacier_crystal_barrier", 1)
 		T.equal(ProgressState.saveDeck(s), nil, "back to saved deck: nothing to save")
 
-		data.level = 3
+		data.level = 4
 		ProgressState.applyUpdate(s, update(2, data), 0)
-		ProgressState.changeCopies(s, "ember_flame_serpent", 1)
-		ProgressState.changeCopies(s, "ember_flame_serpent", 1)
+		ProgressState.changeCopies(s, "glacier_frost_lance", 1)
+		ProgressState.changeCopies(s, "glacier_frost_lance", 1)
 		local request = ProgressState.saveDeck(s) :: any
 		T.equal(request.kind, "SetDeck", "save")
-		T.equal(request.deck.ember_flame_serpent, 2, "draft sent")
+		T.equal(request.deck.glacier_frost_lance, 2, "draft sent")
 		T.truthy((Profile.validateDeck(data, request.deck)), "server would accept it")
 	end)
 
@@ -273,12 +275,8 @@ return function(T)
 		ProgressState.closeSpellbook(s)
 		T.equal(ProgressState.hasNewSpells(s), false, "cleared once the deck was seen")
 
-		data.level = 3
+		data.level = 4
 		ProgressState.applyUpdate(s, update(4, data), 20)
-		T.equal(
-			s.toasts[#s.toasts].lines[1],
-			"New spell: Flame Serpent",
-			"unlocks without a reward still get a message"
-		)
+		T.equal(s.toasts[#s.toasts].lines[1], "New spell: Frost Lance", "unlocks without a reward still get a message")
 	end)
 end
