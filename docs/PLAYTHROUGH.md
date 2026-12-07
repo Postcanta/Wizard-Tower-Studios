@@ -43,8 +43,9 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] Entering the wood updates the tracker to "Return to Warden Bramble" without you talking to anyone.
 - [ ] Wood look: trees, path, stream and lights. It reads as a different place from the academy. Frame rate is fine.
 - [ ] **Warden Bramble** stands near the wood's entrance. Hand in. You get the Novice Hat and **level 2**.
-- [ ] Spellbook → Deck: Static Strike is now unlocked. Build a damage deck (for example 3 Static Strike,
-      3 Cinder Bolt) and save. (See "Known problems" for why this matters.)
+- [ ] Ember and Glacier: the level-up message names Static Strike, and the Spellbook button has a NEW tag (Tempest
+      already has it, so no tag). Spellbook → Deck: Static Strike is tagged NEW. Adding it is optional: every
+      starter deck can beat the Sentinel (G22).
 
 ## 5. The Hollow Sentinel (battle)
 
@@ -74,13 +75,10 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] Output has no errors.
 - [ ] Write down: how long the run took, how many fights you lost, and anything that felt slow or confusing.
 
-## Known problems the automated run found (decisions for a person)
+## Problems the automated run found
 
-1. **Starter decks can't beat the Sentinel.** Balance sim (`lune run tests/balance/report`): with the starter deck,
-   Ember and Glacier win **0%** of fights alone and also 0% with two players. Tempest wins 29% alone and 43% with two.
-   The old 12-card test deck wins 69% alone. A new player who doesn't rebuild their deck at level 2 can't finish
-   "The Hollow Sentinel". With a damage deck at level 2 and the quest gear, solo runs win about half their fights
-   or more. Options: stronger starter decks, a weaker first Sentinel, or a hint to rebuild the deck. G's call.
-2. **Ember and Glacier have the same starter deck** (3 Cinder Bolt, 3 Crystal Barrier). Choosing either school
-   feels the same until level 2.
+1. ~~Starter decks can't beat the Sentinel.~~ Fixed in G22: each school starts with its own spell. Starter decks
+   now win alone / with two of the same school: Ember 59% / 45%, Glacier 34% / 74%, Tempest 43% / 68%.
+2. ~~Ember and Glacier have the same starter deck.~~ Fixed in G22: Ember starts with Flame Serpent, Glacier with
+   Frost Lance.
 3. ~~One minute in the arena after every fight.~~ Fixed in T21: the result banner now has a **Leave** button.

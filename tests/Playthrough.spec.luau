@@ -4,7 +4,7 @@
 --   Client: ProgressState (U20) turns every server update into what the screens show, and makes every request.
 --   World: positions come from WorldBlueprint (A20). Walking sets the zone the way World.luau does (the character's
 --   root inside a zone box), and talking only happens from where the NPC's prompt can be reached.
--- The player fights alone with what a player would bring: the starter deck is swapped for a damage deck once level 2
+-- The player fights alone, either with the starter deck all the way or swapping it for a damage deck once level 2
 -- unlocks Static Strike. The battle bot sees only what a client sees (its own hand and the public snapshot).
 
 local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
@@ -297,7 +297,7 @@ local function fightUntilWins(run: Run, stone: { position: Vec, distance: number
 	walkTo(run, back)
 end
 
-local function playThrough(T, seed: number, school: string)
+local function playThrough(T, seed: number, school: string, rebuild: boolean)
 	local run = newRun(seed)
 	local npcs, stone = prompts()
 	assert(stone, "the world has a battle start point")
@@ -366,24 +366,27 @@ local function playThrough(T, seed: number, school: string)
 	send(run, ProgressState.tapItem(run.state, "novice_hat"))
 	T.equal(run.data.equipped.Hat, "novice_hat", "hat equipped")
 
-	-- Level 2: rebuild the deck for damage in the spellbook (Static Strike unlocks for everyone at level 2).
-	ProgressState.setTab(run.state, "Deck")
-	local damage = {
-		Ember = { tempest_static_strike = 3, ember_cinder_bolt = 3 },
-		Glacier = { glacier_frost_lance = 3, tempest_static_strike = 3, ember_cinder_bolt = 3 },
-		Tempest = { tempest_static_strike = 3, ember_cinder_bolt = 3 },
-	}
-	for spellId, copies in damage[school] do
-		for _ = 1, copies do
-			ProgressState.changeCopies(run.state, spellId, 1)
+	-- Level 2: rebuild the deck for damage in the spellbook (Static Strike unlocks for everyone at level 2), or keep
+	-- the starter deck all the way (G22: every starter deck can win on its own).
+	if rebuild then
+		ProgressState.setTab(run.state, "Deck")
+		local damage = {
+			Ember = { tempest_static_strike = 3, ember_cinder_bolt = 3 },
+			Glacier = { glacier_frost_lance = 3, tempest_static_strike = 3, ember_cinder_bolt = 3 },
+			Tempest = { tempest_static_strike = 3, ember_cinder_bolt = 3 },
+		}
+		for spellId, copies in damage[school] do
+			for _ = 1, copies do
+				ProgressState.changeCopies(run.state, spellId, 1)
+			end
 		end
+		for _ = 1, 3 do
+			ProgressState.changeCopies(run.state, "glacier_crystal_barrier", -1)
+		end
+		send(run, ProgressState.saveDeck(run.state))
+		T.equal(run.data.deck.glacier_crystal_barrier, nil, "barriers out")
+		T.equal(run.data.deck.tempest_static_strike, 3, "Static Strike in")
 	end
-	for _ = 1, 3 do
-		ProgressState.changeCopies(run.state, "glacier_crystal_barrier", -1)
-	end
-	send(run, ProgressState.saveDeck(run.state))
-	T.equal(run.data.deck.glacier_crystal_barrier, nil, "barriers out")
-	T.equal(run.data.deck.tempest_static_strike, 3, "Static Strike in")
 	ProgressState.closeSpellbook(run.state)
 
 	-- The Hollow Sentinel: Bramble asks; the Sentinel Stone is a short walk away.
@@ -442,11 +445,14 @@ return function(T)
 	for _, case in
 		{ { school = "Ember", seed = 20 }, { school = "Glacier", seed = 21 }, { school = "Tempest", seed = 22 } }
 	do
-		T.test(`ALL20: a new {case.school} player finishes the adventure alone`, function()
-			local run = playThrough(T, case.seed, case.school)
-			print(
-				`    {case.school}: level {run.data.level}, {run.data.currency} Glimmer, {run.wins} wins in {run.fights} fights`
-			)
-		end)
+		for _, rebuild in { true, false } do
+			local how = if rebuild then "rebuilding their deck at level 2" else "with the starter deck"
+			T.test(`ALL20: a new {case.school} player finishes the adventure alone, {how}`, function()
+				local run = playThrough(T, case.seed, case.school, rebuild)
+				print(
+					`    {case.school} ({how}): level {run.data.level}, {run.data.currency} Glimmer, {run.wins} wins in {run.fights} fights`
+				)
+			end)
+		end
 	end
 end
