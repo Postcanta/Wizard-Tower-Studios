@@ -8,5 +8,6 @@ require("./CombatValidation.spec")(TestKit)
 require("./CombatFixtures.spec")(TestKit)
 require("./SpellConfig.spec")(TestKit)
 require("./Art.spec")(TestKit)
+require("./HudLayout.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)
