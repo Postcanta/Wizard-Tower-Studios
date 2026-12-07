@@ -26,10 +26,10 @@ What Rojo controls and what stays in Studio: see `docs/CONTRACTS.md`.
 
 ## Checks (run before every PR; CI runs the same)
 ```powershell
-stylua --check src tests
+stylua --check src tests tools
 ```
 ```powershell
-selene src tests
+selene src tests tools
 ```
 ```powershell
 lune run tests/run
@@ -37,12 +37,13 @@ lune run tests/run
 ```powershell
 New-Item -ItemType Directory -Force build | Out-Null; rojo build default.project.json -o build/ArcaneAcademy.rbxlx
 ```
-`stylua src tests` (without `--check`) fixes formatting. To see balance estimates after changing spells or battle rules: `lune run tests/balance/report`.
+`stylua src tests tools` (without `--check`) fixes formatting. To see balance estimates after changing spells or battle rules: `lune run tests/balance/report`.
 
 ## Layout
 - `src/shared` → ReplicatedStorage.Shared (contracts and code both sides use)
 - `src/server` → ServerScriptService.Server
 - `src/client` → StarterPlayer.StarterPlayerScripts.Client
 - `tests/` → unit tests run by Lune outside Studio (pure Luau modules only)
+- `tools/studio/` → scripts that build Studio-owned parts (arena, placeholder models, effects); see `docs/ARENA.md`
 
 Server code reaches shared modules with `require("@game/ReplicatedStorage/Shared/...")`. Inside one folder, use `"./Name"`. For tests, `tests/run` builds `.lune-game/`, a stand-in for the game tree that the `.luaurc` alias `game` points to.

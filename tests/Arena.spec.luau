@@ -1,0 +1,253 @@
+--!strict
+local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
+local ArenaLayout = require("../src/shared/Art/ArenaLayout")
+local AssetRegistry = require("../src/shared/Art/AssetRegistry")
+local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
+local EffectPlan = require("../src/shared/Art/EffectPlan")
+local Palette = require("../src/shared/Art/Palette")
+local SpellConfig = require("../src/shared/Spells/SpellConfig")
+
+type Piece = ArenaBlueprint.Piece
+
+local function find(pieces: { Piece }, name: string): Piece?
+	for _, piece in pieces do
+		if piece.name == name then
+			return piece
+		end
+	end
+	return nil
+end
+
+local function flatDistance(a: { x: number, z: number }, b: { x: number, z: number }): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+-- Horizontal footprint radius of a piece (cylinders by radius, blocks by half-diagonal).
+local function footprint(piece: Piece): number
+	if piece.shape == "Cylinder" then
+		return piece.radius :: number
+	end
+	local size = piece.size :: ArenaBlueprint.Vec
+	return math.sqrt((size.x / 2) ^ 2 + (size.z / 2) ^ 2)
+end
+
+return function(T)
+	local pieceSets = { arena = ArenaBlueprint.Arena, enemy = ArenaBlueprint.Enemy }
+
+	T.test("A10: arena and enemy pieces are well formed", function()
+		local materials = {}
+		for _, name in ArenaBlueprint.Materials do
+			materials[name] = true
+		end
+		for setName, pieces in pieceSets do
+			local names = {}
+			for _, piece in pieces do
+				local label = `{setName}.{piece.name}`
+				T.truthy(not names[piece.name], `{label} name is unique`)
+				names[piece.name] = true
+				T.truthy(Palette.Hex[piece.color] ~= nil, `{label} color {piece.color} is in the palette`)
+				T.truthy(materials[piece.material], `{label} material {piece.material} is allowed`)
+				if piece.shape == "Cylinder" then
+					T.truthy((piece.radius or 0) > 0 and (piece.height or 0) > 0, `{label} has radius and height`)
+				else
+					local size = piece.size
+					T.truthy(size ~= nil and size.x > 0 and size.y > 0 and size.z > 0, `{label} has a size`)
+				end
+				if piece.light then
+					T.truthy(Palette.Hex[piece.light.color] ~= nil, `{label} light color is in the palette`)
+				end
+			end
+		end
+		T.truthy(find(ArenaBlueprint.Enemy, ArenaBlueprint.EnemyRoot) ~= nil, "enemy has its root part")
+	end)
+
+	T.test("A10: arena stays inside the performance budget", function()
+		local budget = ArenaBlueprint.Budget
+		local lights = 0
+		for _, piece in ArenaBlueprint.Arena do
+			if piece.light then
+				lights += 1
+			end
+		end
+		T.truthy(#ArenaBlueprint.Arena <= budget.MaxArenaParts, `{#ArenaBlueprint.Arena} arena parts`)
+		T.truthy(lights <= budget.MaxArenaLights, `{lights} arena lights`)
+		T.truthy(#ArenaBlueprint.Enemy <= budget.MaxEnemyParts, `{#ArenaBlueprint.Enemy} enemy parts`)
+	end)
+
+	T.test("A10: every battle slot has a dais under its marker, on the floor", function()
+		for _, slot in ArenaLayout.Slots do
+			local marker = find(ArenaBlueprint.Arena, ArenaBlueprint.slotMarkerName(slot.team, slot.slot))
+			local dais = find(ArenaBlueprint.Arena, `Dais_{slot.team}_{slot.slot}`)
+			T.truthy(marker ~= nil and dais ~= nil, `{slot.team} {slot.slot} has a marker and a dais`)
+			if marker and dais then
+				T.equal(marker.position.x, slot.position.x, "marker x")
+				T.equal(marker.position.z, slot.position.z, "marker z")
+				T.equal(marker.position.y, dais.position.y + (dais.height :: number) / 2, "marker sits on the dais top")
+				T.truthy(not marker.collide and marker.transparency == 1, "marker is invisible and not solid")
+				T.truthy(
+					flatDistance(dais.position, { x = 0, z = 0 }) + footprint(dais) <= ArenaLayout.FloorRadius,
+					"dais is on the floor"
+				)
+			end
+		end
+	end)
+
+	T.test("A10: the Battle Gate is a tagged start point that blocks nothing", function()
+		local gate = find(ArenaBlueprint.Arena, "BattleGate")
+		T.truthy(gate ~= nil and gate.prompt ~= nil, "gate has a prompt")
+		if not (gate and gate.prompt) then
+			return
+		end
+		T.equal(gate.prompt.tag, "ArcaneBattleStart", "tag matches CombatServer")
+		local d = flatDistance(gate.position, { x = 0, z = 0 })
+		T.truthy(d > ArenaLayout.RuneCircleRadius, "gate is outside the rune circle")
+		T.truthy(d + footprint(gate) < ArenaLayout.FloorRadius, "gate is on the floor")
+		-- Nothing solid near the gate or a dais except the floor: players can reach the prompt and stand freely.
+		local keepClear = { gate }
+		for _, piece in ArenaBlueprint.Arena do
+			if string.sub(piece.name, 1, 5) == "Dais_" then
+				table.insert(keepClear, piece)
+			end
+		end
+		for _, clear in keepClear do
+			for _, piece in ArenaBlueprint.Arena do
+				local same = piece == clear or piece.name == "Floor" or piece.name == "FloorRim"
+				if not same and piece.collide then
+					local gap = flatDistance(piece.position, clear.position) - footprint(piece) - footprint(clear)
+					T.truthy(gap >= 2, `{piece.name} is at least 2 studs from {clear.name} ({gap})`)
+				end
+			end
+		end
+	end)
+
+	T.test("A10: nothing tall stands between the battle camera and the fight", function()
+		-- Horizontal angle from the camera's view direction. The daises and enemy sit within about 22 degrees, so
+		-- anything taller than a dais that is nearer than the enemy must stay out past 28. Behind the enemy is scenery.
+		local cam = ArenaLayout.Camera
+		local look = { x = cam.lookAt.x - cam.position.x, z = cam.lookAt.z - cam.position.z }
+		local function angleTo(p: ArenaBlueprint.Vec): number
+			local d = { x = p.x - cam.position.x, z = p.z - cam.position.z }
+			local dot = look.x * d.x + look.z * d.z
+			local len = math.sqrt(look.x ^ 2 + look.z ^ 2) * math.sqrt(d.x ^ 2 + d.z ^ 2)
+			return math.deg(math.acos(math.clamp(dot / len, -1, 1)))
+		end
+		for _, slot in ArenaLayout.Slots do
+			T.truthy(angleTo(slot.position) < 30, `{slot.team} {slot.slot} is in view`)
+		end
+		for _, piece in ArenaBlueprint.Arena do
+			local top = piece.position.y + (if piece.size then piece.size.y / 2 else (piece.height or 0) / 2)
+			local nearer = piece.position.z < (ArenaLayout.slot("Enemies", 1) :: any).position.z
+			if top > 2 and piece.transparency ~= 1 and nearer then
+				T.truthy(angleTo(piece.position) > 28, `{piece.name} is out of the camera's way`)
+			end
+		end
+	end)
+
+	T.test("A10: every spell has a visual whose template is in the asset registry", function()
+		for _, spell in SpellConfig.All do
+			local visual = EffectPlan.Visuals[spell.id]
+			T.truthy(visual ~= nil, `{spell.id} has a visual`)
+			if visual then
+				T.truthy(AssetRegistry.get(visual.template) ~= nil, `{visual.template} is registered`)
+				T.truthy(AssetRegistry.get(visual.sound) ~= nil, `{visual.sound} is registered`)
+			end
+		end
+		for _, key in { "VfxImpact", "VfxBurn", "VfxGlacierShield" } do
+			T.truthy(AssetRegistry.get(key) ~= nil, `{key} is registered`)
+		end
+	end)
+
+	T.test("A10: a resolve round plays in order, every hit gets an impact", function()
+		local events = CombatFixtures.resolveBatch().events
+		local cues, finish = EffectPlan.plan(events)
+		local last = -1
+		for _, cue in cues do
+			T.truthy(cue.at >= last, "cues are in time order")
+			last = cue.at
+			T.truthy(Palette.Hex[cue.color] ~= nil, `cue color {cue.color} is in the palette`)
+			if cue.template then
+				T.truthy(AssetRegistry.get(cue.template) ~= nil, `{cue.template} is registered`)
+			end
+			if cue.sound then
+				T.truthy(AssetRegistry.get(cue.sound) ~= nil, `{cue.sound} is registered`)
+			end
+		end
+		local damage, impacts = 0, 0
+		for _, event in events do
+			if event.kind == "Damage" then
+				damage += 1
+			end
+		end
+		for _, cue in cues do
+			if cue.effect == "Impact" then
+				impacts += 1
+			end
+		end
+		T.equal(impacts, damage, "one impact per damage event")
+		T.truthy(finish > 0 and finish < 10, `round plays in {finish}s`)
+
+		-- The bolt lands before its impact; the static strike falls from the sky onto P1.
+		local bolt, boltImpact, strike
+		for _, cue in cues do
+			if cue.effect == "Projectile" and cue.fromId == "P1" then
+				bolt = cue
+			elseif cue.effect == "Impact" and cue.toId == "E1" and cue.color == "Ember" then
+				boltImpact = cue
+			elseif cue.effect == "Strike" then
+				strike = cue
+			end
+		end
+		T.truthy(bolt and boltImpact and boltImpact.at >= bolt.at + bolt.duration, "bolt lands, then impact")
+		T.truthy(strike and strike.toId == "P1" and strike.color == "Tempest", "static strike hits P1")
+	end)
+
+	T.test("A10: an all-enemy spell strikes each target and huge batches are capped", function()
+		local events: { any } = {
+			{ kind = "SpellCast", casterId = "P1", spellId = "tempest_thunder_drake", targetId = "E1" },
+			{
+				kind = "Damage",
+				sourceId = "P1",
+				targetId = "E1",
+				amount = 300,
+				absorbed = 0,
+				spellId = "tempest_thunder_drake",
+			},
+			{
+				kind = "Damage",
+				sourceId = "P1",
+				targetId = "E2",
+				amount = 280,
+				absorbed = 0,
+				spellId = "tempest_thunder_drake",
+			},
+		}
+		local cues = EffectPlan.plan(events)
+		local struck = {}
+		for _, cue in cues do
+			if cue.effect == "Strike" then
+				struck[cue.toId] = cue.scale
+			end
+		end
+		T.truthy(struck.E1 and struck.E2, "both enemies struck")
+		T.truthy(struck.E1 > 1, "drake strikes are bigger")
+
+		local flood: { any } = {}
+		for i = 1, 100 do
+			table.insert(flood, { kind = "Passed", participantId = `P{i}` })
+		end
+		T.equal(#EffectPlan.plan(flood), EffectPlan.MaxCues, "cue count capped")
+		T.equal(#EffectPlan.plan({}), 0, "nothing to play")
+	end)
+
+	T.test("A10: built assets say where they are and where they came from", function()
+		for _, entry in AssetRegistry.All do
+			if entry.status ~= "Needed" then
+				T.truthy(entry.path ~= nil or entry.assetId ~= nil, `{entry.key} has a path or asset id`)
+				T.truthy(entry.source ~= nil, `{entry.key} names its source`)
+			end
+		end
+		for _, key in { "Arena", "HollowSentinel", "VfxEmberProjectile", "VfxImpact" } do
+			T.equal((AssetRegistry.get(key) :: any).status, "Placeholder", `{key} is a placeholder now`)
+		end
+	end)
+end
