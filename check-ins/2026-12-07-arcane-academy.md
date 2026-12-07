@@ -399,11 +399,30 @@ the place. The game's Studio place is **Wizards**.
   - **Next:** A26 Grand Library, A27 Great Hall with clock tower, A28 dorms, potions classroom and greenhouse, then the
     arena art.
 
+- **A29, casting runes (`a/A29-casting-runes`, you approved; merged 9c760af, synced; 200 of 200 tests pass):**
+  - **Why:** you asked to focus on combat, with casters drawing their school's symbol instead of casting instantly;
+    you chose "the character draws it" over tracing it yourself.
+  - **What:** before each spell goes off, the caster draws their school's rune in the air above and in front of them
+    (Ember flame, Glacier crystal, Tempest bolt; our own shapes). A glowing tip traces it over 0.9 seconds; a
+    player's right hand reaches for the tip with a thread of light; then the rune flares and fades as the spell
+    flies. Enemies draw runes too. Reduce motion shows the rune whole. Presentation only; the server is unchanged.
+  - **Found in the Studio check:**
+    - Your avatar uses Roblox's newer joints, which scripts can't turn, so the arm uses an IKControl (works on every
+      R15 avatar).
+    - The rune was hidden behind the player from the battle camera, so it now sits above the head.
+    - The full-glow line looked beige in daylight, so it is now solid school color.
+    - Terrain grass grows through the arena floor (A30, next).
+  - **Not seen yet:** in a real fight (checked in a play session on a dais, with no fight, to keep your save as is).
+  - **Wizards save:** Roblox refused the version save for a while ("rate limit exceeded for place uploads"), so you
+    saved Wizards yourself.
+  - **Combat on hold for your pick:** new spell mechanics (G29), and A26 (Grand Library) is on hold.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
 - Put the ChatGPT card art and emblem images in `art/cards` and `art/emblems` (A23).
+- Pick the new spell mechanics (G29): heal, stun or freeze, hit all enemies, boost and weaken, school strengths.
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25, ALL22, G26, G27, G28, U22 and A21 prep merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
