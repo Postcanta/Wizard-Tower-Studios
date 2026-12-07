@@ -54,7 +54,8 @@ Work that spans roles (test runs, playthroughs) is tagged **ALL**.
 - Disconnected players can't be attacked (G21).
 - Battles: 700 player health, 2 energy per round. Health and starting energy grow later with clothing and levels.
 - Starter decks: players are pointed at the Spellbook when new spells unlock (U21).
-  Starter deck options are being compared (see `BACKLOG.md`).
+  Each school starts with its own spell and its own 7-card deck (G22): Ember Flame Serpent, Glacier Frost Lance,
+  Tempest Static Strike.
 - After a fight there is Rematch and Leave (T21).
 - Quest, character and item names are placeholders. Rename them before launch.
 
