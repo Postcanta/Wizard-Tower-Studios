@@ -1,6 +1,7 @@
 --!strict
 local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
 local ArenaLayout = require("../src/shared/Art/ArenaLayout")
+local AssetRegistry = require("../src/shared/Art/AssetRegistry")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local Palette = require("../src/shared/Art/Palette")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
@@ -213,4 +214,147 @@ return function(T)
 			)
 		end
 	)
+
+	-- Horizontal footprint of a terrain fill, and the height of its top.
+	local function fillBox(fill: WorldBlueprint.TerrainFill): (Vec, Vec, number)
+		local p = fill.position
+		local hx, hy, hz
+		if fill.shape == "Block" then
+			local s = fill.size :: Vec
+			hx, hy, hz = s.x / 2, s.y / 2, s.z / 2
+		elseif fill.shape == "Ball" then
+			local r = fill.radius :: number
+			hx, hy, hz = r, r, r
+		else
+			local r = fill.radius :: number
+			hx, hy, hz = r, (fill.height :: number) / 2, r
+		end
+		return { x = p.x - hx, y = 0, z = p.z - hz }, { x = p.x + hx, y = 1, z = p.z + hz }, p.y + hy
+	end
+
+	T.test("A24: terrain fills are well formed and colored from the palette", function()
+		local materials = {}
+		for _, name in WorldBlueprint.TerrainMaterials do
+			materials[name] = true
+		end
+		T.truthy(#WorldBlueprint.Terrain > 0, "the world has terrain")
+		local names = {}
+		for _, fill in WorldBlueprint.Terrain do
+			T.truthy(not names[fill.name], `{fill.name} is unique`)
+			names[fill.name] = true
+			T.truthy(materials[fill.material], `{fill.name} material {fill.material} is allowed`)
+			if fill.shape == "Block" then
+				local s = fill.size
+				T.truthy(s ~= nil and s.x > 0 and s.y > 0 and s.z > 0, `{fill.name} has a size`)
+			elseif fill.shape == "Ball" then
+				T.truthy((fill.radius or 0) > 0, `{fill.name} has a radius`)
+			else
+				T.equal(fill.shape, "Cylinder", `{fill.name} shape`)
+				T.truthy((fill.radius or 0) > 0 and (fill.height or 0) > 0, `{fill.name} has radius and height`)
+			end
+		end
+		local ground = WorldBlueprint.Terrain[1]
+		local _, _, top = fillBox(ground)
+		T.equal(top, WorldBlueprint.TerrainTop, "the ground fill stops at TerrainTop")
+		T.equal(top + WorldBlueprint.TerrainLift, 0, "so the ground shows level with the old baseplate")
+		for material, name in WorldBlueprint.TerrainColors do
+			T.truthy(materials[material], `{material} is a terrain material`)
+			T.truthy(Palette.Hex[name] ~= nil, `{material} color {name} is in the palette`)
+		end
+		T.truthy(Palette.Hex[WorldBlueprint.WaterColor] ~= nil, "water color is in the palette")
+	end)
+
+	T.test("A24: hills stay off the zones, paths, spawn and arena; the bridge crosses the stream", function()
+		local routes = {
+			{ { x = -44, y = 0, z = -2 }, { x = -26, y = 1, z = 2 } },
+			{ { x = 26, y = 0, z = -2 }, { x = 172, y = 1, z = 2 } },
+			{ { x = 110, y = 0, z = 3 }, { x = 114, y = 1, z = 21 } },
+			{ { x = 108, y = 0, z = -21 }, { x = 112, y = 1, z = -3 } },
+		}
+		local spawn = WorldBlueprint.Spawn
+		local o, r = ArenaBlueprint.Origin, ArenaLayout.FloorRadius + 1
+		local keepClear = {
+			{
+				"the spawn",
+				{ x = spawn.x - spawn.size, y = 0, z = spawn.z - spawn.size },
+				{
+					x = spawn.x + spawn.size,
+					y = 1,
+					z = spawn.z + spawn.size,
+				},
+			},
+			{ "the arena", { x = o.x - r, y = 0, z = o.z - r }, { x = o.x + r, y = 1, z = o.z + r } },
+		}
+		for i, route in routes do
+			table.insert(keepClear, { `route {i}`, route[1], route[2] })
+		end
+		for _, zone in WorldBlueprint.Zones do
+			local c, s = zone.center, zone.size
+			table.insert(keepClear, {
+				zone.id,
+				{ x = c.x - s.x / 2, y = 0, z = c.z - s.z / 2 },
+				{ x = c.x + s.x / 2, y = 1, z = c.z + s.z / 2 },
+			})
+		end
+		local bridge
+		for _, entry in allPieces() do
+			if entry.piece.name == "Bridge" then
+				bridge = entry.piece
+			end
+		end
+		T.truthy(bridge ~= nil and bridge.collide, "there is a solid bridge")
+		local bLo, bHi = box(bridge :: Piece)
+		local raised, water = 0, 0
+		for _, fill in WorldBlueprint.Terrain do
+			local lo, hi, top = fillBox(fill)
+			if top > WorldBlueprint.TerrainTop + 0.01 and fill.material ~= "Air" and fill.material ~= "Water" then
+				raised += 1
+				for _, area in keepClear do
+					T.truthy(not overlaps(lo, hi, area[2], area[3]), `{fill.name} keeps {area[1]} clear`)
+				end
+			end
+			if fill.material == "Water" or fill.material == "Air" then
+				-- Water is below the ground; where it crosses a route, the bridge spans it.
+				T.truthy(fill.material == "Air" or top < 0, `{fill.name} is below the ground`)
+				for i, route in routes do
+					if overlaps(lo, hi, route[1], route[2]) then
+						water += 1
+						T.truthy(bLo.x <= lo.x and bHi.x >= hi.x, `the bridge spans {fill.name} on route {i}`)
+						T.truthy(bLo.z <= route[1].z and bHi.z >= route[2].z, `the bridge is as wide as route {i}`)
+					end
+				end
+			end
+		end
+		T.truthy(raised > 0, "there are hills")
+		T.truthy(water > 0, "the path crosses the stream")
+	end)
+
+	T.test("A24: generated art is registered and replaces parts that exist", function()
+		local areas: { [string]: { [string]: Piece } } = {}
+		for _, area in WorldBlueprint.Areas do
+			local byName = {}
+			for _, piece in area.pieces do
+				byName[piece.name] = piece
+			end
+			areas[area.name] = byName
+		end
+		local replaced: { [string]: boolean } = {}
+		local o, r = ArenaBlueprint.Origin, ArenaLayout.FloorRadius + 1
+		for _, spot in WorldBlueprint.Art do
+			local label = `{spot.area}.{spot.art}`
+			local entry = AssetRegistry.get(`World{spot.art}`)
+			T.truthy(entry ~= nil, `{label} has an AssetRegistry entry`)
+			T.equal(entry and entry.path, `ServerStorage/WorldArt/{spot.art}`, `{label} template path`)
+			T.truthy(areas[spot.area] ~= nil, `{label} area exists`)
+			T.truthy(spot.position.y >= 0, `{label} is not below the ground`)
+			local dx, dz = spot.position.x - o.x, spot.position.z - o.z
+			T.truthy(math.sqrt(dx * dx + dz * dz) > r, `{label} stays off the arena`)
+			for _, name in spot.replaces or {} do
+				local key = `{spot.area}.{name}`
+				T.truthy(areas[spot.area] and areas[spot.area][name] ~= nil, `{label} replaces {key}, which exists`)
+				T.truthy(not replaced[key], `{key} is replaced once`)
+				replaced[key] = true
+			end
+		end
+	end)
 end

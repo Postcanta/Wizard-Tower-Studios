@@ -1,9 +1,9 @@
 # The adventure slice's world (A20)
 
-Owner: A. Code: `src/shared/Art/WorldBlueprint.luau` (the world as data), `tools/studio/WorldBuilder.luau` and `tools/studio/make-world-script.luau` (build it in Studio). Tests: `tests/World.spec.luau`. Placeholders made of plain parts, like the arena (docs/ARENA.md).
+Owner: A. Code: `src/shared/Art/WorldBlueprint.luau` (the world as data), `tools/studio/WorldBuilder.luau` and `tools/studio/make-world-script.luau` (build it in Studio). Tests: `tests/World.spec.luau`. Plain parts for everything the game uses, with terrain ground and generated art over them (A24).
 
 ## Map
-Heights are studs above the baseplate. The spawn is at (0, 0, 0); the arena is to the north at (0, 0, 80).
+Heights are studs above the ground (y = 0). The spawn is at (0, 0, 0); the arena is to the north at (0, 0, 80).
 
 | Place | Where | What is there |
 |---|---|---|
@@ -18,7 +18,20 @@ Heights are studs above the baseplate. The spawn is at (0, 0, 0); the arena is t
 - The Sentinel Stone's "Challenge" prompt is tagged `ArcaneBattleStart`, like the Battle Gate, so players can start a Hollow Sentinel battle from the wood. The battle still happens in the arena; afterwards each player is put back where they started it.
 - The Thornling Thicket's prompt is tagged the same way and also has an `EncounterId` attribute (`thornling_thicket`, see `BattleRules.Encounters`). It starts a fight with a pack of Thornlings: two, plus one per extra player. Prompts without the attribute start the Hollow Sentinel.
 
+## Terrain and generated art (A24)
+- **Terrain** (`WorldBlueprint.Terrain`): grass everywhere, a leafy forest floor in the wood, a cobblestone path to the library, dirt paths through the wood, a stream with sandy banks and water about a stud below the ground, and hills around the edge. The builder clears all terrain and fills it in order. The old baseplate is hidden and moved down to y = -14 as a safety floor.
+- **Heights:** Roblox shows the terrain surface 2 studs above the top of a fill (`TerrainLift`), so the ground's fills stop at y = -2 (`TerrainTop`) to give ground at y = 0. Paths are painted with fills of the same depth as the ground, so they change the material without raising it. Cylinder fills come out higher still, so the ground uses blocks only. Water shows at the top of its fill.
+- **Art** (`WorldBlueprint.Art`): generated models placed over the parts: the fountain, the gate pillars, the lamp posts, the library roof, the bookshelves and the reading desk. Templates live in `ServerStorage/WorldArt` (Studio-owned; AssetRegistry `World<name>`). Each is a Model pivoted at its bottom center, front along -Z, with nothing that collides. The builder places a copy at each spot and hides the parts it replaces. Those parts still collide, carry prompts and give light, so the game plays the same. A missing template leaves the plain parts showing.
+- **Adding a generated model:**
+  1. Generate it in Studio.
+  2. Make a Model with one `Body` MeshPart: anchored, no collision, no query, sized as wanted, standing on y = 0.
+  3. **Generated meshes face +Z**, so turn the Body 180° (`CFrame.Angles(0, math.pi, 0)`) to face -Z.
+  4. Set the model's WorldPivot to the origin and put it in `ServerStorage/WorldArt`.
+  5. Add an AssetRegistry entry and an `Art` spot, then rebuild.
+
 ## What the tests check
+Terrain (A24): fills use allowed materials; the ground shows at y = 0; hills stay off every zone, path, the spawn and the arena; where the path crosses the stream, the bridge spans it. Art spots are registered and replace parts that exist.
+
 Every quest character is placed once, inside their own zone, with their name on the prompt; every quest zone is built once; zones don't overlap each other or the arena; players spawn in the courtyard; nothing solid stands on the spawn or on the walking routes (courtyard to library, gate to the ruins, path to the stone); nothing touches the arena; one battle start point in the world, inside the wood; colors from the palette and allowed materials only; and the budget below.
 
 ## Performance budget
@@ -33,8 +46,8 @@ Parts are anchored; zones, canopies, water and glowing parts don't collide; no l
 ```powershell
 lune run tools/studio/make-world-script
 ```
-Then run `build/studio/build-world.luau` in Studio's command bar (View → Command Bar) with the place open in Edit mode, and save the place. It replaces only `Workspace.World`, as one undo step. Anything built by hand inside `Workspace.World` is lost on a rebuild, so put hand-built art next to it, or stop using the script once the world is hand-built.
+Then run `build/studio/build-world.luau` in Studio's command bar (View → Command Bar) with the place open in Edit mode, and save the place. It replaces `Workspace.World` and all of the terrain, as one undo step. Anything built by hand inside `Workspace.World` is lost on a rebuild, so put hand-built art next to it, or stop using the script once the world is hand-built.
 
 ## Not done yet
-- Final models for the characters and the buildings, terrain instead of flat parts, sounds.
+- Art for the wood (trees, the two stones, the thicket), the ruins, the characters and the arena (A24 stages 3 to 5), and sounds.
 - One arena: a fight started in the wood still happens at the academy arena.

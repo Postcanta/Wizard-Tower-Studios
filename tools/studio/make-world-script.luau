@@ -15,6 +15,11 @@ local Palette = require("../../src/shared/Art/Palette")
 local data = {
 	areas = WorldBlueprint.Areas,
 	palette = Palette.Hex,
+	terrain = WorldBlueprint.Terrain,
+	terrainColors = WorldBlueprint.TerrainColors,
+	waterColor = WorldBlueprint.WaterColor,
+	baseplateTop = WorldBlueprint.BaseplateTop,
+	art = WorldBlueprint.Art,
 }
 
 local builder = fs.readFile("tools/studio/WorldBuilder.luau")
