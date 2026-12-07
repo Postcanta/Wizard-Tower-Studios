@@ -10,6 +10,7 @@ local BattleHub = require("@game/ServerScriptService/Server/Combat/BattleHub")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
 local EnemyAI = require("@game/ServerScriptService/Server/Gameplay/EnemyAI")
+local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
@@ -71,12 +72,22 @@ local function playOne(
 	playerCount: number,
 	rng: (number, number) -> number,
 	deck: { [string]: number }?,
-	encounterId: string?
+	encounterId: string?,
+	level: number?
 ): (boolean, number, boolean)
 	local now = 0
 	local players = {}
 	for i = 1, playerCount do
-		table.insert(players, { id = `P{i}`, displayName = `Bot {i}`, loadout = if deck then { deck = deck } else nil })
+		local growth = level or 1 -- G26: level growth, as ProgressHub.loadout gives it (no equipment)
+		table.insert(players, {
+			id = `P{i}`,
+			displayName = `Bot {i}`,
+			loadout = {
+				deck = deck,
+				bonusHealth = ProgressionConfig.levelHealth(growth),
+				bonusEnergy = ProgressionConfig.levelEnergy(growth),
+			},
+		})
 	end
 	local noop = function() end
 	local battle = Battle.new({
@@ -110,18 +121,19 @@ end
 local BalanceSim = {}
 
 -- `deck` (spell id -> copies) is every bot's deck; nil: the prototype deck (2 of each spell). `encounterId`: the
--- enemies (BattleRules.Encounters); nil: the Hollow Sentinel.
+-- enemies (BattleRules.Encounters); nil: the Hollow Sentinel. `level`: the bots' level for growth (G26); nil: 1.
 function BalanceSim.run(
 	playerCount: number,
 	battles: number,
 	seed: number,
 	deck: { [string]: number }?,
-	encounterId: string?
+	encounterId: string?,
+	level: number?
 ): Stats
 	local rng = seededRng(seed)
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
 	for _ = 1, battles do
-		local won, rounds, timedOut = playOne(playerCount, rng, deck, encounterId)
+		local won, rounds, timedOut = playOne(playerCount, rng, deck, encounterId, level)
 		wins += if won then 1 else 0
 		timeouts += if timedOut then 1 else 0
 		totalRounds += rounds

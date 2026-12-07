@@ -16,6 +16,29 @@ ProgressionConfig.MaxLevel = 10
 -- XP needed to go from level n to level n + 1, indexed by n. Total to reach level 10: 4170.
 ProgressionConfig.XpToNext = table.freeze({ 100, 150, 220, 300, 400, 520, 660, 820, 1000 })
 
+-- Growth from levels (G26, option B), on top of equipment: max health per level after the first, and extra
+-- starting energy from a level on. Level 10: +90 health; level 5 and up: 3 energy in round 1 instead of 2.
+ProgressionConfig.Growth = table.freeze({
+	HealthPerLevel = 10,
+	EnergyFromLevel = table.freeze({ [5] = 1 }) :: { [number]: number }, -- level -> extra starting energy
+})
+
+-- Extra max health a player has at this level.
+function ProgressionConfig.levelHealth(level: number): number
+	return math.max(0, level - 1) * ProgressionConfig.Growth.HealthPerLevel
+end
+
+-- Extra starting energy a player has at this level.
+function ProgressionConfig.levelEnergy(level: number): number
+	local total = 0
+	for from, amount in ProgressionConfig.Growth.EnergyFromLevel do
+		if level >= from then
+			total += amount
+		end
+	end
+	return total
+end
+
 -- The one currency.
 ProgressionConfig.Currency = table.freeze({
 	Name = "Glimmer",

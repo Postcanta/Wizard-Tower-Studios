@@ -685,6 +685,19 @@ local function drawSpellbook(screens: Screens)
 		end)
 		save.Active = status.canSave
 	else
+		local stats = ProgressState.battleStatsText(state)
+		if stats then
+			text({
+				Parent = body,
+				Name = "BattleStats",
+				LayoutOrder = -1,
+				Size = UDim2.new(1, -10, 0, 30),
+				Text = stats,
+				Font = Enum.Font.GothamBold,
+				TextColor3 = color("Gold"),
+				ZIndex = 13,
+			})
+		end
 		local items = ProgressState.itemRows(state)
 		if #items == 0 then
 			text({

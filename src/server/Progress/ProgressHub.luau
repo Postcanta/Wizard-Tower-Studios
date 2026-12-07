@@ -14,8 +14,10 @@
 --     (the prompt's distance is the proximity check), so a client cannot accept or complete a quest from afar.
 
 local Battle = require("../Combat/Battle")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory")
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
+local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
 local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
@@ -53,6 +55,16 @@ function ProgressHub.new(config: Config): Hub
 end
 
 -- The owner's view of their profile.
+-- What the player starts a battle with: health, round-1 energy and power, from levels and equipment (G26).
+local function battleStats(data: ProfileData): ProgressTypes.BattleStats
+	local bonuses = Inventory.bonuses(data)
+	return {
+		health = BattleRules.Player.MaxHealth + ProgressionConfig.levelHealth(data.level) + bonuses.health,
+		energy = BattleRules.Energy.Start + ProgressionConfig.levelEnergy(data.level),
+		power = bonuses.power,
+	}
+end
+
 function ProgressHub.view(data: ProfileData): ProgressTypes.ProgressView
 	local quests = {}
 	for _, quest in QuestConfig.Quests do
@@ -78,6 +90,7 @@ function ProgressHub.view(data: ProfileData): ProgressTypes.ProgressView
 		inventory = table.clone(data.inventory),
 		equipped = table.clone(data.equipped),
 		bonuses = Inventory.bonuses(data),
+		battleStats = battleStats(data),
 		quests = quests,
 		stats = table.clone(data.stats),
 	}
@@ -111,7 +124,8 @@ function ProgressHub.sendUpdate(
 	)
 end
 
--- What the player brings into a battle: their deck once they have a school, and their equipment bonuses.
+-- What the player brings into a battle: their deck once they have a school, their equipment bonuses and their
+-- level growth (G26).
 function ProgressHub.loadout(hub: Hub, player: PlayerRef): Battle.Loadout?
 	local data = hub.config.getProfile(player)
 	if not data then
@@ -119,7 +133,12 @@ function ProgressHub.loadout(hub: Hub, player: PlayerRef): Battle.Loadout?
 	end
 	local bonuses = Inventory.bonuses(data)
 	local deck = if data.school and Profile.validateDeck(data, data.deck) then table.clone(data.deck) else nil
-	return { deck = deck, bonusHealth = bonuses.health, bonusPower = bonuses.power }
+	return {
+		deck = deck,
+		bonusHealth = bonuses.health + ProgressionConfig.levelHealth(data.level),
+		bonusPower = bonuses.power,
+		bonusEnergy = ProgressionConfig.levelEnergy(data.level),
+	}
 end
 
 -- A fight the server ran has ended (BattleHub.onFinished). Pays the reward once and moves quests on.

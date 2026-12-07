@@ -42,7 +42,9 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] Walk out the east gate and follow the lanterns into Hollowmere Wood (from about x 68).
 - [ ] Entering the wood updates the tracker to "Return to Warden Bramble" without you talking to anyone.
 - [ ] Wood look: trees, path, stream and lights. It reads as a different place from the academy. Frame rate is fine.
-- [ ] **Warden Bramble** stands near the wood's entrance. Hand in. You get the Novice Hat and **level 2**.
+- [ ] **Warden Bramble** stands near the wood's entrance. Hand in. You get the Novice Hat and **level 2**. The level-up
+      message says "+10 max health" (G26), and Spellbook → Items starts with "In battle: 730 health  ·  2 energy at the
+      start" once the hat is on (700 + 10 for level 2 + 20 from the hat).
 - [ ] Ember and Glacier: the level-up message names Static Strike, and the Spellbook button has a NEW tag (Tempest
       already has it, so no tag). Spellbook → Deck: Static Strike is tagged NEW. Adding it is optional: every
       starter deck can beat the Sentinel (G22).
