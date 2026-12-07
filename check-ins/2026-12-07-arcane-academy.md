@@ -64,7 +64,7 @@ the place. The game's Studio place is **Wizards**.
   - Tap a card, then tap a target in the party or enemy panel. Tap an all-enemy spell twice to cast it. Pass button.
   - Round, phase and timer (turns amber, then red, near the end), health, shields, burns, energy and who is ready.
   - A short battle log in plain words, refusals explained, and a Victory or Defeat banner with Rematch.
-  - The screen logic is tested (14 new tests). Tapping things in the 3D arena comes with A10.
+  - The screen logic is tested (14 new tests). Tapping targets in the 3D arena comes later.
 - **A10, arena and spell effects:**
   - In Wizards, ahead of the spawn: a stone arena with a glowing rune circle, two player daises, an enemy dais,
     six lantern pillars, and the Battle Gate where players start a battle. A block-figure Hollow Sentinel and six
