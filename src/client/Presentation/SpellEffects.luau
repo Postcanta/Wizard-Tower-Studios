@@ -14,6 +14,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local RuneCasting = require("./RuneCasting")
+local StatusVisuals = require("./StatusVisuals")
 
 type Cue = EffectPlan.Cue
 
@@ -128,6 +129,19 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue)
 		local model = ArenaView.enemyModel(view, cue.toId)
 		if model then
 			fadeEnemy(model, cue.duration)
+		end
+		return
+	end
+
+	if cue.effect == "Heal" or cue.effect == "Status" then
+		-- A31: built in code (StatusVisuals), placed on the target's dais.
+		local ground, height = ArenaView.groundPoint(view, cue.toId)
+		local kind = if cue.effect == "Heal" then "Heal" else cue.status or ""
+		local model = ground
+			and StatusVisuals.burst(kind, ground, height, cue.duration, { resisted = cue.resisted, pulse = cue.pulse })
+		if model then
+			model.Parent = folder
+			track(model, cue.duration + 1)
 		end
 		return
 	end

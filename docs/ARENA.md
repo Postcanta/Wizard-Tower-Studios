@@ -28,14 +28,18 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
 - Each enemy figure is placed on its dais (a local copy). Which figure comes from the snapshot's `enemyKind` (`BattleRules.Enemies[kind].Model`); unknown kinds fall back to the Hollow Sentinel.
 - **Casting runes (A29):** before each spell goes off, its caster draws their school's rune in the air above and in front of them, in the school's color: a flame for Ember, a crystal for Glacier, a lightning bolt for Tempest (`src/shared/Art/Runes.luau`, our own shapes). A glowing tip traces the rune in one stroke over 0.9 seconds and leaves a line of light. A player's right hand reaches for the tip (an IKControl, which works with both kinds of avatar joints; R6 avatars don't move their arm), with a thin thread of light from the hand. Then the spell flies while the rune flares and fades. Enemies draw their runes too. With the player's "reduce motion" setting on, the rune appears whole for a moment instead (`EffectPlan.Timing`, `src/client/Presentation/RuneCasting.luau`).
 - Each round's events play in order: Cinder Bolt and Flame Serpent fly as fireballs (the serpent is twice the size), Frost Lance as an ice shard, Static Strike and Thunder Drake as lightning from above, Crystal Barrier as a growing bubble. Every hit flashes in the school's color; burns flare.
-- G29 spells use placeholder looks:
-  - Rime Shackle flies as a larger ice shard.
-  - Static Hex flies as a small purple bolt.
-  - Stoke and Hearthfire flare on the ally.
-  - A heal flashes health green.
-  - A freeze, charm or weakness bursts in its school's color. A resisted freeze puffs out as mist.
-  - A frozen participant gives off a frosty puff instead of acting.
-- Shield bubbles and burn flames stay on whoever has them, until the status runs out.
+- G29 spells (A31 looks, built in code from parts and particles: `src/client/Presentation/StatusVisuals.luau`, no Studio template or asset id):
+  - Rime Shackle flies as a larger ice shard, Static Hex as a small violet bolt, and Stoke and Hearthfire as a small ember spark to the ally.
+  - **Hearthfire (heal):** a soft green column rises on the target, with green and gold motes floating up through it.
+  - **Rime Shackle (freeze):** ice spikes erupt around the target and shatter. A resisted freeze cracks up in grey and falls apart sooner. When a frozen participant loses its turn, its ice shivers and chips fly.
+  - **Stoke (next spell +40%):** embers spiral up around the ally and gather above its head.
+  - **Static Hex (next spell -40%):** a violet ring drops from above and slams down onto the target, throwing sparks.
+- Statuses stay on whoever has them until they run out:
+  - Shield: a bubble. Burn: flames.
+  - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.
+  - Stoke: a dashed ember ring at the feet with sparks rising.
+  - Static Hex: a violet triangle under the target with sparks drifting down on it.
+  - Which look goes with which status: `EffectPlan.Auras` / `EffectPlan.auraKey`.
 - A defeated enemy fades.
 - Everything is shown on that player's screen only. The server decides the battle; nothing here changes it.
 

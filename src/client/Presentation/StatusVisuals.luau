@@ -1,0 +1,397 @@
+--!strict
+-- Looks for the G29 statuses and heals (A31). Owner: A.
+-- Built from plain parts and particles in code (Roblox's default particle texture), so no Studio template or asset
+-- id is needed. Two kinds of look:
+--   aura: lasts while the status does (ArenaView keeps it in sync with the snapshot).
+--   burst: plays once when the status lands, when a frozen participant loses its turn, or when someone is healed.
+-- Every look is placed from the participant's dais top (`ground`) and sized from `height`, the aim height above it
+-- (3 for players, 4 for enemies), so bigger enemy figures get bigger rings.
+
+local TweenService = game:GetService("TweenService")
+
+local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+
+local StatusVisuals = {}
+
+-- Part budget per look (tested against ArenaView's performance table by eye; keep these small).
+StatusVisuals.FreezeShards = 6
+StatusVisuals.RingTicks = 10
+StatusVisuals.SpiralMotes = 12
+StatusVisuals.HealMotes = 14
+
+local function tween(
+	instance: Instance,
+	seconds: number,
+	goal: { [string]: any },
+	style: Enum.EasingStyle?,
+	dir: Enum.EasingDirection?
+)
+	local info = TweenInfo.new(math.max(seconds, 0.01), style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out)
+	TweenService:Create(instance, info, goal):Play()
+end
+
+local function newPart(model: Model, name: string, color: string, material: Enum.Material?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = material or Enum.Material.Neon
+	part.Color = Palette.color(color)
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = model
+	return part
+end
+
+local function holderAt(model: Model, at: Vector3): Part
+	local holder = newPart(model, "Holder", "Mist")
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.CFrame = CFrame.new(at)
+	model.PrimaryPart = holder
+	return holder
+end
+
+local function light(parent: Instance, color: string, brightness: number, range: number): PointLight
+	local l = Instance.new("PointLight")
+	l.Color = Palette.color(color)
+	l.Brightness = brightness
+	l.Range = range
+	l.Shadows = false
+	l.Parent = parent
+	return l
+end
+
+type EmitterSpec = {
+	from: string,
+	to: string,
+	rate: number,
+	life: NumberRange,
+	speed: NumberRange,
+	size: number,
+	accel: Vector3?,
+	spread: number?,
+	shape: Enum.ParticleEmitterShape?,
+}
+
+local function emitter(parent: Instance, spec: EmitterSpec): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(Palette.color(spec.from), Palette.color(spec.to))
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Rate = spec.rate
+	e.Lifetime = spec.life
+	e.Speed = spec.speed
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, spec.size), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Acceleration = spec.accel or Vector3.zero
+	e.SpreadAngle = Vector2.new(spec.spread or 15, spec.spread or 15)
+	e.EmissionDirection = Enum.NormalId.Top
+	if spec.shape then
+		e.Shape = spec.shape
+		e.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	end
+	e.Parent = parent
+	return e
+end
+
+-- A flat ring of short glowing ticks on the ground.
+local function ring(model: Model, ground: Vector3, radius: number, color: string, count: number, spin: number): { Part }
+	local ticks = {}
+	for i = 1, count do
+		local angle = (i / count) * math.pi * 2 + spin
+		local tick = newPart(model, `Tick{i}`, color)
+		tick.Size = Vector3.new(0.26, 0.1, radius * 0.42)
+		local at = ground + Vector3.new(math.cos(angle) * radius, 0.06, math.sin(angle) * radius)
+		-- Each tick lies along the ring (tangent), like a dashed circle.
+		tick.CFrame = CFrame.lookAt(at, at + Vector3.new(-math.sin(angle), 0, math.cos(angle)))
+		table.insert(ticks, tick)
+	end
+	return ticks
+end
+
+-- An ice shard leaning out from the target's feet. Returns its full-size CFrame and size.
+-- `outward` 1 leans the shard away from the target (an eruption); -0.5 leans it gently in (a cage of ice).
+local function shardFrame(
+	ground: Vector3,
+	i: number,
+	count: number,
+	radius: number,
+	length: number,
+	outward: number
+): (CFrame, Vector3)
+	local angle = (i / count) * math.pi * 2 + (i % 2) * 0.35
+	local base = CFrame.new(ground + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
+		* CFrame.Angles(0, -angle, 0)
+	local lean = math.rad(if i % 2 == 0 then 14 else 24) * outward
+	local h = length * (if i % 3 == 0 then 1 else 0.72)
+	local size = Vector3.new(0.75, h, 0.75)
+	return base * CFrame.Angles(0, 0, -lean) * CFrame.new(0, h / 2 - 0.2, 0) * CFrame.Angles(0, math.rad(45), 0), size
+end
+
+-- An upright triangle sigil (Static Hex), flat on the ground.
+local function sigil(model: Model, ground: Vector3, radius: number, color: string, spin: number): { Part }
+	local bars = {}
+	local side = radius * math.sqrt(3)
+	for i = 1, 3 do
+		local a = spin + (i / 3) * math.pi * 2
+		local b = spin + ((i + 1) / 3) * math.pi * 2
+		local p1 = ground + Vector3.new(math.cos(a) * radius, 0.07, math.sin(a) * radius)
+		local p2 = ground + Vector3.new(math.cos(b) * radius, 0.07, math.sin(b) * radius)
+		local bar = newPart(model, `Bar{i}`, color)
+		bar.Size = Vector3.new(0.32, 0.1, side)
+		bar.CFrame = CFrame.lookAt((p1 + p2) / 2, p2)
+		table.insert(bars, bar)
+	end
+	return bars
+end
+
+-- Lasting looks. Kinds: "Freeze", "Charm", "Weakness". Unknown kinds give nil.
+function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Model?
+	local f = height / 3
+	local model = Instance.new("Model")
+	model.Name = `Aura{kind}`
+	local holder = holderAt(model, ground)
+	if kind == "Freeze" then
+		-- Ice shards close around the target's legs, with cold mist and a pale light.
+		for i = 1, StatusVisuals.FreezeShards do
+			local frame, size = shardFrame(ground, i, StatusVisuals.FreezeShards, 1.35 * f, 3.4 * f, -0.5)
+			local shard = newPart(model, `Shard{i}`, "GlacierGlow", Enum.Material.Glass)
+			shard.Transparency = 0.35
+			shard.Reflectance = 0.15
+			-- Grows up out of the dais.
+			shard.Size = Vector3.new(size.X, 0.1, size.Z)
+			shard.CFrame = frame * CFrame.new(0, -size.Y / 2, 0)
+			tween(shard, 0.35, { Size = size, CFrame = frame }, Enum.EasingStyle.Back)
+		end
+		local frost = newPart(model, "Frost", "GlacierGlow")
+		frost.Shape = Enum.PartType.Cylinder
+		frost.Size = Vector3.new(0.06, 3.6 * f, 3.6 * f)
+		frost.CFrame = CFrame.new(ground + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		frost.Transparency = 0.6
+		emitter(holder, {
+			from = "GlacierGlow",
+			to = "Glacier",
+			rate = 6,
+			life = NumberRange.new(1.2, 2),
+			speed = NumberRange.new(0.3, 0.8),
+			size = 0.6 * f,
+			spread = 60,
+		})
+		light(holder, "Glacier", 1.5, 10 * f)
+	elseif kind == "Charm" then
+		-- Stoke: a ring of embers at the feet and sparks rising, with a slow warm pulse.
+		ring(model, ground, 1.9 * f, "Ember", StatusVisuals.RingTicks, 0)
+		local base = newPart(model, "Base", "Ember")
+		base.Transparency = 1
+		base.Size = Vector3.new(3.4 * f, 0.1, 3.4 * f)
+		base.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0))
+		emitter(base, {
+			from = "EmberGlow",
+			to = "Ember",
+			rate = 18,
+			life = NumberRange.new(1, 1.6),
+			speed = NumberRange.new(2, 3.5),
+			size = 0.35,
+			spread = 10,
+			shape = Enum.ParticleEmitterShape.Disc,
+		}).ShapeStyle =
+			Enum.ParticleEmitterShapeStyle.Surface
+		local l = light(holder, "Ember", 1, 9 * f)
+		TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			Brightness = 2.4,
+		}):Play()
+	elseif kind == "Weakness" then
+		-- Static Hex: a violet triangle under the target and sparks drifting down on it.
+		sigil(model, ground, 1.8 * f, "Tempest", math.rad(90))
+		local above = newPart(model, "Above", "Tempest")
+		above.Transparency = 1
+		above.Size = Vector3.new(1.6 * f, 0.1, 1.6 * f)
+		above.CFrame = CFrame.new(ground + Vector3.new(0, height * 2.1, 0))
+		local sparks = emitter(above, {
+			from = "TempestGlow",
+			to = "Tempest",
+			rate = 14,
+			life = NumberRange.new(0.8, 1.3),
+			speed = NumberRange.new(0.5, 1),
+			size = 0.25,
+			accel = Vector3.new(0, -6, 0),
+			spread = 30,
+		})
+		sparks.EmissionDirection = Enum.NormalId.Bottom
+		light(holder, "Tempest", 1.2, 8 * f)
+	else
+		model:Destroy()
+		return nil
+	end
+	return model
+end
+
+export type BurstOptions = {
+	resisted: boolean?, -- a freeze that didn't take: the ice cracks and falls apart
+	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
+}
+
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Heal". Destroy the model after `seconds` + 1 (the caller
+-- tracks it).
+function StatusVisuals.burst(
+	kind: string,
+	ground: Vector3,
+	height: number,
+	seconds: number,
+	options: BurstOptions?
+): Model?
+	local f = height / 3
+	local resisted = options ~= nil and options.resisted == true
+	local pulse = options ~= nil and options.pulse == true
+	local model = Instance.new("Model")
+	model.Name = `Burst{kind}`
+	local holder = holderAt(model, ground + Vector3.new(0, height * 0.5, 0))
+
+	if kind == "Freeze" then
+		local color = if resisted then "Mist" else "GlacierGlow"
+		local count = if pulse then 4 else 8
+		local reach = if resisted then 0.45 elseif pulse then 0.5 else 1
+		-- Spikes erupt from the ground around the target, then shatter.
+		for i = 1, count do
+			local frame, size = shardFrame(ground, i, count, 2.1 * f, 2.4 * f * reach, 1)
+			local spike = newPart(model, `Spike{i}`, color, Enum.Material.Glass)
+			spike.Transparency = 0.25
+			spike.Size = Vector3.new(size.X * 0.7, 0.1, size.Z * 0.7)
+			spike.CFrame = frame * CFrame.new(0, -size.Y / 2, 0)
+			tween(
+				spike,
+				seconds * 0.3,
+				{ Size = Vector3.new(size.X * 0.7, size.Y, size.Z * 0.7), CFrame = frame },
+				Enum.EasingStyle.Back
+			)
+			task.delay(seconds * 0.55, function()
+				if spike.Parent then
+					tween(spike, seconds * 0.45, { Transparency = 1, Size = spike.Size * 0.6 })
+				end
+			end)
+		end
+		local chips = emitter(holder, {
+			from = color,
+			to = if resisted then "Mist" else "Glacier",
+			rate = 0,
+			life = NumberRange.new(0.5, 0.9),
+			speed = NumberRange.new(4, 8),
+			size = 0.35,
+			accel = Vector3.new(0, -25, 0),
+			spread = 180,
+		})
+		chips:Emit(if resisted then 10 elseif pulse then 8 else 24)
+		local l = light(holder, "Glacier", if resisted then 1 else 3, 12 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Charm" then
+		-- Embers spiral up around the ally and gather above its head.
+		local top = ground + Vector3.new(0, height * 1.9, 0)
+		for i = 1, StatusVisuals.SpiralMotes do
+			local angle = (i / StatusVisuals.SpiralMotes) * math.pi * 2
+			local mote = newPart(model, `Mote{i}`, if i % 2 == 0 then "Ember" else "EmberGlow")
+			mote.Shape = Enum.PartType.Ball
+			mote.Size = Vector3.new(0.4, 0.4, 0.4)
+			mote.Position = ground + Vector3.new(math.cos(angle) * 2 * f, 0.3, math.sin(angle) * 2 * f)
+			local turn = angle + math.pi * 0.75
+			local mid = ground + Vector3.new(math.cos(turn) * 1.3 * f, height * 1.1, math.sin(turn) * 1.3 * f)
+			local delay = (i % 4) * 0.04
+			task.delay(delay, function()
+				tween(mote, seconds * 0.45, { Position = mid }, Enum.EasingStyle.Sine)
+				task.wait(seconds * 0.45)
+				if mote.Parent then
+					tween(
+						mote,
+						seconds * 0.35,
+						{ Position = top, Size = Vector3.new(0.15, 0.15, 0.15), Transparency = 1 }
+					)
+				end
+			end)
+		end
+		local l = light(holder, "Ember", 3, 12 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Weakness" then
+		-- A violet ring drops from above and slams down onto the target, throwing sparks.
+		local disc = newPart(model, "Disc", "Tempest")
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Transparency = 0.35
+		disc.Size = Vector3.new(0.12, 1.2 * f, 1.2 * f)
+		disc.CFrame = CFrame.new(ground + Vector3.new(0, height * 2.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		local land = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		tween(
+			disc,
+			seconds * 0.3,
+			{ CFrame = land, Size = Vector3.new(0.12, 4.4 * f, 4.4 * f) },
+			Enum.EasingStyle.Quad,
+			Enum.EasingDirection.In
+		)
+		task.delay(seconds * 0.3, function()
+			if disc.Parent then
+				tween(disc, seconds * 0.7, { Transparency = 1, Size = Vector3.new(0.12, 5.4 * f, 5.4 * f) })
+			end
+		end)
+		local sparks = emitter(holder, {
+			from = "TempestGlow",
+			to = "Tempest",
+			rate = 0,
+			life = NumberRange.new(0.4, 0.8),
+			speed = NumberRange.new(6, 11),
+			size = 0.3,
+			accel = Vector3.new(0, -15, 0),
+			spread = 80,
+		})
+		task.delay(seconds * 0.3, function()
+			if sparks.Parent then
+				sparks:Emit(26)
+			end
+		end)
+		local l = light(holder, "Tempest", 0, 12 * f)
+		task.delay(seconds * 0.3, function()
+			l.Brightness = 3
+			tween(l, seconds * 0.7, { Brightness = 0 })
+		end)
+	elseif kind == "Heal" then
+		-- A soft column of green light and warm motes rising through it.
+		local column = newPart(model, "Column", "Health")
+		column.Shape = Enum.PartType.Cylinder
+		column.Transparency = 0.6
+		column.Size = Vector3.new(height * 2.2, 0.6 * f, 0.6 * f)
+		column.CFrame = CFrame.new(ground + Vector3.new(0, height * 1.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		tween(column, seconds * 0.25, { Size = Vector3.new(height * 2.2, 3 * f, 3 * f) })
+		task.delay(seconds * 0.35, function()
+			if column.Parent then
+				tween(column, seconds * 0.65, { Transparency = 1 })
+			end
+		end)
+		for i = 1, StatusVisuals.HealMotes do
+			local angle = math.random() * math.pi * 2
+			local r = (0.4 + math.random() * 1.1) * f
+			local mote = newPart(model, `Mote{i}`, if i % 3 == 0 then "EmberGlow" else "Health")
+			mote.Shape = Enum.PartType.Ball
+			mote.Size = Vector3.new(0.3, 0.3, 0.3)
+			local start = ground + Vector3.new(math.cos(angle) * r, 0.2, math.sin(angle) * r)
+			mote.Position = start
+			mote.Transparency = 1
+			task.delay((i / StatusVisuals.HealMotes) * seconds * 0.4, function()
+				if mote.Parent then
+					mote.Transparency = 0
+					tween(mote, seconds * 0.6, {
+						Position = start + Vector3.new(0, height * (1.6 + math.random() * 0.6), 0),
+						Transparency = 1,
+					}, Enum.EasingStyle.Sine)
+				end
+			end)
+		end
+		local l = light(holder, "Health", 3, 12 * f)
+		tween(l, seconds, { Brightness = 0 })
+	else
+		model:Destroy()
+		return nil
+	end
+	return model
+end
+
+return StatusVisuals
