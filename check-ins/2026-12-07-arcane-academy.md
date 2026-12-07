@@ -286,11 +286,22 @@ the place. The game's Studio place is **Wizards**.
   source of truth, roles, how we work, Studio and save rules, your design decisions, check-in notes) and
   `BACKLOG.md` (every task by milestone with its status, next tasks, and a table for assigning the four roles).
 
+- **G22, starter decks per school (you picked option 1; branch `g/G22-starter-decks`, not merged yet):**
+  - Each school now gets its own spell at level 1: Ember Flame Serpent (was level 3), Glacier Frost Lance (was
+    level 2). Tempest already had Static Strike.
+  - Starter decks (7 cards): Ember Serpent 2, Bolt 3, Barrier 2. Glacier Lance 3, Bolt 2, Barrier 2. Tempest
+    Strike 3, Bolt 3, Barrier 1. Balance sim, alone / two of the same school: Ember 59% / 45%, Glacier 34% / 74%,
+    Tempest 43% / 68% (was 0% for Ember and Glacier).
+  - The playthrough test now also runs each school without touching the deck: all three finish the adventure
+    (4 wins in 4 to 8 fights). 178 of 178 tests pass, format and lint clean, Rojo build OK.
+  - Players who already picked a school keep the deck they have (your save's Ember deck doesn't change), but
+    Ember players can add Flame Serpent at once.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
-- Pick a starter deck option (1, 2, or keep today's decks with the hint).
+- Merge G22 (starter decks) and sync to Wizards.
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21 and U21 merged; next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
