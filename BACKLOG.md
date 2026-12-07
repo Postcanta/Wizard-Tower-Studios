@@ -60,5 +60,5 @@ another task first), **Idea** (not agreed yet).
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
 | G24 | Thornling packs: fights with 2-3 smaller enemies, Thornling Thicket stone in the wood | G, T, A | Done (merged and built in Wizards; not tried live yet) |
 | G25 | Burn limit counts per caster (done). Two Embers still do worse together: the cause is slow burn damage, not the limit; fix needs a balance pick | G | Done (rule); balance waiting (your pick) |
-| G26 | Health and energy growth from clothing and levels (options with sim numbers: `docs/proposals/G26-health-energy-growth.md`) | G | Waiting (your pick) |
+| G26 | Health and energy growth: option B, +10 health per level and +1 starting energy from level 5, on top of gear | G | Done (merged and synced; not tried live yet) |
 | G27 | Something new at every level (options: `docs/proposals/G27-level-unlocks.md`) | G | Waiting (your pick) |
