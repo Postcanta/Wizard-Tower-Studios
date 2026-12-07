@@ -1,5 +1,7 @@
 --!strict
 -- Prints balance estimates: `lune run tests/balance/report`. Use when tuning SpellConfig or BattleRules.
+local GameShim = require("../lib/GameShim")
+GameShim.build()
 local BalanceSim = require("./BalanceSim")
 
 for playerCount = 1, 2 do
