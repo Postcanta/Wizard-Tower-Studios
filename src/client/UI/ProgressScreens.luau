@@ -275,7 +275,7 @@ local function drawBadge(screens: Screens)
 
 	local buttons = screens.badge:FindFirstChild("Buttons") :: Frame
 	clear(buttons)
-	button({
+	local spellbookButton = button({
 		Parent = buttons,
 		Name = "SpellbookButton",
 		Text = "Spellbook",
@@ -286,6 +286,24 @@ local function drawBadge(screens: Screens)
 			ProgressState.openSpellbook(state, nil)
 		end)
 	end)
+	if ProgressState.hasNewSpells(state) then
+		-- U21: a tag on the corner until the player has looked at their deck.
+		text({
+			Parent = spellbookButton,
+			Name = "NewTag",
+			Text = "NEW",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 6, 0, -8),
+			Size = UDim2.fromOffset(40, 18),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = color("Ember"),
+			TextColor3 = color("Parchment"),
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = (spellbookButton.ZIndex or 1) + 1,
+		})
+	end
 	if state.view and state.view.school ~= nil then
 		button({
 			Parent = buttons,
@@ -571,7 +589,10 @@ local function drawSpellbook(screens: Screens)
 				Name = "Name",
 				Position = UDim2.fromOffset(14, 4),
 				Size = UDim2.new(1, -170, 0, 22),
-				Text = spell.name,
+				Text = if spell.isNew
+					then `{spell.name}  <font color="{Palette.Hex.Ember}" size="12">NEW</font>`
+					else spell.name,
+				RichText = spell.isNew,
 				Font = Enum.Font.GothamBold,
 				TextSize = 16,
 				TextColor3 = color(if spell.unlocked then "Parchment" else "Mist"),

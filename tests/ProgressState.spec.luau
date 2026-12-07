@@ -235,4 +235,50 @@ return function(T)
 			"visit objective"
 		)
 	end)
+
+	T.test("U21: new spells at a level-up are named, marked NEW, and cleared once the deck has been seen", function()
+		local s = ProgressState.new()
+		local data = Profile.new(0)
+		ProgressState.applyUpdate(s, update(1, data), 0)
+		Profile.chooseSchool(data, "Ember")
+		ProgressState.applyUpdate(s, update(2, data), 0)
+		T.equal(ProgressState.hasNewSpells(s), false, "picking a school isn't news")
+		T.equal(#s.toasts, 0, "no message for the starter spells")
+
+		data.level = 2
+		ProgressState.applyUpdate(s, update(3, data, { reward = { xp = 80, levelsGained = 1, newLevel = 2 } }), 10)
+		local levelUp
+		for _, toast in s.toasts do
+			if toast.kind == "LevelUp" then
+				levelUp = toast
+			end
+		end
+		T.equal(levelUp.lines[1], "Level 2!")
+		T.equal(levelUp.lines[2], "New spell: Static Strike", "names the spell")
+		T.equal(levelUp.lines[3], "Add it to your deck in the Spellbook.", "and says where")
+		T.truthy(ProgressState.hasNewSpells(s), "Spellbook button tagged")
+
+		ProgressState.openSpellbook(s, "Items")
+		ProgressState.closeSpellbook(s)
+		T.truthy(ProgressState.hasNewSpells(s), "looking at items doesn't clear it")
+		ProgressState.openSpellbook(s, nil)
+		T.equal(s.spellbook.tab, "Deck", "the button opens on the deck while there's news")
+		local marked = {}
+		for _, row in ProgressState.spellRows(s) do
+			if row.isNew then
+				table.insert(marked, row.spellId)
+			end
+		end
+		T.equal(table.concat(marked, ","), "tempest_static_strike", "only the new spell is marked")
+		ProgressState.closeSpellbook(s)
+		T.equal(ProgressState.hasNewSpells(s), false, "cleared once the deck was seen")
+
+		data.level = 3
+		ProgressState.applyUpdate(s, update(4, data), 20)
+		T.equal(
+			s.toasts[#s.toasts].lines[1],
+			"New spell: Flame Serpent",
+			"unlocks without a reward still get a message"
+		)
+	end)
 end

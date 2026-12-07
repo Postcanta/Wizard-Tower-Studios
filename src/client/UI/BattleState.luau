@@ -457,7 +457,7 @@ function BattleState.view(state: State, now: number): View
 	if state.notice and now < state.noticeUntil then
 		view.hint = state.notice
 	elseif snapshot.phase == "Finished" then
-		view.hint = if snapshot.outcome == "Victory" then "Victory!" else "Defeat..."
+		view.hint = if snapshot.outcome == "Victory" then "Victory!" else "Defeat. Try more attack spells in your deck."
 	elseif snapshot.phase ~= "Planning" then
 		view.hint = "Spells are resolving..."
 	elseif mine and mine.health <= 0 then

@@ -29,6 +29,8 @@ export type State = {
 	-- Talking to an NPC: what they said (from the server), the quest picked from their list, and the page of its lines.
 	dialogue: { open: boolean, data: ProgressTypes.Dialogue?, questId: string?, page: number },
 	questLog: { open: boolean },
+	-- Spells unlocked since the player last looked at their deck: marked "New" until they close the Deck tab (U21).
+	newSpells: { [string]: boolean },
 }
 
 export type DialogueChoice = { id: string, label: string, primary: boolean }
@@ -53,6 +55,7 @@ export type SpellRow = {
 	lockText: string?, -- "Level 3" when locked
 	canAdd: boolean,
 	canRemove: boolean,
+	isNew: boolean, -- unlocked since the player last looked at their deck
 }
 
 export type ItemRow = {
@@ -86,6 +89,7 @@ function ProgressState.new(): State
 		spellbook = { open = false, tab = "Deck", draft = {} },
 		dialogue = { open = false, data = nil, questId = nil, page = 1 },
 		questLog = { open = false },
+		newSpells = {},
 	}
 end
 
@@ -395,19 +399,44 @@ function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, n
 	if type(update.dialogue) == "table" then
 		applyDialogue(state, update.dialogue)
 	end
+	-- Spells that just unlocked (a level-up, not picking a school): name them and point at the deck (U21).
+	local newNames = {}
+	if oldView and oldView.school ~= nil and update.view then
+		for _, spellId in update.view.unlocked do
+			if not table.find(oldView.unlocked, spellId) then
+				state.newSpells[spellId] = true
+				local spell = SpellConfig.get(spellId)
+				table.insert(newNames, if spell then spell.displayName else spellId)
+			end
+		end
+	end
+	local hint = if #newNames > 0
+		then {
+			`New spell{if #newNames > 1 then "s" else ""}: {table.concat(newNames, ", ")}`,
+			`Add {if #newNames > 1 then "them" else "it"} to your deck in the Spellbook.`,
+		}
+		else nil
 	local reward = update.reward
+	local leveled = reward ~= nil and reward.levelsGained ~= nil and reward.levelsGained > 0
 	if reward then
 		local line = ProgressState.rewardLine(reward)
 		if line then
 			table.insert(state.toasts, { lines = { line }, until_ = now + ProgressState.ToastSeconds, kind = "Reward" })
 		end
-		if reward.levelsGained and reward.levelsGained > 0 then
+		if leveled then
+			local lines = { `Level {reward.newLevel}!` }
+			for _, l in hint or {} do
+				table.insert(lines, l)
+			end
 			table.insert(state.toasts, {
-				lines = { `Level {reward.newLevel}!`, "New spells may be ready in your Spellbook." },
-				until_ = now + ProgressState.ToastSeconds + 1,
+				lines = lines,
+				until_ = now + ProgressState.ToastSeconds + (if hint then 3 else 1),
 				kind = "LevelUp",
 			})
 		end
+	end
+	if hint and not leveled then
+		table.insert(state.toasts, { lines = hint, until_ = now + ProgressState.ToastSeconds + 3, kind = "LevelUp" })
 	end
 	if update.reason then
 		table.insert(
@@ -519,14 +548,23 @@ function ProgressState.openSpellbook(state: State, tab: ("Deck" | "Items")?)
 	end
 	state.spellbook.open = true
 	state.questLog.open = false
-	state.spellbook.tab = tab or state.spellbook.tab
+	-- With new spells waiting, the Spellbook button opens on the deck.
+	state.spellbook.tab = tab or (if next(state.newSpells) ~= nil then "Deck" else state.spellbook.tab)
 	state.spellbook.draft = table.clone(view.deck)
 	changed(state)
 end
 
 function ProgressState.closeSpellbook(state: State)
+	if state.spellbook.tab == "Deck" then
+		table.clear(state.newSpells) -- they've seen the deck list with the new spells marked
+	end
 	state.spellbook.open = false
 	changed(state)
+end
+
+-- Whether the Spellbook button should say there is something new in it.
+function ProgressState.hasNewSpells(state: State): boolean
+	return next(state.newSpells) ~= nil
 end
 
 function ProgressState.setTab(state: State, tab: "Deck" | "Items")
@@ -565,6 +603,7 @@ function ProgressState.spellRows(state: State): { SpellRow }
 			lockText = if unlocked then nil elseif level then `Level {level}` else "Locked",
 			canAdd = unlocked and copies < ProgressionConfig.Deck.MaxCopies and total < ProgressionConfig.Deck.MaxSize,
 			canRemove = copies > 0,
+			isNew = state.newSpells[spell.id] == true,
 		})
 	end
 	return rows
