@@ -33,7 +33,12 @@ export type RematchIntent = {
 	kind: "Rematch",
 	battleId: BattleId,
 }
-export type ClientRequest = ActionIntent | RematchIntent
+-- After a fight (phase Finished): leave the arena now instead of waiting out the rematch window (T21).
+export type LeaveIntent = {
+	kind: "Leave",
+	battleId: BattleId,
+}
+export type ClientRequest = ActionIntent | RematchIntent | LeaveIntent
 
 -- Why a request was refused. Shape reasons come from CombatValidation; battle reasons from the server battle (T10).
 export type RejectReason =

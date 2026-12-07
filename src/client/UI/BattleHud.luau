@@ -13,6 +13,7 @@ export type Handlers = {
 	onTarget: (participantId: string) -> (),
 	onPass: () -> (),
 	onRematch: () -> (),
+	onLeave: () -> (),
 }
 
 type RowUi =
@@ -37,6 +38,7 @@ export type Hud = {
 	banner: Frame,
 	bannerText: TextLabel,
 	rematch: TextButton,
+	leave: TextButton,
 	party: { RowUi },
 	enemies: { RowUi },
 	cards: { CardUi },
@@ -263,6 +265,7 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		}, { corner(14) }),
 		bannerText = nil :: any,
 		rematch = nil :: any,
+		leave = nil :: any,
 		party = {},
 		enemies = {},
 		cards = {},
@@ -291,8 +294,9 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	hud.rematch = make("TextButton", {
 		Parent = hud.banner,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 88),
-		Size = UDim2.fromOffset(220, 52),
+		Position = UDim2.new(0.5, -76, 0, 88),
+		Size = UDim2.fromOffset(140, 52),
+		TextWrapped = true,
 		Text = "Rematch",
 		Font = Enum.Font.GothamBold,
 		TextSize = 18,
@@ -300,14 +304,31 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		BackgroundColor3 = color("Gold"),
 		ZIndex = 6,
 	}, { corner(10) })
+	-- Leave: back to where the fight started, without waiting out the rematch window (T21).
+	hud.leave = make("TextButton", {
+		Parent = hud.banner,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 76, 0, 88),
+		Size = UDim2.fromOffset(140, 52),
+		Text = "Leave",
+		Font = Enum.Font.GothamBold,
+		TextSize = 18,
+		TextColor3 = color("Parchment"),
+		BackgroundColor3 = color("SlateLight"),
+		ZIndex = 6,
+	}, { corner(10) })
 
 	hud.bannerText.Name, hud.rematch.Name = "BannerText", "RematchButton"
+	hud.leave.Name = "LeaveButton"
 
 	hud.pass.Activated:Connect(function()
 		handlers.onPass()
 	end)
 	hud.rematch.Activated:Connect(function()
 		handlers.onRematch()
+	end)
+	hud.leave.Activated:Connect(function()
+		handlers.onLeave()
 	end)
 	for index = 1, HudLayout.Rules.MaxHandCards do
 		hud.cards[index] = makeCard(hud, index)
@@ -446,6 +467,8 @@ function BattleHud.render(hud: Hud, view: View)
 		hud.rematch.Text = banner.rematchText
 		hud.rematch.Active = banner.rematchEnabled
 		hud.rematch.BackgroundTransparency = if banner.rematchEnabled then 0 else 0.5
+		hud.leave.Active = banner.leaveEnabled
+		hud.leave.BackgroundTransparency = if banner.leaveEnabled then 0 else 0.5
 	end
 end
 

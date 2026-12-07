@@ -199,4 +199,50 @@ return function(T)
 		Lobby.tick(lobby, 100)
 		T.equal(#started, 2, "nobody left to start")
 	end)
+
+	T.test("leave: only after the fight; the leaver goes home at once, the others keep their rematch", function()
+		local h = makeHub()
+		local a, b = player(11), player(22)
+		local battle = BattleHub.startBattle(h.hub, { a, b }) :: any
+		h.now += 0.5
+		BattleHub.onRequest(h.hub, a, { kind = "Leave", battleId = battle.id })
+		T.equal(last(sentTo(h, 11, Remotes.Rejected)).reason, "WrongPhase", "no leaving mid-fight")
+		T.truthy(BattleHub.isBusy(h.hub, a), "still seated")
+
+		battle.byId.E1.health = 0
+		pass(h, a, battle)
+		pass(h, b, battle)
+		T.equal(battle.phase, "Finished")
+		h.now += 0.5
+		BattleHub.onRequest(h.hub, b, { kind = "Rematch", battleId = battle.id })
+		local before = #sentTo(h, 11, Remotes.Snapshot)
+		h.now += 0.5
+		BattleHub.onRequest(h.hub, a, { kind = "Leave", battleId = battle.id })
+		local mine = sentTo(h, 11, Remotes.Snapshot)
+		T.equal(#mine, before + 1, "one closing snapshot for the leaver")
+		T.equal(last(mine).phase, "Cleanup", "it closes their battle screen")
+		T.equal(BattleHub.isBusy(h.hub, a), false, "free to use a start point again")
+		T.equal(battle.phase, "Planning", "the other player's rematch starts without the leaver")
+		T.equal(last(sentTo(h, 22, Remotes.Snapshot)).phase, "Planning")
+		T.equal(#sentTo(h, 11, Remotes.Snapshot), before + 1, "nothing more reaches the leaver")
+		BattleHub.onPlayerRemoving(h.hub, a)
+		BattleHub.onPlayerAdded(h.hub, a)
+		T.equal(BattleHub.isBusy(h.hub, a), false, "rejoining doesn't put them back in")
+	end)
+
+	T.test("leave: the last player leaving cleans the battle up", function()
+		local h = makeHub()
+		local a = player(11)
+		local battle = BattleHub.startBattle(h.hub, { a }) :: any
+		battle.byId.E1.health = 0
+		pass(h, a, battle)
+		h.now += 0.5
+		BattleHub.onRequest(h.hub, a, { kind = "Leave", battleId = "battle-other" })
+		T.equal(last(sentTo(h, 11, Remotes.Rejected)).reason, "WrongBattle")
+		h.now += 0.5
+		BattleHub.onRequest(h.hub, a, { kind = "Leave", battleId = battle.id })
+		T.equal(battle.phase, "Cleanup", "battle over")
+		T.equal(#h.hub.battles, 0, "and removed")
+		T.equal(BattleHub.isBusy(h.hub, a), false)
+	end)
 end

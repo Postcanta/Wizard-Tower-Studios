@@ -54,7 +54,8 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] Fight. Win or lose, the result banner shows.
 - [ ] After a loss: Rematch works and nothing is paid. After a win: reward message, and the tracker says
       "Return to Warden Bramble".
-- [ ] When the battle closes, you're **put back by the Sentinel Stone** (not at spawn) and can walk and jump normally.
+- [ ] The result banner has **Rematch** and **Leave**. Press Leave: the battle closes at once and you're **put back by the
+      Sentinel Stone** (not at spawn), and can walk and jump normally. The stone works again straight away.
 - [ ] Hand in to Bramble. You get the Warden Cloak and a Hollow Shard. Equip the cloak. You should be level 3 or more.
 
 ## 6. Echoes in the Ruins
@@ -82,6 +83,4 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
    or more. Options: stronger starter decks, a weaker first Sentinel, or a hint to rebuild the deck. G's call.
 2. **Ember and Glacier have the same starter deck** (3 Cinder Bolt, 3 Crystal Barrier). Choosing either school
    feels the same until level 2.
-3. **One minute in the arena after every fight.** When a fight ends, the only choice is Rematch. There's no leave
-   button, so you wait out the 60 s rematch window before you're sent back. The stone can't be used again until then.
-   After a win, walking back to Bramble feels slow. Options: a Leave button, or a shorter window.
+3. ~~One minute in the arena after every fight.~~ Fixed in T21: the result banner now has a **Leave** button.

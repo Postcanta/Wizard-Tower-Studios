@@ -8,7 +8,6 @@
 -- unlocks Static Strike. The battle bot sees only what a client sees (its own hand and the public snapshot).
 
 local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
-local Battle = require("@game/ServerScriptService/Server/Combat/Battle")
 local BattleHub = require("@game/ServerScriptService/Server/Combat/BattleHub")
 local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
@@ -269,7 +268,7 @@ local function playFight(run: Run): boolean
 end
 
 -- Use the Sentinel Stone and fight in the arena until `wins` more fights are won, pressing Rematch after each
--- fight that still leaves wins to get. Then the rematch window runs out, the battle is cleaned up and ArenaView
+-- fight that still leaves wins to get, then Leave: the battle closes for the player at once and ArenaView
 -- puts the character back by the stone.
 local function fightUntilWins(run: Run, stone: { position: Vec, distance: number }, wins: number)
 	assert(flatDistance(run.at, stone.position) <= stone.distance, "standing at the stone")
@@ -291,9 +290,9 @@ local function fightUntilWins(run: Run, stone: { position: Vec, distance: number
 		run.now += 2
 		BattleHub.onRequest(run.battles, run.me, { kind = "Rematch", battleId = run.snapshot.battleId })
 	end
-	run.now += Battle.DefaultRematchSeconds
-	BattleHub.tick(run.battles)
-	assert(run.snapshot.phase == "Cleanup", "the battle closes when the rematch window runs out")
+	run.now += 2
+	BattleHub.onRequest(run.battles, run.me, { kind = "Leave", battleId = run.snapshot.battleId })
+	assert(run.snapshot.phase == "Cleanup", "Leave closes the battle straight away")
 	assert(not BattleHub.isBusy(run.battles, run.me), "seat freed after the battle")
 	walkTo(run, back)
 end

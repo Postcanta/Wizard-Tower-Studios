@@ -12,7 +12,7 @@ Owner: T. Changing anything here needs T review. A breaking change to a contract
 
 ## Data flow
 - All RemoteEvents live in `ReplicatedStorage.Remotes`, created by the server at startup (`src/server/CombatServer.server.luau`), never by Rojo or Studio. Clients wait for them.
-- Client → server: one RemoteEvent `Combat_Request` carrying a `ClientRequest` (`Cast`, `Pass` or `Rematch`).
+- Client → server: one RemoteEvent `Combat_Request` carrying a `ClientRequest` (`Cast`, `Pass`, `Rematch` or `Leave`; Leave only once the fight is over).
   - The server works out who is acting from the `Player`. Clients never send a participant id.
   - Shape check first (`CombatValidation`), then battle checks in `src/server/Combat/Battle.luau` (T10): right battle, phase, round, not defeated, one accepted action per player per round, card in hand, energy and target (via the rules, G10), and a rate limit. Refusals go back on `Combat_Rejected` (`RejectionNotice`) to that player only.
 - Server → all participants: `Combat_Snapshot` (`BattleSnapshot`, public info only) and `Combat_Presentation` (`PresentationBatch`, events in resolution order).

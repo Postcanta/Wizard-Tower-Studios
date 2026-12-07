@@ -14,6 +14,7 @@ local ALLOWED_FIELDS: { [string]: { [string]: boolean } } = {
 	Cast = { kind = true, battleId = true, round = true, cardId = true, targetId = true },
 	Pass = { kind = true, battleId = true, round = true },
 	Rematch = { kind = true, battleId = true },
+	Leave = { kind = true, battleId = true },
 }
 
 local function isId(value: unknown): boolean
@@ -58,8 +59,8 @@ function CombatValidation.validateClientRequest(payload: unknown): (ClientReques
 	if not isId(battleId) then
 		return nil, "BadBattleId"
 	end
-	if kind == "Rematch" then
-		return { kind = "Rematch", battleId = battleId :: string }, nil
+	if kind == "Rematch" or kind == "Leave" then
+		return { kind = kind :: any, battleId = battleId :: string }, nil
 	end
 
 	local round = fields.round

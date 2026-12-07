@@ -19,6 +19,7 @@ export type State = {
 	selectedCardId: string?,
 	submitted: boolean, -- request sent this round, waiting for the server
 	rematchRequested: boolean,
+	leaving: boolean, -- Leave sent: waiting for the server to close the battle for us
 	notice: string?, -- short message for the hint line (refusals, "needs energy")
 	noticeUntil: number,
 	log: { string },
@@ -65,7 +66,7 @@ export type View = {
 	passEnabled: boolean,
 	hint: string,
 	log: { string },
-	banner: { outcome: CombatTypes.Outcome, rematchText: string, rematchEnabled: boolean }?,
+	banner: { outcome: CombatTypes.Outcome, rematchText: string, rematchEnabled: boolean, leaveEnabled: boolean }?,
 }
 
 local BattleState = {}
@@ -92,6 +93,7 @@ function BattleState.new(): State
 		selectedCardId = nil,
 		submitted = false,
 		rematchRequested = false,
+		leaving = false,
 		notice = nil,
 		noticeUntil = 0,
 		log = {},
@@ -146,6 +148,7 @@ function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot)
 		state.selectedCardId = nil
 		state.submitted = false
 		state.rematchRequested = false
+		state.leaving = false
 		state.notice = nil
 		state.noticeUntil = 0
 		state.log = {}
@@ -335,6 +338,16 @@ function BattleState.rematch(state: State): ClientRequest?
 	return { kind = "Rematch", battleId = snapshot.battleId }
 end
 
+-- Leave the arena after the fight instead of waiting for a rematch (T21).
+function BattleState.leave(state: State): ClientRequest?
+	local snapshot = state.snapshot
+	if not snapshot or snapshot.phase ~= "Finished" or state.leaving then
+		return nil
+	end
+	state.leaving = true
+	return { kind = "Leave", battleId = snapshot.battleId }
+end
+
 -- View --------------------------------------------------------------------------------------------------------------
 
 local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
@@ -433,7 +446,8 @@ function BattleState.view(state: State, now: number): View
 		view.banner = {
 			outcome = snapshot.outcome,
 			rematchText = if state.rematchRequested then "Waiting for the others..." else "Rematch",
-			rematchEnabled = not state.rematchRequested,
+			rematchEnabled = not state.rematchRequested and not state.leaving,
+			leaveEnabled = not state.leaving,
 		}
 	end
 

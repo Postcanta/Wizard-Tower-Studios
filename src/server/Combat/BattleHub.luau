@@ -211,7 +211,23 @@ function BattleHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 		reject(hub, player, request.battleId, "NotInBattle")
 		return
 	end
-	local reason = Battle.submit(seat.battle, seat.participantId, request)
+	local battle = seat.battle
+	if request.kind == "Leave" then
+		if request.battleId ~= battle.id then
+			reject(hub, player, request.battleId, "WrongBattle")
+			return
+		elseif battle.phase ~= "Finished" then
+			reject(hub, player, request.battleId, "WrongPhase")
+			return
+		end
+		-- Free the seat first, so nothing more from this battle (a rematch starting for the others) reaches the
+		-- leaver. Their last snapshot says Cleanup: the HUD closes and ArenaView puts the character back.
+		hub.seats[player.UserId] = nil
+		local closing = Battle.snapshot(battle)
+		closing.phase = "Cleanup"
+		hub.config.net.fire(player, CombatTypes.Remotes.Snapshot, closing)
+	end
+	local reason = Battle.submit(battle, seat.participantId, request)
 	if reason then
 		reject(hub, player, request.battleId, reason)
 	end

@@ -164,7 +164,7 @@ return function(T)
 		T.truthy(string.find(table.concat(log, "\n"), "You took 30 damage (60 blocked)", 1, true), "you, with shield")
 	end)
 
-	T.test("H12: result banner and rematch", function()
+	T.test("H12: result banner, rematch and leave", function()
 		local state = ready()
 		BattleState.applySnapshot(state, CombatFixtures.finishedSnapshot("Victory"))
 		local view = BattleState.view(state, NOW)
@@ -175,6 +175,18 @@ return function(T)
 		T.equal(request.kind, "Rematch")
 		T.equal(BattleState.rematch(state), nil, "only once")
 		T.equal((BattleState.view(state, NOW).banner :: any).rematchText, "Waiting for the others...")
+		T.equal((BattleState.view(state, NOW).banner :: any).leaveEnabled, true, "can still leave while waiting")
+		local leave = BattleState.leave(state) :: any
+		T.equal(leave.kind, "Leave")
+		T.equal(BattleState.leave(state), nil, "leave sent once")
+		local banner = BattleState.view(state, NOW).banner :: any
+		T.equal(banner.leaveEnabled, false, "leave greys out")
+		T.equal(banner.rematchEnabled, false, "and so does rematch")
+		local closing = CombatFixtures.finishedSnapshot("Victory")
+		closing.seq += 5
+		closing.phase = "Cleanup"
+		BattleState.applySnapshot(state, closing)
+		T.truthy(state.closed, "the server's closing snapshot hides the HUD")
 	end)
 
 	T.test("defeated players can't act and are told the team fights on", function()
