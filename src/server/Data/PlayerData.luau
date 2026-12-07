@@ -78,6 +78,12 @@ function PlayerData.start()
 		jobId = if game.JobId ~= "" then game.JobId else `studio-{os.time()}-{math.random(1, 1e6)}`,
 		clock = os.time,
 		wait = task.wait,
+		-- Studio: a lock from an earlier playtest (jobId "studio-...") belongs to a server that is gone.
+		canTakeOver = if RunService:IsStudio()
+			then function(lock)
+				return type(lock.jobId) == "string" and string.sub(lock.jobId, 1, 7) == "studio-"
+			end
+			else nil,
 	})
 	profiles = ps
 	Players.PlayerAdded:Connect(onPlayerAdded)
