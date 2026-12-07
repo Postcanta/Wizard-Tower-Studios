@@ -278,6 +278,54 @@ return function(T)
 		T.equal(idle[1].kind, "Pass", "nothing affordable: pass")
 	end)
 
+	T.test("disconnected players can't be attacked, their burns pause, and they can't hold off a defeat", function()
+		local h = start(2)
+		local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		p2.connected = false
+		-- The AI never picks them, whatever it rolls.
+		enemy.hand = { { cardId = "lance", spellId = "glacier_frost_lance" } }
+		for _ = 1, 30 do
+			enemy.energy = 2
+			local plan = EnemyAI.plan(h.battle, enemy, 1)
+			T.equal((plan[1] :: any).targetId, "P1", "never the disconnected player")
+		end
+		-- A spell already aimed at them goes to someone who is still here.
+		enemy.hand[1] = { cardId = "e-bolt", spellId = "ember_cinder_bolt" }
+		enemy.energy = 1
+		local events = h.battle.rules.resolveCast(
+			h.battle,
+			enemy,
+			{ kind = "Cast", battleId = "b1", round = 1, cardId = "e-bolt", targetId = "P2" }
+		)
+		T.equal(events[1].targetId, "P1", "retargeted")
+		T.equal(p2.health, p2.maxHealth, "the disconnected player is untouched")
+		-- Burns wait for them to come back.
+		table.insert(p2.burns, { damagePerTurn = 45, turnsLeft = 2 })
+		h.battle.rules.endRound(h.battle)
+		T.equal(p2.health, p2.maxHealth, "no tick while away")
+		T.equal(p2.burns[1].turnsLeft, 2, "burn paused")
+		p2.connected = true
+		h.battle.rules.endRound(h.battle)
+		T.equal(p2.health, p2.maxHealth - 45, "ticks again once back")
+		-- With nobody left standing who is still here, the fight is lost.
+		p2.connected = false
+		p1.health = 0
+		T.equal(#Battle.targetable(h.battle, "Players"), 0)
+		T.truthy(#Battle.living(h.battle, "Players") == 1, "the away player is still alive")
+
+		-- Through the real battle: P2 drops, P1 falls, the battle ends in a defeat straight away.
+		local g = start(2)
+		Battle.setConnected(g.battle, "P2", false)
+		local q1, foe = get(g, "P1"), get(g, "E1")
+		q1.health = 1
+		foe.hand = { { cardId = "kill", spellId = "ember_cinder_bolt" } }
+		foe.energy = 1
+		g.now += 1
+		Battle.submit(g.battle, "P1", { kind = "Pass", battleId = "b1", round = g.battle.round })
+		T.equal(g.battle.outcome, "Defeat", "no one here is standing")
+		T.equal(get(g, "P2").health, get(g, "P2").maxHealth, "the away player was never hit")
+	end)
+
 	T.test("full battles finish cleanly with real rules", function()
 		for playerCount = 1, 2 do
 			for _ = 1, 20 do

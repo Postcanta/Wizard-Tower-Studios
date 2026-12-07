@@ -6,7 +6,8 @@
 --     Players with no action (timed out or disconnected) pass.
 --   * Resolve runs players in slot order, then enemies in slot order. A participant defeated earlier in the round
 --     does not act. Resolution stops as soon as one side is wiped out.
---   * EndRound applies end-of-round effects (burns), then decides Victory / Defeat / next round.
+--   * EndRound applies end-of-round effects (burns), then decides Victory / Defeat / next round. Defeat is when no
+--     player who is still connected is standing (a disconnected player can't be attacked, so they can't win it alone).
 --   * Finished waits for every connected player to ask for a rematch (then restarts) or for the rematch window to
 --     close (then cleans up).
 --
@@ -220,6 +221,18 @@ function Battle.living(battle: Battle, team: Team): { Participant }
 	return result
 end
 
+-- Who can be hit on a team: living, and for players also connected. A player who has disconnected can't be
+-- attacked (and their burns pause) until they come back (G21).
+function Battle.targetable(battle: Battle, team: Team): { Participant }
+	local result = {}
+	for _, p in battle.order do
+		if p.team == team and p.health > 0 and (p.kind ~= "Player" or p.connected) then
+			table.insert(result, p)
+		end
+	end
+	return result
+end
+
 function Battle.randomInt(battle: Battle, min: number, max: number): number
 	return battle.rng(min, max)
 end
@@ -359,7 +372,7 @@ end
 local function decideOutcome(battle: Battle): Outcome?
 	if #Battle.living(battle, "Enemies") == 0 then
 		return "Victory"
-	elseif #Battle.living(battle, "Players") == 0 then
+	elseif #Battle.targetable(battle, "Players") == 0 then -- nobody left standing who is still here
 		return "Defeat"
 	end
 	return nil

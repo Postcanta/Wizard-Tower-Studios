@@ -34,7 +34,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H8 | Any | Tap Pass | Pass request sent; hand locks |
 | H9 | Any | Server rejects an action (e.g. a stale round) | Card shakes, reason shown, hand stays usable |
 | H10 | 2 players | One player acts first | Their row shows the ready tick to both players; neither sees the other's hand |
-| H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues |
+| H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues; enemies stop attacking them |
 | H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players |
 | H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger; hover shows card details |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; pulses and shakes are reduced |

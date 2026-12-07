@@ -12,6 +12,8 @@
 --   EndRound: burns tick in the order they were applied, then lose a turn. If every enemy is at 0 health: Victory.
 --     If every player is at 0: Defeat. If MaxRounds has passed: Defeat.
 -- Defeated players stay in the battle at 0 health and can't act; teammates can still win.
+-- Disconnected players can't be attacked: enemies pick only connected players, spells aimed at them find another
+--   target, and their burns pause until they return. If no connected player is left standing, it's a Defeat.
 
 local BattleRules = {}
 
