@@ -17,9 +17,9 @@ the place. The game's Studio place is **Wizards**.
   - T10, the battle state machine: built and merged.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
   - T11, connecting battles to players: server side built and merged. Not run in Studio yet.
-  - U10, the battle screens: built and merged. Not run in Studio
-    yet.
-  - Not started: the arena and effects in Studio (A10).
+  - U10, the battle screens: built and merged. Not run in Studio yet.
+  - A10, the arena and spell effects: built on `a/A10-arena` (commit `a918573`), waiting for review. The arena is
+    already in the Wizards place (not saved yet); the effects code has not run in a playtest.
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -65,14 +65,28 @@ the place. The game's Studio place is **Wizards**.
   - Round, phase and timer (turns amber, then red, near the end), health, shields, burns, energy and who is ready.
   - A short battle log in plain words, refusals explained, and a Victory or Defeat banner with Rematch.
   - The screen logic is tested (14 new tests). Tapping things in the 3D arena comes with A10.
-- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
+- **A10, arena and spell effects (waiting for review):**
+  - In Wizards, ahead of the spawn: a stone arena with a glowing rune circle, two player daises, an enemy dais,
+    six lantern pillars, and the Battle Gate where players start a battle. A block-figure Hollow Sentinel and six
+    effect templates. All placeholders made of plain parts.
+  - The arena is rebuilt from code (`tools/studio`). The first build had pillars and the gate in the battle
+    camera's view; they moved, and a test now keeps the view clear.
+  - Effects: fireballs, ice shard, lightning from above, shield bubble, hit flashes, burn flames, enemy fade.
+    During a battle the camera moves behind the players and each player stands on their dais.
+  - Sounds are wired but silent until real sounds are picked in Roblox.
+- **Checks run on the A10 branch:** format clean, lint 0 errors and 0 warnings, 109 of 109 tests pass, Rojo build
+  succeeds.
+- **Checks run after merging U10:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
   succeeds.
 
 ## Waiting on a person
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
-- Install the Rojo plugin and test live sync in the Wizards place.
+- Rojo plugin: installed and checked (official, version 7.7.1). Next: approve a live sync into Wizards for the
+  first test battle.
+- Save the Wizards place in Studio so the new arena is kept.
+- Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-A test battle in the Wizards place (needs the Rojo plugin). Then the
-arena and spell effects (A10).
+Review and merge A10, then sync the code into Wizards with Rojo and play the first test battle (ALL11): solo,
+two players, and on a phone screen.
