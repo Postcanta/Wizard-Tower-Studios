@@ -17,7 +17,7 @@ type ActionIntent = CombatTypes.ActionIntent
 
 local EnemyAI = {}
 
-EnemyAI.FocusWeakestChance = 0.6 -- otherwise picks a random living player
+EnemyAI.FocusWeakestChance = 0.6 -- otherwise picks a random living, connected player
 
 function EnemyAI.averageDamage(spell: SpellConfig.Spell): number
 	local total = 0
@@ -52,7 +52,7 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Ac
 	local plan: { ActionIntent } = {}
 
 	for _ = 1, actions do
-		local players = Battle.living(battle, "Players")
+		local players = Battle.targetable(battle, "Players") -- never a disconnected player
 		if #players == 0 then
 			break
 		end

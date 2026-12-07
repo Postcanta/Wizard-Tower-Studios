@@ -54,6 +54,9 @@ local function isValidTarget(spell: Spell, caster: Participant, target: Particip
 	if not target or target.health <= 0 then
 		return false
 	end
+	if target.kind == "Player" and not target.connected and target.team ~= caster.team then
+		return false -- disconnected players can't be attacked (G21)
+	end
 	if spell.targeting == "SingleAlly" then
 		return target.team == caster.team
 	end
@@ -61,7 +64,7 @@ local function isValidTarget(spell: Spell, caster: Participant, target: Particip
 end
 
 local function foesOf(battle: Battle, caster: Participant): { Participant }
-	return Battle.living(battle, if caster.team == "Players" then "Enemies" else "Players")
+	return Battle.targetable(battle, if caster.team == "Players" then "Enemies" else "Players")
 end
 
 function CombatRules.new(): Battle.Rules
@@ -219,7 +222,7 @@ function CombatRules.new(): Battle.Rules
 		local events: { PresentationEvent } = {}
 		for _, p in battle.order do
 			local i = 1
-			while i <= #p.burns and p.health > 0 do
+			while i <= #p.burns and p.health > 0 and (p.kind ~= "Player" or p.connected) do -- paused while away
 				local burn = p.burns[i]
 				table.insert(
 					events,
