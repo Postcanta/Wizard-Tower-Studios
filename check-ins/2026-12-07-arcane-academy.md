@@ -424,6 +424,13 @@ the place. The game's Studio place is **Wizards**.
   - **Sim win rates:** prototype deck 1p 74% (was 61%), 2p 83% (was 70%). Starter decks vs the Sentinel: Ember 59, Glacier 69, Tempest 62 (were 59/34/43).
   - **Not seen yet:** a real fight in Studio. The new spells' effects are placeholders.
 
+- **A31, looks for the G29 spells (merged 6eac51b, Wizards saved as v46):**
+  - **Fix:** Stoke and Static Hex used to show burn flames on whoever had them.
+  - **When a spell lands:** Hearthfire raises a green column of light. Rime Shackle bursts ice spikes out of the ground (grey cracking ice if resisted; the ice shakes when a frozen enemy loses its turn). Stoke spirals embers up the ally. Static Hex slams a violet ring down on the target.
+  - **While it lasts:** frozen targets sit in an ice cage, Stoke shows an ember ring at the feet, and Static Hex shows a violet triangle with sparks falling.
+  - **Not seen yet:** the one-off effects in a real fight. The lasting looks were previewed on the arena daises.
+  - **From now on:** combat only, at your request.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
