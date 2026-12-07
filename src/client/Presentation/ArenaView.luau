@@ -90,6 +90,45 @@ function ArenaView.aimPoint(view: ArenaView, id: string): Vector3?
 	return m.Position + Vector3.new(0, ArenaView.AimHeight[p.team] or 3, 0)
 end
 
+-- Where a participant casts from (A29): at their aim point, facing the arena's center (across to the other side).
+function ArenaView.castFrame(view: ArenaView, id: string): CFrame?
+	local p = participant(view.snapshot, id)
+	local m = p and marker(p.team, p.slot)
+	if not (p and m) then
+		return nil
+	end
+	local at = m.Position + Vector3.new(0, ArenaView.AimHeight[p.team] or 3, 0)
+	local root = arena()
+	local center = root and root:FindFirstChild("Center", true)
+	local toward = if center and center:IsA("BasePart") then center.Position else at + m.CFrame.LookVector
+	local flat = Vector3.new(toward.X, at.Y, toward.Z)
+	if (flat - at).Magnitude < 0.1 then
+		flat = at + m.CFrame.LookVector
+	end
+	return CFrame.lookAt(at, flat)
+end
+
+-- The player character standing on a participant's dais, if any (A29: the caster's arm follows the rune). The
+-- battle snapshot doesn't say which player is which participant, so this looks for whoever stands on the slot.
+function ArenaView.characterAt(view: ArenaView, id: string): Model?
+	local p = participant(view.snapshot, id)
+	local m = p and p.team == "Players" and marker(p.team, p.slot)
+	if not m then
+		return nil
+	end
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local offset = root.Position - m.Position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude < 2.5 then
+				return char
+			end
+		end
+	end
+	return nil
+end
+
 function ArenaView.enemyModel(view: ArenaView, id: string): Model?
 	return view.enemies[id]
 end

@@ -7,6 +7,7 @@ local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
 local HudLayout = require("../src/client/UI/HudLayout")
 local Palette = require("../src/shared/Art/Palette")
+local Runes = require("../src/shared/Art/Runes")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 
 type Piece = ArenaBlueprint.Piece
@@ -345,5 +346,81 @@ return function(T)
 				T.truthy(AssetRegistry.get(entry.fallback) ~= nil, `{entry.key} fallback {entry.fallback} exists`)
 			end
 		end
+	end)
+
+	T.test("A29: every school has a one-stroke rune that fits its square", function()
+		local schools = {}
+		for _, spell in SpellConfig.All do
+			schools[spell.school] = true
+		end
+		for school in schools do
+			local rune = (Runes.BySchool :: any)[school]
+			T.truthy(rune ~= nil, `{school} has a rune`)
+			if rune then
+				T.truthy(#rune.points >= 4, `{rune.name} has at least 4 points`)
+				for _, p in rune.points do
+					T.truthy(math.abs(p.x) <= 1 and math.abs(p.y) <= 1, `{rune.name} stays inside its square`)
+				end
+				T.truthy(Runes.length(rune) > 2, `{rune.name} is a real stroke`)
+				local first, doneFirst = Runes.tipAt(rune, 0)
+				local last, doneLast = Runes.tipAt(rune, 1)
+				T.truthy(
+					first.x == rune.points[1].x and first.y == rune.points[1].y,
+					`{rune.name} starts at its first point`
+				)
+				T.truthy(last.x == rune.points[#rune.points].x, `{rune.name} ends at its last point`)
+				T.equal(doneFirst, 0, `{rune.name}: nothing drawn at the start`)
+				T.equal(doneLast, #rune.points - 1, `{rune.name}: everything drawn at the end`)
+				local previous = 0
+				for step = 1, 20 do
+					local _, done = Runes.tipAt(rune, step / 20)
+					T.truthy(done >= previous, `{rune.name}: the stroke only moves forward`)
+					previous = done
+				end
+			end
+		end
+	end)
+
+	T.test("A29: every cast draws its school's rune first; reduce motion shows it at once", function()
+		local events = CombatFixtures.resolveBatch().events
+		local casts = {}
+		for _, event in events do
+			if event.kind == "SpellCast" then
+				table.insert(casts, event)
+			end
+		end
+		local cues = EffectPlan.plan(events)
+		local runes = {}
+		for _, cue in cues do
+			if cue.effect == "Rune" then
+				table.insert(runes, cue)
+			end
+		end
+		T.equal(#runes, #casts, "one rune per cast")
+		for i, cast in casts do
+			local rune = runes[i]
+			local school = SpellConfig.ById[cast.spellId].school
+			T.truthy(
+				rune and rune.fromId == cast.casterId and rune.rune == school,
+				`{cast.casterId} draws the {school} rune`
+			)
+			T.truthy(rune and rune.color == school, "in the school's color")
+			T.truthy(rune and rune.drawSeconds == EffectPlan.Timing.RuneDrawSeconds, "drawn over time")
+		end
+		-- The bolt leaves once its rune is drawn.
+		for _, cue in cues do
+			if cue.effect == "Projectile" and cue.fromId == "P1" then
+				T.truthy(cue.at >= runes[1].at + EffectPlan.Timing.RuneDrawSeconds, "bolt flies after the rune")
+			end
+		end
+
+		local quick, quickFinish = EffectPlan.plan(events, { reduceMotion = true })
+		local _, finish = EffectPlan.plan(events)
+		for _, cue in quick do
+			if cue.effect == "Rune" then
+				T.equal(cue.drawSeconds, 0, "reduce motion: the rune isn't drawn stroke by stroke")
+			end
+		end
+		T.truthy(quickFinish < finish, "reduce motion: the round plays faster")
 	end)
 end
