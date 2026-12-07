@@ -2,6 +2,7 @@
 local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory")
 local ItemConfig = require("@game/ReplicatedStorage/Shared/Progression/ItemConfig")
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
+local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local Rewards = require("@game/ReplicatedStorage/Shared/Progression/Rewards")
 
 local function student(school: string): Profile.ProfileData
@@ -81,6 +82,26 @@ return function(T)
 			return 0.9
 		end)
 		T.equal(data.level, 2, "135 XP: level 2")
+	end)
+
+	T.test("G27: level rewards pay once, at levels 6 and 9", function()
+		local data = student("Ember")
+		data.level = 5
+		local summary = Rewards.grant(data, { xp = 400 })
+		T.equal(data.level, 6)
+		T.equal(summary.items.adept_robe, 1, "robe at level 6, shown in the reward line")
+		T.equal(data.inventory.adept_robe, 1)
+		data.level = 5 -- even passing level 6 again pays nothing more
+		Rewards.grant(data, { xp = 400 })
+		T.equal(data.inventory.adept_robe, 1, "paid once")
+		Rewards.grant(data, { xp = 520 + 660 + 820 })
+		T.equal(data.level, 9)
+		T.equal(data.inventory.scholar_hat, 1, "hat at level 9")
+		for _, reward in ProgressionConfig.LevelRewards do
+			for itemId in reward.items do
+				T.truthy(ItemConfig.get(itemId), `{itemId} exists`)
+			end
+		end
 	end)
 
 	T.test("one-time rewards pay once", function()

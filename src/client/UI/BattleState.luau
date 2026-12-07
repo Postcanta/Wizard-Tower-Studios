@@ -261,7 +261,7 @@ function BattleState.validTargets(state: State): { [string]: boolean }
 	for _, p in snapshot.participants do
 		if p.health > 0 then
 			local ally = p.team == mine.team
-			if (spell.targeting == "SingleAlly") == ally then
+			if (spell.targeting == "SingleAlly" or spell.targeting == "AllAllies") == ally then
 				result[p.id] = true
 			end
 		end
@@ -303,7 +303,7 @@ function BattleState.tapCard(state: State, cardId: string, now: number): ClientR
 		return nil
 	end
 	local spell = SpellConfig.get(card.spellId)
-	if spell and spell.targeting == "AllEnemies" then
+	if spell and (spell.targeting == "AllEnemies" or spell.targeting == "AllAllies") then
 		for id in BattleState.validTargets(state) do
 			return castRequest(state, id)
 		end
@@ -466,6 +466,8 @@ function BattleState.view(state: State, now: number): View
 		view.hint = waitingFor(state)
 	elseif spell and spell.targeting == "AllEnemies" then
 		view.hint = `Tap {spell.displayName} again to cast it at every enemy`
+	elseif spell and spell.targeting == "AllAllies" then
+		view.hint = `Tap {spell.displayName} again to cast it on your whole team`
 	elseif spell then
 		view.hint = `Choose a target for {spell.displayName}`
 	else

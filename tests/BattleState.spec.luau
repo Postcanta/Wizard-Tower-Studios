@@ -105,6 +105,23 @@ return function(T)
 		T.equal(request.targetId, "E1")
 	end)
 
+	T.test("G27: a team shield casts on a second tap, aimed at your own side", function()
+		local state = ready()
+		local hand = CombatFixtures.privateHand()
+		hand.cards[1].spellId = "glacier_glacial_bastion"
+		hand.cards[1].playable = true
+		hand.seq += 1
+		BattleState.applyHand(state, hand)
+		local bastion = hand.cards[1].cardId
+		T.equal(BattleState.tapCard(state, bastion, NOW), nil)
+		T.equal(BattleState.view(state, NOW).hint, "Tap Glacial Bastion again to cast it on your whole team")
+		local targets = BattleState.validTargets(state)
+		T.truthy(targets.P1 and targets.P2 and not targets.E1, "allies only")
+		local request = BattleState.tapCard(state, bastion, NOW) :: any
+		T.equal(request.kind, "Cast")
+		T.truthy(request.targetId == "P1" or request.targetId == "P2", "an ally names the group")
+	end)
+
 	T.test("H8: Pass sends once, then waits", function()
 		local state = ready()
 		local request = BattleState.pass(state) :: any

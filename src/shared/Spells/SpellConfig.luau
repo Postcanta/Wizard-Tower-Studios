@@ -1,9 +1,9 @@
 --!strict
--- The six prototype spells (G00). Owner: G. All tunable numbers live here, never in combat logic.
+-- The spells (G00, more in G27). Owner: G. All tunable numbers live here, never in combat logic.
 -- Shared so the HUD can show names, costs and descriptions. The server still owns every outcome.
 
 export type School = "Ember" | "Glacier" | "Tempest"
-export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly"
+export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "AllAllies" -- AllAllies: G27
 
 export type Effect =
 	{ kind: "Damage", min: number, max: number } -- uniform roll, inclusive
@@ -77,6 +77,55 @@ local SPELLS: { Spell } = {
 		cost = 4,
 		targeting = "AllEnemies",
 		effects = { { kind = "Damage", min = 260, max = 400 } },
+	},
+	-- G27: a new spell of their own for every school by level 4 (names are placeholders).
+	{
+		id = "ember_kindle",
+		school = "Ember",
+		displayName = "Kindle",
+		description = "Set an enemy smouldering: it burns for 30 each round for 3 rounds.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Burn", damagePerTurn = 30, turns = 3 } },
+	},
+	{
+		id = "ember_inferno_wyrm",
+		school = "Ember",
+		displayName = "Inferno Wyrm",
+		description = "A wyrm of flame sweeps every enemy for 180-220 damage, then burns them for 40 each round for 3 rounds.",
+		cost = 4,
+		targeting = "AllEnemies",
+		effects = {
+			{ kind = "Damage", min = 180, max = 220 },
+			{ kind = "Burn", damagePerTurn = 40, turns = 3 },
+		},
+	},
+	{
+		id = "glacier_hailstorm",
+		school = "Glacier",
+		displayName = "Hailstorm",
+		description = "Hail batters every enemy for 180-220 damage.",
+		cost = 3,
+		targeting = "AllEnemies",
+		effects = { { kind = "Damage", min = 180, max = 220 } },
+	},
+	{
+		id = "glacier_glacial_bastion",
+		school = "Glacier",
+		displayName = "Glacial Bastion",
+		description = "Wrap yourself and every ally in crystal that absorbs 150 damage.",
+		cost = 2,
+		targeting = "AllAllies",
+		effects = { { kind = "Shield", amount = 150 } },
+	},
+	{
+		id = "tempest_ball_lightning",
+		school = "Tempest",
+		displayName = "Ball Lightning",
+		description = "A crackling orb for anywhere from 20 to 160 damage.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 20, max = 160 } },
 	},
 }
 

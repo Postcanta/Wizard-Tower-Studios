@@ -28,8 +28,21 @@ function Rewards.grant(data: ProfileData, reward: Reward): Summary
 	local summary: Summary = { xp = 0, currency = 0, levelsGained = 0, newLevel = data.level, items = {} }
 	local xp = math.max(0, math.floor(reward.xp or 0))
 	if xp > 0 then
+		local levelBefore = data.level
 		summary.xp = xp
 		summary.levelsGained = Profile.addXp(data, xp)
+		-- Level rewards (G27): once per level, even if the profile somehow passes it twice.
+		for level = levelBefore + 1, data.level do
+			local extra = ProgressionConfig.LevelRewards[level]
+			if extra and Profile.claim(data, `level_{level}`) then
+				for itemId, count in extra.items do
+					local added = Inventory.add(data, itemId, count)
+					if added > 0 then
+						summary.items[itemId] = (summary.items[itemId] or 0) + added
+					end
+				end
+			end
+		end
 	end
 	local before = data.currency
 	Profile.addCurrency(data, math.max(0, math.floor(reward.currency or 0)))
@@ -37,7 +50,7 @@ function Rewards.grant(data: ProfileData, reward: Reward): Summary
 	for itemId, count in reward.items or {} do
 		local added = Inventory.add(data, itemId, count)
 		if added > 0 then
-			summary.items[itemId] = added
+			summary.items[itemId] = (summary.items[itemId] or 0) + added
 		end
 	end
 	summary.newLevel = data.level

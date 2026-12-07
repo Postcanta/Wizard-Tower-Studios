@@ -13,6 +13,14 @@ local function update(seq: number, data: Profile.ProfileData, extra: { [string]:
 end
 
 return function(T)
+	T.test("G27: at the max level the badge shows the school's title, and the level-up names it", function()
+		local s = ProgressState.new()
+		s.view = { level = 9, school = "Ember", xp = 0, xpToNext = 1000, currency = 0 } :: any
+		T.equal(ProgressState.title(s.view :: any), nil)
+		s.view = { level = 10, school = "Glacier", xp = 0, currency = 0 } :: any
+		T.equal((ProgressState.badge(s) :: any).xpText, "Master of Glacier")
+	end)
+
 	T.test("G26: the level-up line names the growth, and the Items tab shows battle stats", function()
 		T.equal(ProgressState.growthLine(4, 5), "+10 max health, +1 starting energy")
 		T.equal(ProgressState.growthLine(1, 3), "+20 max health")
@@ -47,9 +55,9 @@ return function(T)
 		T.truthy(not s.picker.open, "closes once the server has the school")
 		T.equal(#ProgressState.starterSpells("Tempest"), 3, "Tempest starter spells listed")
 		local ember = ProgressState.schoolSpells("Ember")
-		T.equal(#ember, 1, "only spells that unlock sooner are listed")
+		T.equal(#ember, 3, "only spells that unlock sooner are listed (Serpent, and Kindle and Inferno Wyrm from G27)")
 		T.equal(ember[1], "Flame Serpent at level 1 (others 5)", "sooner for Ember students")
-		T.equal(#ProgressState.schoolSpells("Tempest"), 2, "Tempest has two")
+		T.equal(#ProgressState.schoolSpells("Tempest"), 3, "Tempest has three (Ball Lightning, G27)")
 	end)
 
 	T.test("old updates are ignored; rewards and level-ups become messages that expire", function()
@@ -289,6 +297,10 @@ return function(T)
 
 		data.level = 4
 		ProgressState.applyUpdate(s, update(4, data), 20)
-		T.equal(s.toasts[#s.toasts].lines[1], "New spell: Frost Lance", "unlocks without a reward still get a message")
+		T.equal(
+			s.toasts[#s.toasts].lines[1],
+			"New spells: Frost Lance, Kindle, Inferno Wyrm",
+			"unlocks without a reward still get a message"
+		)
 	end)
 end

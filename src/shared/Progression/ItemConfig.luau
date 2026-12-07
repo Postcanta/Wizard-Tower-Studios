@@ -103,6 +103,25 @@ local ITEMS: { Item } = {
 		stats = {},
 		maxStack = 99,
 	},
+	-- G27: level rewards (ProgressionConfig.LevelRewards).
+	{
+		id = "adept_robe",
+		displayName = "Adept's Robe",
+		description = "Given to every student who reaches level 6. The hem never quite stops smouldering.",
+		slot = "Robe",
+		level = 6,
+		stats = { health = 80, power = 3 },
+		maxStack = 1,
+	},
+	{
+		id = "scholar_hat",
+		displayName = "Scholar's Hat",
+		description = "Given at level 9. It remembers every spell you've cast under it.",
+		slot = "Hat",
+		level = 9,
+		stats = { health = 50, power = 5 },
+		maxStack = 1,
+	},
 }
 
 local byId: { [string]: Item } = {}
