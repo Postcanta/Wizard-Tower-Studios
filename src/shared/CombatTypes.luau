@@ -1,0 +1,155 @@
+--!strict
+-- Shared combat contracts (T01). Owner: T. Changes need T review and, if breaking, a ProtocolVersion bump.
+-- Types describe what crosses the client/server boundary. Server-only rules and data never live here.
+
+-- Lifecycle: Idle > Setup > Planning > Resolve > EndRound > (Planning | Finished) > Cleanup
+export type Phase = "Idle" | "Setup" | "Planning" | "Resolve" | "EndRound" | "Finished" | "Cleanup"
+export type Team = "Players" | "Enemies"
+export type ParticipantKind = "Player" | "Enemy"
+export type Outcome = "Victory" | "Defeat"
+export type StatusKind = "Burn" | "Shield"
+
+-- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
+export type BattleId = string
+export type ParticipantId = string
+export type SpellId = string
+export type CardInstanceId = string
+
+-- Client -> server. The server derives the acting participant from the Player; clients never send it.
+export type CastIntent = {
+	kind: "Cast",
+	battleId: BattleId,
+	round: number,
+	cardId: CardInstanceId,
+	targetId: ParticipantId, -- self-targeted spells use the caster's own id
+}
+export type PassIntent = {
+	kind: "Pass",
+	battleId: BattleId,
+	round: number,
+}
+export type ActionIntent = CastIntent | PassIntent
+export type RematchIntent = {
+	kind: "Rematch",
+	battleId: BattleId,
+}
+export type ClientRequest = ActionIntent | RematchIntent
+
+export type RejectReason =
+	"NotATable"
+	| "BadKind"
+	| "UnknownKind"
+	| "UnexpectedField"
+	| "BadBattleId"
+	| "BadRound"
+	| "BadCardId"
+	| "BadTargetId"
+
+export type StatusEffect = {
+	kind: StatusKind,
+	amount: number, -- Burn: damage per tick. Shield: points remaining.
+	turnsLeft: number?, -- nil = lasts until used up
+}
+
+-- Server -> all participants. Public information only.
+export type ParticipantPublic = {
+	id: ParticipantId,
+	kind: ParticipantKind,
+	team: Team,
+	slot: number,
+	displayName: string,
+	health: number,
+	maxHealth: number,
+	energy: number,
+	statuses: { StatusEffect },
+	handCount: number,
+	deckCount: number,
+	discardCount: number,
+	hasActed: boolean, -- planning only: whether an action was accepted this round
+	connected: boolean,
+}
+
+export type BattleSnapshot = {
+	protocolVersion: number,
+	seq: number, -- increases with every snapshot of this battle; drop older ones
+	battleId: BattleId,
+	phase: Phase,
+	round: number,
+	phaseDeadline: number?, -- server time (workspace:GetServerTimeNow()) when the phase ends
+	participants: { ParticipantPublic },
+	outcome: Outcome?,
+}
+
+-- Server -> owning player only. Never sent to anyone else.
+export type CardInHand = {
+	cardId: CardInstanceId,
+	spellId: SpellId,
+	energyCost: number,
+	playable: boolean, -- server's view; the server still validates every cast
+}
+
+export type PrivateHandSnapshot = {
+	protocolVersion: number,
+	seq: number,
+	battleId: BattleId,
+	participantId: ParticipantId,
+	round: number,
+	cards: { CardInHand },
+}
+
+-- Server -> all participants, in resolution order. Presentation only: never drives outcomes.
+export type PresentationEvent =
+	{ kind: "PhaseChanged", phase: Phase, round: number, deadline: number? }
+	| { kind: "SpellCast", casterId: ParticipantId, spellId: SpellId, targetId: ParticipantId }
+	| { kind: "Passed", participantId: ParticipantId }
+	| {
+		kind: "Damage",
+		sourceId: ParticipantId?,
+		targetId: ParticipantId,
+		amount: number, -- health lost
+		absorbed: number, -- blocked by shield
+		spellId: SpellId?,
+	}
+	| { kind: "ShieldGained", targetId: ParticipantId, amount: number }
+	| { kind: "StatusApplied", targetId: ParticipantId, status: StatusKind, amount: number, turns: number? }
+	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
+	| { kind: "Defeated", participantId: ParticipantId }
+	| { kind: "BattleEnded", outcome: Outcome }
+
+export type PresentationBatch = {
+	protocolVersion: number,
+	seq: number,
+	battleId: BattleId,
+	round: number,
+	events: { PresentationEvent },
+}
+
+local CombatTypes = {}
+
+CombatTypes.ProtocolVersion = 1
+
+CombatTypes.Phases = table.freeze({
+	"Idle",
+	"Setup",
+	"Planning",
+	"Resolve",
+	"EndRound",
+	"Finished",
+	"Cleanup",
+} :: { Phase })
+
+-- RemoteEvent names. T11 creates them under ReplicatedStorage.Remotes.
+CombatTypes.Remotes = table.freeze({
+	Request = "Combat_Request", -- client -> server: ClientRequest
+	Snapshot = "Combat_Snapshot", -- server -> participants: BattleSnapshot
+	PrivateHand = "Combat_PrivateHand", -- server -> owner: PrivateHandSnapshot
+	Presentation = "Combat_Presentation", -- server -> participants: PresentationBatch
+})
+
+CombatTypes.Limits = table.freeze({
+	MaxIdLength = 64,
+	MaxRound = 500,
+	MaxRequestFields = 8,
+})
+
+return table.freeze(CombatTypes)

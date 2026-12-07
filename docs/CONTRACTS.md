@@ -1,0 +1,45 @@
+# Combat contracts and team rules (T01)
+
+Owner: T. Changing anything here needs T review. A breaking change to a contract bumps `ProtocolVersion` in `src/shared/CombatTypes.luau`.
+
+## Contract files
+| File | What it is |
+|---|---|
+| `src/shared/CombatTypes.luau` | Typed contracts: client requests, public battle snapshot, private hand snapshot, presentation events, remote names, limits. |
+| `src/shared/CombatValidation.luau` | `validateClientRequest(payload)`: shape check for every client request. Returns a fresh copy or a reject reason. |
+| `src/shared/CombatFixtures.luau` | Mock snapshots, hand, resolve events and valid requests for UI/VFX work before integration. Placeholder numbers, not balance. |
+
+## Data flow
+- Client → server: one RemoteEvent `Combat_Request` carrying a `ClientRequest` (`Cast`, `Pass` or `Rematch`).
+  - The server works out who is acting from the `Player`. Clients never send a participant id.
+  - Shape check first (`CombatValidation`), then battle checks in T10: phase is Planning, round matches, card is in that player's hand, energy, valid target, one accepted action per participant per round, rate limit.
+- Server → all participants: `Combat_Snapshot` (`BattleSnapshot`, public info only) and `Combat_Presentation` (`PresentationBatch`, events in resolution order).
+- Server → one player: `Combat_PrivateHand` (`PrivateHandSnapshot`). Never sent to anyone else.
+- Every message has `seq`. Clients ignore anything older than what they already have.
+- `CardInstanceId`s are random per battle so they can't reveal deck order. Decks, RNG and spell rules stay on the server.
+- Presentation (UI, VFX, audio) only displays state. It never decides outcomes. Timing comes from `phaseDeadline` (server time).
+
+## Module ownership
+Folders get created when the first file needs them.
+
+| Path | Owner |
+|---|---|
+| `src/shared/Combat*.luau` (contracts, validation, fixtures) | T |
+| `src/server/Combat/` (state machine, remotes, integration) | T |
+| `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
+| `src/client/Presentation/` (VFX/audio playback) | A |
+| `src/client/UI/` (HUD, hand, targeting) | U |
+| `tests/` | whoever owns the code under test |
+
+## Studio / Rojo boundary
+- **Rojo owns** (code, in Git): `ReplicatedStorage.Shared` ← `src/shared`, `ServerScriptService.Server` ← `src/server`, `StarterPlayerScripts.Client` ← `src/client`. Anything made in Studio inside these is replaced on the next sync. Never edit there in Studio.
+- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
+- Code finds Studio assets by path or by asset ID through one asset registry module (A00). Asset IDs are only ever copied from Roblox, never invented.
+- The place file is saved/published from Studio, not committed.
+
+## Branches and pull requests
+- One issue per short-lived branch: `<role>/<issue>-<short-name>`, e.g. `t/T10-battle-state`, `g/G10-deck`. Use a worktree per active issue.
+- Before a PR, all four checks pass (see README): format, lint, tests, Rojo build. Bugs get a regression test.
+- PR description: issue ID, what changed, checks run and their results, Studio playtest notes if gameplay changed.
+- A person reviews every PR. Contract changes also need T review. No force-push to the main branch, and nobody merges or publishes without approval.
+- Update the issue's status in `BACKLOG.md` in the same PR.

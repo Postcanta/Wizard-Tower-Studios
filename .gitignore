@@ -1,0 +1,7 @@
+# Rojo build output and editor sourcemaps
+/build/
+sourcemap.json
+*.rbxl.lock
+*.rbxlx.lock
+# Selene's generated Roblox standard library
+roblox.yml

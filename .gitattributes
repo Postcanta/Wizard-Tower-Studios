@@ -1,0 +1,4 @@
+# Keep LF line endings everywhere so StyLua checks also pass on Windows clones
+* text=auto eol=lf
+*.rbxl binary
+*.rbxm binary

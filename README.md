@@ -1,0 +1,46 @@
+# Arcane Academy
+
+Original Roblox wizard game with turn-based spell-card combat. Project rules: `CLAUDE.md`. Tasks: `BACKLOG.md`. Combat contracts, ownership and branch rules: `docs/CONTRACTS.md`.
+
+## Setup (Windows)
+1. Install [Rokit](https://github.com/rojo-rbx/rokit) (manages the tool versions pinned in `rokit.toml`), then open a new terminal.
+2. In the repo folder, install the pinned tools (Rojo, Selene, StyLua, Lune):
+   ```powershell
+   rokit install
+   ```
+   On first use Rokit asks you to trust each tool.
+3. Install the Rojo plugin into Roblox Studio (once):
+   ```powershell
+   rojo plugin install
+   ```
+
+## Work in Studio
+1. Start the sync server:
+   ```powershell
+   rojo serve
+   ```
+2. In Studio, open the game's place, then **Plugins → Rojo → Connect**.
+3. Code from `src/` appears in Studio and updates when you save. Press Play: the Output window shows `[ArcaneAcademy] server loaded` and `client loaded`.
+
+What Rojo controls and what stays in Studio: see `docs/CONTRACTS.md`.
+
+## Checks (run before every PR; CI runs the same)
+```powershell
+stylua --check src tests
+```
+```powershell
+selene src tests
+```
+```powershell
+lune run tests/run
+```
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null; rojo build default.project.json -o build/ArcaneAcademy.rbxlx
+```
+`stylua src tests` (without `--check`) fixes formatting.
+
+## Layout
+- `src/shared` → ReplicatedStorage.Shared (contracts and code both sides use)
+- `src/server` → ServerScriptService.Server
+- `src/client` → StarterPlayer.StarterPlayerScripts.Client
+- `tests/` → unit tests run by Lune outside Studio (pure Luau modules only)
