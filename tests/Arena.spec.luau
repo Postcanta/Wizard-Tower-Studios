@@ -2,6 +2,7 @@
 local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
 local ArenaLayout = require("../src/shared/Art/ArenaLayout")
 local AssetRegistry = require("../src/shared/Art/AssetRegistry")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
 local HudLayout = require("../src/client/UI/HudLayout")
@@ -321,8 +322,28 @@ return function(T)
 				T.truthy(entry.source ~= nil, `{entry.key} names its source`)
 			end
 		end
-		for _, key in { "Arena", "HollowSentinel", "VfxEmberProjectile", "VfxImpact" } do
+		for _, key in { "Arena", "HollowSentinelPlaceholder", "VfxEmberProjectile", "VfxImpact" } do
 			T.equal((AssetRegistry.get(key) :: any).status, "Placeholder", `{key} is a placeholder now`)
+		end
+	end)
+
+	T.test("A22: every enemy figure is registered and falls back to a built block placeholder", function()
+		for id, kind in BattleRules.Enemies do
+			local key = (kind :: any).Model
+			local entry = AssetRegistry.get(key)
+			T.truthy(entry ~= nil, `{id} figure {key} is registered`)
+			local seen = {}
+			while entry and entry.status ~= "Placeholder" and not seen[entry.key] do
+				seen[entry.key] = true
+				entry = if entry.fallback then AssetRegistry.get(entry.fallback) else nil
+			end
+			local path = entry and entry.path or ""
+			T.truthy(string.find(path, "Assets/Enemies/", 1, true) ~= nil, `{key} falls back to a built placeholder`)
+		end
+		for _, entry in AssetRegistry.All do
+			if entry.fallback then
+				T.truthy(AssetRegistry.get(entry.fallback) ~= nil, `{entry.key} fallback {entry.fallback} exists`)
+			end
 		end
 	end)
 end

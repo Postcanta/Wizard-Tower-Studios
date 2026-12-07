@@ -17,6 +17,7 @@ export type Entry = {
 	volume: number?, -- sounds: 0 to 1 (A21); the mix is set here so a new upload needs no code change
 	status: Status,
 	source: string?, -- who made it / license
+	fallback: string?, -- key used when this asset isn't in the place (A22: generated figure -> block placeholder)
 	note: string,
 }
 
@@ -38,22 +39,42 @@ local ENTRIES: { Entry } = {
 		note = "Low wind and distant chimes, looping; plays during battles (A21)",
 	},
 
-	-- Enemy (A10)
+	-- Enemies (A10, G24). The figures are generated meshes (A22) kept in a folder the arena builder doesn't touch; the
+	-- block placeholders it builds stay as the fallback.
 	{
 		key = "HollowSentinel",
 		kind = "Model",
-		path = "ReplicatedStorage/Assets/Enemies/HollowSentinel",
-		status = "Placeholder",
-		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
-		note = "Stone-and-lantern guardian; placeholder block rig first",
+		path = "ReplicatedStorage/Assets/EnemyArt/HollowSentinel",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A22)",
+		fallback = "HollowSentinelPlaceholder",
+		note = "Stone guardian with a lantern in its chest; Root part + Body mesh, faces -Z like the placeholder",
 	},
 	{
 		key = "Thornling",
 		kind = "Model",
+		path = "ReplicatedStorage/Assets/EnemyArt/Thornling",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A22)",
+		fallback = "ThornlingPlaceholder",
+		note = "Small bramble creature that comes in packs; Root part + Body mesh",
+	},
+	{
+		key = "HollowSentinelPlaceholder",
+		kind = "Model",
+		path = "ReplicatedStorage/Assets/Enemies/HollowSentinel",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
+		note = "Stone-and-lantern block rig",
+	},
+	{
+		key = "ThornlingPlaceholder",
+		kind = "Model",
 		path = "ReplicatedStorage/Assets/Enemies/Thornling",
 		status = "Placeholder",
 		source = "Original, built in Studio from ArenaBlueprint by tools/studio (G24)",
-		note = "Small bramble creature that comes in packs; placeholder block rig",
+		fallback = "HollowSentinelPlaceholder",
+		note = "Bramble ball block rig",
 	},
 
 	-- Spell effects: one reusable template per school, tinted per spell (A10)

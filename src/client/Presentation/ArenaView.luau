@@ -34,17 +34,25 @@ local ArenaView = {}
 -- Height above a slot marker that effects aim at (roughly chest height).
 ArenaView.AimHeight = { Players = 3, Enemies = 4 }
 
--- Finds a Studio-owned asset from its AssetRegistry path, e.g. "ReplicatedStorage/Assets/Vfx/Burn".
+-- Finds a Studio-owned asset from its AssetRegistry path, e.g. "ReplicatedStorage/Assets/Vfx/Burn". When it isn't in
+-- the place, follows the entry's fallback (A22: a generated enemy figure falls back to its block placeholder).
 function ArenaView.findAsset(key: string): Instance?
+	local seen: { [string]: boolean } = {}
 	local entry = AssetRegistry.get(key)
-	if not (entry and entry.path) then
-		return nil
+	while entry and not seen[entry.key] do
+		seen[entry.key] = true
+		if entry.path then
+			local node: Instance? = game
+			for name in string.gmatch(entry.path, "[^/]+") do
+				node = if node then node:FindFirstChild(name) else nil
+			end
+			if node then
+				return node
+			end
+		end
+		entry = if entry.fallback then AssetRegistry.get(entry.fallback) else nil
 	end
-	local node: Instance? = game
-	for name in string.gmatch(entry.path, "[^/]+") do
-		node = if node then node:FindFirstChild(name) else nil
-	end
-	return node
+	return nil
 end
 
 function ArenaView.new(): ArenaView

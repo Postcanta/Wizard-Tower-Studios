@@ -3,7 +3,7 @@
 Owner: A. Code: `src/shared/Art/ArenaBlueprint.luau` (arena and enemy as data), `src/shared/Art/EffectPlan.luau` (what plays when), `src/client/Presentation/ArenaView.luau` and `SpellEffects.luau` (playing it in Roblox), `tools/studio/` (builds the Studio parts). Tests: `tests/Arena.spec.luau`.
 
 ## What is in the Wizards place
-Built by `tools/studio`, Studio-owned (not synced by Rojo), all placeholders made from plain parts:
+Built by `tools/studio`, Studio-owned (not synced by Rojo), placeholders made from plain parts unless the row says otherwise:
 
 | Path | What |
 |---|---|
@@ -13,6 +13,7 @@ Built by `tools/studio`, Studio-owned (not synced by Rojo), all placeholders mad
 | `Workspace/Arena/BattleGate` | Pedestal whose ProximityPrompt is tagged `ArcaneBattleStart`. Players who use it within 8 seconds of each other fight together. |
 | `ReplicatedStorage/Assets/Enemies/HollowSentinel` | Placeholder enemy: stone block figure with a lantern, facing the players. |
 | `ReplicatedStorage/Assets/Enemies/Thornling` | Placeholder small enemy (G24): a bramble ball on stubby legs with glowing eyes. Packs of two or three use the E1 to E3 daises. |
+| `ReplicatedStorage/Assets/EnemyArt/HollowSentinel`, `.../Thornling` | The real figures (A22): meshes made with Roblox Studio mesh generation. Each is an invisible `Root` part (2×1×2, centre 0.5 above the ground, the pivot) plus a `Body` mesh standing on the ground and facing -Z (towards the players). The arena script does not touch this folder. If a figure is missing, the battle uses its block placeholder above (`fallback` in AssetRegistry). |
 | `ReplicatedStorage/Assets/Vfx/*` | Six effect templates: EmberProjectile, GlacierProjectile, GlacierShield, TempestStrike, Burn, Impact. Particles use Roblox's default texture. |
 
 To rebuild after changing `ArenaBlueprint` or the palette:
