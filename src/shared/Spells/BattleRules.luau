@@ -7,8 +7,8 @@
 --     everyone has acted. No choice = pass. Unspent energy carries over.
 --   Resolve: players in slot order, then enemies in slot order. A participant defeated earlier in the round does
 --     not act. Casting spends the cost and discards the card. Damage hits shield first, then health.
---     Shields stack up to ShieldCap. Each Burn is tracked separately, up to MaxBurnsPerTarget per target
---     (a new one past the limit replaces the one with fewest turns left).
+--     Shields stack up to ShieldCap. Each Burn is tracked separately, up to MaxBurnsPerTarget per caster on a target
+--     (G25; a new one past the limit replaces that caster's burn with the fewest turns left).
 --   EndRound: burns tick in the order they were applied, then lose a turn. If every enemy is at 0 health: Victory.
 --     If every player is at 0: Defeat. If MaxRounds has passed: Defeat.
 -- Defeated players stay in the battle at 0 health and can't act; teammates can still win.
@@ -32,7 +32,7 @@ BattleRules.Energy = table.freeze({
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
 BattleRules.ShieldCap = 300
-BattleRules.MaxBurnsPerTarget = 3
+BattleRules.MaxBurnsPerTarget = 3 -- per caster (G25)
 BattleRules.MaxPlayers = 2
 
 -- The prototype's single enemy. It scales with the number of players at battle start: more health, and one

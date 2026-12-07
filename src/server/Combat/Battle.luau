@@ -31,7 +31,7 @@ type Team = CombatTypes.Team
 type Outcome = CombatTypes.Outcome
 
 export type Card = { cardId: string, spellId: string }
-export type Burn = { damagePerTurn: number, turnsLeft: number }
+export type Burn = { damagePerTurn: number, turnsLeft: number, casterId: string? } -- casterId: for the per-caster limit (G25)
 
 -- Server-side participant state. Only Battle.snapshot / Battle.privateHand decide what leaves the server.
 export type Participant = {
