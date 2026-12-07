@@ -5,6 +5,7 @@
 -- ball, and sounds are skipped until they have real asset ids, so nothing here can break a battle.
 
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
 local ArenaView = require("./ArenaView")
@@ -12,6 +13,7 @@ local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry"
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+local RuneCasting = require("./RuneCasting")
 
 type Cue = EffectPlan.Cue
 
@@ -114,6 +116,14 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue)
 	local origin = if cue.fromId then ArenaView.aimPoint(view, cue.fromId) else nil
 	playSound(cue, origin or target, folder)
 
+	if cue.effect == "Rune" then
+		local holder = RuneCasting.draw(view, cue, folder)
+		if holder then
+			track(holder, cue.duration + 0.1)
+		end
+		return
+	end
+
 	if cue.effect == "Defeated" then
 		local model = ArenaView.enemyModel(view, cue.toId)
 		if model then
@@ -165,7 +175,11 @@ function SpellEffects.play(view: ArenaView.ArenaView, batch: CombatTypes.Present
 	if batch.battleId ~= view.battleId then
 		return
 	end
-	local cues = EffectPlan.plan(batch.events)
+	-- The player's "reduce motion" setting (U22): runes show whole instead of being drawn (A29).
+	local ok, reduced = pcall(function()
+		return (GuiService :: any).ReducedMotionEnabled
+	end)
+	local cues = EffectPlan.plan(batch.events, { reduceMotion = ok and reduced == true })
 	for _, cue in cues do
 		task.delay(cue.at, playCue, view, cue)
 	end

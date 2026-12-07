@@ -10,7 +10,12 @@ type PresentationEvent = CombatTypes.PresentationEvent
 
 -- Projectile: flies from caster to target. Strike: falls from the sky onto each target hit.
 -- Shield: bubble on the target. Impact: hit flash. Burn: flames flare. Defeated: target fades. Pass: small puff.
-export type EffectKind = "Projectile" | "Strike" | "Shield" | "Impact" | "Burn" | "Defeated" | "Pass"
+-- Rune (A29): the caster draws their school's rune (Runes.luau) in the air before the spell takes effect.
+export type EffectKind = "Projectile" | "Strike" | "Shield" | "Impact" | "Burn" | "Defeated" | "Pass" | "Rune"
+
+export type PlanOptions = {
+	reduceMotion: boolean?, -- the player's "reduce motion" setting: runes appear whole instead of being drawn
+}
 
 export type Cue = {
 	at: number, -- seconds after the batch arrives
@@ -22,6 +27,8 @@ export type Cue = {
 	scale: number,
 	duration: number,
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
+	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
+	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
 }
 
 export type Visual = {
@@ -129,6 +136,9 @@ EffectPlan.Timing = table.freeze({
 	BurnSeconds = 0.6,
 	DefeatSeconds = 1,
 	PassSeconds = 0.5,
+	RuneDrawSeconds = 0.9, -- the caster draws the rune; the spell goes off as the stroke ends
+	RuneFadeSeconds = 0.4, -- the finished rune flares and fades while the spell flies
+	RuneQuickSeconds = 0.25, -- reduce motion: the rune shows whole for a moment before the spell
 })
 
 EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
@@ -138,7 +148,8 @@ local function schoolColor(spellId: string?): string
 	return if spell then spell.school else "Burn"
 end
 
-function EffectPlan.plan(events: { PresentationEvent }): ({ Cue }, number)
+function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): ({ Cue }, number)
+	local reduceMotion = options ~= nil and options.reduceMotion == true
 	local T = EffectPlan.Timing
 	local cues: { Cue } = {}
 	local t = 0
@@ -150,6 +161,22 @@ function EffectPlan.plan(events: { PresentationEvent }): ({ Cue }, number)
 
 	for _, event in events do
 		if event.kind == "SpellCast" then
+			local spell = SpellConfig.ById[event.spellId]
+			if spell then
+				local draw = if reduceMotion then 0 else T.RuneDrawSeconds
+				add({
+					at = t,
+					effect = "Rune",
+					fromId = event.casterId,
+					toId = event.targetId,
+					color = spell.school,
+					scale = 1,
+					duration = draw + T.RuneFadeSeconds,
+					rune = spell.school,
+					drawSeconds = draw,
+				})
+				t += if reduceMotion then T.RuneQuickSeconds else draw
+			end
 			local visual = EffectPlan.Visuals[event.spellId]
 			if visual and visual.effect == "Projectile" then
 				add({
