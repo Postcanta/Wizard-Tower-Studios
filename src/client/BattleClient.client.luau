@@ -41,6 +41,9 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	onPass = function()
 		send(BattleState.pass(state))
 	end,
+	onLeave = function()
+		send(BattleState.leave(state))
+	end,
 	onRematch = function()
 		send(BattleState.rematch(state))
 	end,

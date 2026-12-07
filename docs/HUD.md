@@ -17,7 +17,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 - Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
 - After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes, and the hint shows the reason.
 - The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
-- Victory or Defeat: banner with **Rematch** (Leave comes later; for now the battle closes on its own after the rematch window). Rematch shows "Waiting for Player Two" until everyone has accepted.
+- Victory or Defeat: banner with **Rematch** and **Leave**. Rematch shows "Waiting for the others..." until everyone has accepted. Leave (T21) closes the battle for that player at once and puts them back where they started the fight; the others keep their rematch. With neither, the battle closes on its own after the rematch window.
 - Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
 - Nothing in the HUD decides outcomes: it only shows server snapshots and sends `ClientRequest`s.
 
@@ -35,7 +35,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H9 | Any | Server rejects an action (e.g. a stale round) | Card shakes, reason shown, hand stays usable |
 | H10 | 2 players | One player acts first | Their row shows the ready tick to both players; neither sees the other's hand |
 | H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues; enemies stop attacking them |
-| H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players |
+| H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players; Leave closes the battle for you only |
 | H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger; hover shows card details |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; pulses and shakes are reduced |
 

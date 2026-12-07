@@ -30,6 +30,8 @@ return function(T)
 	T.test("accepts pass and rematch", function()
 		T.truthy(validate({ kind = "Pass", battleId = "b1", round = 1 }), "pass")
 		T.truthy(validate({ kind = "Rematch", battleId = "b1" }), "rematch")
+		T.truthy(validate({ kind = "Leave", battleId = "b1" }), "leave")
+		T.equal(validate({ kind = "Leave", battleId = "b1", round = 1 }), nil, "leave takes no round")
 	end)
 
 	T.test("rejects non-tables", function()

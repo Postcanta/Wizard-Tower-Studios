@@ -548,6 +548,17 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 		return nil
 	end
 
+	if request.kind == "Leave" then
+		-- Only once the fight is over. The leaver stops counting for the rematch (like a disconnect, so a rematch
+		-- the others already asked for starts now); BattleHub frees their seat so they can't be brought back.
+		if battle.phase ~= "Finished" then
+			return "WrongPhase"
+		end
+		p.wantsRematch = false
+		Battle.setConnected(battle, participantId, false)
+		return nil
+	end
+
 	if battle.phase ~= "Planning" then
 		return "WrongPhase"
 	end
