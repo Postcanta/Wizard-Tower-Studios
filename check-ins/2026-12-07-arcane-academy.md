@@ -104,5 +104,4 @@ the place. The game's Studio place is **Wizards**.
 
 ## Next
 Review and merge the playtest fixes. Then more test battles (ALL11): two players, and on a phone screen. Then the
-P1 review with you before P2 (the
-adventure slice).
+P1 review with you before P2 (the adventure slice).
