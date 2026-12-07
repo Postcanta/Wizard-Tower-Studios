@@ -107,11 +107,23 @@ the place. The game's Studio place is **Wizards**.
   - Clicks on the middle of an enemy panel (where the health bar is) never selected it in the test tool. Checked
     by hand: tapping there works, so it was the test tool, not the game.
 
+- **Phone-screen test battles (Device Simulator, Galaxy A06 705x338 and iPhone 17 Pro 750x381):**
+  - The battle started from a tap on the gate prompt and ran with no errors from the game code on either phone.
+  - Found: card names broke mid-word (cards were only 69 px wide), health ("700 / 700") and the status line
+    were clipped, the movement thumbstick stayed on screen in battle, the hint was hard to read over the
+    character, and the game allowed portrait although the HUD is landscape only.
+  - Fixed on branch `u/ALL11-phone-fixes`: square cards on phones with the name under the cost badge,
+    wider side panels and taller phone rows, the hint between the side panels with an outline, touch
+    controls hidden during battle, landscape only. Format clean, lint 0 errors and 0 warnings, 118 of 118
+    tests pass, Rojo build OK. Not yet merged or synced to Wizards.
+
 ## Waiting on a person
+- Approve merging the phone fixes, then sync Wizards so they can be checked on screen.
+- Start a two-player local server for the disconnect and rejoin test (Studio, Test, Clients and Servers).
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-More test battles (ALL11): on a phone screen (Device Simulator), and a disconnect and rejoin. Then the
+Check the phone fixes on screen after merging, then the disconnect and rejoin test battle (ALL11). Then the
 P1 review with you before P2 (the adventure slice).
