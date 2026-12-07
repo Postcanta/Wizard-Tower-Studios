@@ -383,6 +383,22 @@ the place. The game's Studio place is **Wizards**.
     - One stump prompt was blocked by Roblox's content filter; a plainer prompt worked.
   - **Not seen yet:** how it looks.
 
+- **A24 stage 4, the characters (`a/A24-world-art-4`, you approved; merged 408cbd6, Wizards saved as version 39):**
+  generated figures for Professor Sorrel, Archivist Quill and Warden Bramble, standing where their block robes were,
+  with the same facing. Their talk prompts are unchanged. Not seen yet; they don't move yet.
+
+- **A25, the school halls (`a/A25-school-halls`, you approved; merged 89c1d2a, synced, Wizards saved as version 42;
+  198 of 198 tests pass):**
+  - **What:** walk-in halls on the diagonals around the courtyard: Ember (south-west, sandstone, chimney, braziers),
+    Glacier (north-west, marble, ice spire, frost crystals), Tempest (south-east, dark slate, 30-stud tower, floating
+    rune stones). Each is 22 × 22 and 16 tall, with a doorway facing the courtyard, a cobblestone walk, a dais with the
+    school orb, lamps, banners and a sign. The north-east corner is kept for the greenhouse (A28).
+  - **Also:** three hills moved out of the way; the world budget raised to 450 parts and 40 lights.
+  - **Checked:** in play mode (no fight, no NPC talk) the character walked through each door onto each hall floor.
+  - **Not seen yet:** how it looks.
+  - **Next:** A26 Grand Library, A27 Great Hall with clock tower, A28 dorms, potions classroom and greenhouse, then the
+    arena art.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
