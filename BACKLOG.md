@@ -54,7 +54,7 @@ another task first), **Idea** (not agreed yet).
 
 | ID | Task | Role | Status |
 |---|---|---|---|
-| G22 | Starter decks per school: each school starts with its own spell (option 1, 7 cards) | G | Built (branch `g/G22-starter-decks`, waiting for a merge) |
+| G22 | Starter decks per school: each school starts with its own spell (option 1, 7 cards) | G | Done (not tried live yet) |
 | A21 | Sounds for casting, hits and shield breaks | A | Waiting (sound assets) |
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
 | G24 | Encounters with 2-3 smaller enemies (gives Thunder Drake a job) | G, T | Idea |
