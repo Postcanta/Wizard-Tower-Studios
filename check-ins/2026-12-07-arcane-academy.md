@@ -354,10 +354,16 @@ the place. The game's Studio place is **Wizards**.
     and `docs/SOUNDS.md` on how to add a sound. No sound IDs added: they need your pick.
   - All three merge cleanly together: 193 of 193 tests pass.
 
+- **A22, enemy figures (`a/A22-enemy-models`, you approved; merged 48d9a7e, synced, Wizards saved as version 29;
+  194 of 194 tests pass):** the Hollow Sentinel and Thornling are now 3D meshes made with Roblox Studio mesh
+  generation, kept in `ReplicatedStorage/Assets/EnemyArt` (the arena script leaves that folder alone). If one is
+  missing, the battle uses the old block figure. Not seen yet: which way they face in a battle (Studio was not drawing).
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
+- Put the ChatGPT card art and emblem images in `art/cards` and `art/emblems` (A23).
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25, ALL22, G26, G27, G28, U22 and A21 prep merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
