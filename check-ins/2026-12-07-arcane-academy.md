@@ -119,13 +119,22 @@ the place. The game's Studio place is **Wizards**.
     StarterGui by hand until Rojo reconnects). Checked again on both phones: every label fits, card names read
     in full, no thumbstick in battle, no errors from the game code.
 
+- **Disconnect test battle (Studio local server, 2 players):**
+  - Player2 left mid-round. Player1 saw "Player2 (away)" at once, the round still ended on time with
+    Player2 passing, and round 2 started. No errors from the game code.
+  - The Sentinel kept attacking the away player (Player2 went from 700 to 425 while gone).
+  - Rejoining the same battle needs the same player coming back, which Studio test servers cannot do (each
+    test player gets a new id). The automated tests cover it (seat kept, hand sent again on rejoin); the
+    first live check is in the published game with two people.
+
 ## Waiting on a person
+- Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
+- P1 review: approve the combat slice as done, so P2 (the adventure slice) can start.
 - Approve merging the phone fixes, then sync Wizards so they can be checked on screen.
-- Start a two-player local server for the disconnect and rejoin test (Studio, Test, Clients and Servers).
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-The disconnect and rejoin test battle (ALL11). Then the
-P1 review with you before P2 (the adventure slice).
+After your P1 approval: P2, the adventure slice (T20, G20, A20, U20). A rejoin check in the published game
+when two people can play together.
