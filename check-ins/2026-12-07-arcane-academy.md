@@ -431,6 +431,13 @@ the place. The game's Studio place is **Wizards**.
   - **Not seen yet:** the one-off effects in a real fight. The lasting looks were previewed on the arena daises.
   - **From now on:** combat only, at your request.
 
+- **U23, hits land with the effects (merged dc18d5c, Wizards saved as v47):** you asked for damage to happen when the spell reaches its target, not on click.
+  - **Battle screen:** health, shields, statuses and log lines now change when each spell's effect lands. The arena's status looks follow the same timing.
+  - **Rounds:** play one after another. Cards stay locked while a round plays, and the Victory/Defeat banner waits for the final blow.
+  - **Timers:** the server adds the effect time (up to 20 s a batch) to the planning timer and the rematch window.
+  - **Checked:** the client loads in play mode with no errors from our scripts. The only errors were from a Building Tools plugin in Studio.
+  - **Not seen yet:** in a real fight.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
