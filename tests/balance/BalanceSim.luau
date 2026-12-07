@@ -35,13 +35,26 @@ local function seededRng(seed: number): (number, number) -> number
 	end
 end
 
+local SHIELD_FIRST = 1e6 -- a shield's value when hurt starts here, above any damage
+
 local function botRequest(battle: Battle, p: Participant): any
 	local hurt = p.health < p.maxHealth / 2 and p.shield == 0
 	local foes = Battle.living(battle, "Enemies")
-	-- What a card is worth now: its damage (times every enemy for spells that hit them all), or a shield when hurt.
+	local allies = Battle.living(battle, "Players")
+	-- What a card is worth now: its damage (times every enemy for spells that hit them all), or a shield when hurt
+	-- (a team shield counts once per ally, G27). Shields when hurt always beat damage.
 	local function value(spell: SpellConfig.Spell): number
-		if spell.targeting == "SingleAlly" then
-			return if hurt then math.huge else 0
+		if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
+			if not hurt then
+				return 0
+			end
+			local amount = 0
+			for _, effect in spell.effects do
+				if effect.kind == "Shield" then
+					amount += effect.amount
+				end
+			end
+			return SHIELD_FIRST + amount * (if spell.targeting == "AllAllies" then #allies else 1) / spell.cost
 		end
 		local damage = EnemyAI.averageDamage(spell)
 		return if spell.targeting == "AllEnemies" then damage * #foes else damage
@@ -60,11 +73,12 @@ local function botRequest(battle: Battle, p: Participant): any
 		end
 	end
 	-- Like a player: skip a weak card this round to afford a spell that hits every enemy next round.
-	if not best or (bestValue ~= math.huge and saveFor > bestValue * 1.6) then
+	if not best or (bestValue < SHIELD_FIRST and saveFor > bestValue * 1.6) then
 		return { kind = "Pass", battleId = battle.id, round = battle.round }
 	end
 	local spell = SpellConfig.ById[best.spellId]
-	local targetId = if spell.targeting == "SingleAlly" then p.id else foes[1].id
+	local ally = spell.targeting == "SingleAlly" or spell.targeting == "AllAllies"
+	local targetId = if ally then p.id else foes[1].id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 

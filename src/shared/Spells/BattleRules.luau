@@ -21,6 +21,15 @@ BattleRules.Player = table.freeze({
 	MaxHealth = 700,
 	HandSize = 5,
 	CopiesPerSpell = 2, -- prototype deck: 2 of each of the six spells = 12 cards
+	-- The prototype deck's spells (players with no school yet). Fixed at the G00 six, so new spells (G27) don't grow it.
+	PrototypeSpells = table.freeze({
+		"ember_cinder_bolt",
+		"ember_flame_serpent",
+		"glacier_frost_lance",
+		"glacier_crystal_barrier",
+		"tempest_static_strike",
+		"tempest_thunder_drake",
+	}),
 })
 
 BattleRules.Energy = table.freeze({

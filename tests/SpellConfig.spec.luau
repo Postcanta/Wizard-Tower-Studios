@@ -4,7 +4,7 @@ local CombatFixtures = require("../src/shared/CombatFixtures")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local BalanceSim = require("./balance/BalanceSim")
 
-local TARGETING = { SingleEnemy = true, AllEnemies = true, SingleAlly = true }
+local TARGETING = { SingleEnemy = true, AllEnemies = true, SingleAlly = true, AllAllies = true }
 local SCHOOLS = { Ember = true, Glacier = true, Tempest = true }
 
 local function averageDamage(spell: SpellConfig.Spell): number
@@ -20,8 +20,13 @@ local function averageDamage(spell: SpellConfig.Spell): number
 end
 
 return function(T)
-	T.test("the six prototype spells match the contract fixtures", function()
-		T.equal(#SpellConfig.All, 6, "spell count")
+	T.test("the six prototype spells match the contract fixtures; G27 adds five", function()
+		T.equal(#SpellConfig.All, 11, "spell count")
+		T.equal(
+			table.concat(BattleRules.Player.PrototypeSpells, ","),
+			table.concat(CombatFixtures.SpellIds, ","),
+			"prototype deck"
+		)
 		for _, id in CombatFixtures.SpellIds do
 			T.truthy(SpellConfig.get(id), `spell {id}`)
 		end
@@ -50,7 +55,9 @@ return function(T)
 		for _, spell in SpellConfig.All do
 			local perEnergy = averageDamage(spell) / spell.cost
 			if perEnergy > 0 then
-				T.truthy(perEnergy >= 75 and perEnergy <= 95, `{spell.id} damage per energy {perEnergy}`)
+				-- Against one target. Spells that hit every enemy may sit lower: they pay off against packs (G24, G27).
+				local floor = if spell.targeting == "AllEnemies" then 60 else 75
+				T.truthy(perEnergy >= floor and perEnergy <= 95, `{spell.id} damage per energy {perEnergy}`)
 			end
 		end
 	end)

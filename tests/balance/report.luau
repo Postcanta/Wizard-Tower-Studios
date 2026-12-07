@@ -60,3 +60,41 @@ for _, level in { 1, 3, 5, 10 } do
 	end
 	print(string.format("Sentinel at level %d: %s", level, table.concat(parts, ", ")))
 end
+
+-- New spells (G27): a level-4 deck per school using them, next to the starter deck at level 4.
+local level4Decks = {
+	Ember = {
+		ember_flame_serpent = 2,
+		ember_cinder_bolt = 2,
+		ember_kindle = 2,
+		ember_inferno_wyrm = 1,
+		glacier_crystal_barrier = 2,
+	},
+	Glacier = {
+		glacier_frost_lance = 3,
+		glacier_hailstorm = 2,
+		glacier_glacial_bastion = 1,
+		glacier_crystal_barrier = 1,
+		ember_cinder_bolt = 2,
+	},
+	Tempest = {
+		tempest_static_strike = 3,
+		tempest_ball_lightning = 2,
+		tempest_thunder_drake = 1,
+		ember_cinder_bolt = 2,
+		glacier_crystal_barrier = 1,
+	},
+}
+for _, school in ProgressionConfig.Schools do
+	for _, which in { "starter", "G27" } do
+		local deck = if which == "starter" then ProgressionConfig.StarterDecks[school] else level4Decks[school]
+		local parts = {}
+		for _, encounterId in { "hollow_sentinel", "thornling_thicket" } do
+			for playerCount = 1, 2 do
+				local s = BalanceSim.run(playerCount, 2000, 1234, deck :: any, encounterId, 4)
+				table.insert(parts, string.format("%s %dp %.0f%%", encounterId, playerCount, s.winRate * 100))
+			end
+		end
+		print(string.format("%s %s deck at level 4: %s", school, which, table.concat(parts, ", ")))
+	end
+end

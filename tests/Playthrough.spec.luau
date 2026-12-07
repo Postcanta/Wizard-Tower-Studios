@@ -224,7 +224,7 @@ local function botRequest(run: Run): any
 		local spell = SpellConfig.ById[card.spellId]
 		if card.playable then
 			local value = EnemyAI.averageDamage(spell)
-			if spell.targeting == "SingleAlly" then
+			if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
 				value = if hurt then math.huge else 0
 			end
 			if value > bestValue then
@@ -235,7 +235,8 @@ local function botRequest(run: Run): any
 	if not best then
 		return { kind = "Pass", battleId = snap.battleId, round = snap.round }
 	end
-	local ally = SpellConfig.ById[best.spellId].targeting == "SingleAlly"
+	local targeting = SpellConfig.ById[best.spellId].targeting
+	local ally = targeting == "SingleAlly" or targeting == "AllAllies"
 	return {
 		kind = "Cast",
 		battleId = snap.battleId,
@@ -360,8 +361,8 @@ local function playThrough(T, seed: number, school: string, rebuild: boolean)
 	tap(run, "turnin")
 	done("restless_wood")
 	T.truthy(run.data.level >= 2, "level 2 after two quests")
-	-- Ember and Glacier unlock Static Strike at level 2 (Tempest starts with it, so nothing is new for them).
-	T.equal(ProgressState.hasNewSpells(run.state), school ~= "Tempest", "the Spellbook button says when spells are new")
+	-- Level 2 brings a new spell to every school: Static Strike for Ember and Glacier, Ball Lightning for Tempest (G27).
+	T.truthy(ProgressState.hasNewSpells(run.state), "the Spellbook button says when spells are new")
 	ProgressState.openSpellbook(run.state, "Items")
 	send(run, ProgressState.tapItem(run.state, "novice_hat"))
 	T.equal(run.data.equipped.Hat, "novice_hat", "hat equipped")

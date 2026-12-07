@@ -430,6 +430,10 @@ function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, n
 			if growth then
 				lines[1] ..= `  {growth}` -- same line, so the message stays short (G26)
 			end
+			local title = update.view and ProgressState.title(update.view)
+			if title and reward.newLevel == ProgressionConfig.MaxLevel then
+				table.insert(lines, `New title: {title}`) -- G27
+			end
 			for _, l in hint or {} do
 				table.insert(lines, l)
 			end
@@ -757,6 +761,14 @@ function ProgressState.growthLine(oldLevel: number, newLevel: number): string?
 	return if #parts > 0 then table.concat(parts, ", ") else nil
 end
 
+-- The title a player has earned (G27): their school's at the max level, otherwise nil.
+function ProgressState.title(view: ProgressTypes.ProgressView): string?
+	if view.level < ProgressionConfig.MaxLevel or not view.school then
+		return nil
+	end
+	return (ProgressionConfig.Titles :: any)[view.school]
+end
+
 -- Badge text.
 function ProgressState.badge(state: State): { level: string, xpFraction: number, xpText: string, currency: string }?
 	local view = state.view
@@ -767,7 +779,8 @@ function ProgressState.badge(state: State): { level: string, xpFraction: number,
 	return {
 		level = `Level {view.level}`,
 		xpFraction = if need then math.clamp(view.xp / need, 0, 1) else 1,
-		xpText = if need then `{view.xp} / {need} XP` else "Max level",
+		-- At the max level the XP line shows the school's title instead (G27).
+		xpText = if need then `{view.xp} / {need} XP` else ProgressState.title(view) or "Max level",
 		currency = `{view.currency} {ProgressionConfig.Currency.Name}`,
 	}
 end

@@ -55,7 +55,27 @@ ProgressionConfig.Unlocks = table.freeze({
 	glacier_frost_lance = table.freeze({ own = 1, other = 4 }),
 	ember_flame_serpent = table.freeze({ own = 1, other = 5 }),
 	tempest_thunder_drake = table.freeze({ own = 4, other = 7 }),
+	-- G27: something of their own for every school at levels 2-4.
+	tempest_ball_lightning = table.freeze({ own = 2, other = 5 }),
+	ember_kindle = table.freeze({ own = 3, other = 6 }),
+	glacier_hailstorm = table.freeze({ own = 3, other = 6 }),
+	ember_inferno_wyrm = table.freeze({ own = 4, other = 9 }),
+	glacier_glacial_bastion = table.freeze({ own = 4, other = 8 }),
 } :: { [string]: { own: number, other: number } })
+
+-- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their
+-- own (Unlocks); these are the extras so every level gives something.
+ProgressionConfig.LevelRewards = table.freeze({
+	[6] = table.freeze({ items = table.freeze({ adept_robe = 1 }) }),
+	[9] = table.freeze({ items = table.freeze({ scholar_hat = 1 }) }),
+} :: { [number]: { items: { [string]: number } } })
+
+-- The title shown next to the level once a player reaches MaxLevel (G27). Placeholder names.
+ProgressionConfig.Titles = table.freeze({
+	Ember = "Master of Ember",
+	Glacier = "Master of Glacier",
+	Tempest = "Master of Tempest",
+} :: { [School]: string })
 
 ProgressionConfig.Deck = table.freeze({
 	MinSize = 6, -- a starter deck is 6-8 cards; it grows as spells unlock

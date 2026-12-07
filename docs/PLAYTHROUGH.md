@@ -45,9 +45,9 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] **Warden Bramble** stands near the wood's entrance. Hand in. You get the Novice Hat and **level 2**. The level-up
       message says "+10 max health" (G26), and Spellbook → Items starts with "In battle: 730 health  ·  2 energy at the
       start" once the hat is on (700 + 10 for level 2 + 20 from the hat).
-- [ ] Ember and Glacier: the level-up message names Static Strike, and the Spellbook button has a NEW tag (Tempest
-      already has it, so no tag). Spellbook → Deck: Static Strike is tagged NEW. Adding it is optional: every
-      starter deck can beat the Sentinel (G22).
+- [ ] The level-up message names the new spell and the Spellbook button has a NEW tag: Static Strike for Ember and
+      Glacier, **Ball Lightning** for Tempest (G27). Spellbook → Deck: the new spell is tagged NEW. Adding it is
+      optional: every starter deck can beat the Sentinel (G22).
 
 ## 5. The Hollow Sentinel (battle)
 
@@ -60,6 +60,9 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
 - [ ] The result banner has **Rematch** and **Leave**. Press Leave: the battle closes at once and you're **put back by the
       Sentinel Stone** (not at spawn), and can walk and jump normally. The stone works again straight away.
 - [ ] Hand in to Bramble. You get the Warden Cloak and a Hollow Shard. Equip the cloak. You should be level 3 or more.
+- [ ] At level 3 (G27): Ember gets **Kindle**, Glacier gets **Hailstorm** (named in the level-up message, NEW in the
+      Spellbook). At level 4: Ember **Inferno Wyrm**, Glacier **Glacial Bastion** (a second tap shields your whole
+      team), Tempest Thunder Drake.
 
 ## 5b. The Thornling Thicket (optional, G24)
 

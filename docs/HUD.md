@@ -30,6 +30,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H4 | Phone | Select Cinder Bolt, tap the enemy | Cast request sent with the enemy's id, hand locks, hint says waiting |
 | H5 | Phone | Select Crystal Barrier, tap yourself, then tap your teammate | Only allies highlighted; either one can be targeted |
 | H6 | Phone | Select Thunder Drake | All enemies highlighted; a second tap on the card casts |
+| H6b | Phone | Select Glacial Bastion (G27) | All allies highlighted; hint says "Tap Glacial Bastion again to cast it on your whole team"; a second tap casts and every ally gets a bubble |
 | H7 | Any | Let the timer run out | Timer turns Gold at 10 s and pulses at 5 s; at 0 the turn counts as passed |
 | H8 | Any | Tap Pass | Pass request sent; hand locks |
 | H9 | Any | Server rejects an action (e.g. a stale round) | Card shakes, reason shown, hand stays usable |

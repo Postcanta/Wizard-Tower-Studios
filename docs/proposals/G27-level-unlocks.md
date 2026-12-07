@@ -1,8 +1,29 @@
-# G27 proposal: something new at every level (draft, needs the user's pick)
+# G27: something new at every level (option B picked)
 
-Status: **proposal only**. Nothing here is in the game yet. Spell names are placeholders, like the rest.
+Status: **option B picked and built** (branch `g/G27-level-unlocks`). What changed from the proposal below:
 
-## The gap today (after G22)
+- Health and energy growth came from G26 instead (+10 health a level, +1 starting energy from level 5), so the
+  "+health" and "+1 starting energy" rows below are already covered.
+- Spell numbers were set to fit the per-energy rule and the sims:
+
+| Level | Ember | Glacier | Tempest | Everyone |
+|---|---|---|---|---|
+| 2 | Static Strike | Static Strike | **Ball Lightning** (1 energy, 20-160) | |
+| 3 | **Kindle** (1 energy, burn 30 x 3) | **Hailstorm** (3 energy, every enemy 180-220) | | |
+| 4 | **Inferno Wyrm** (4 energy, every enemy 180-220, then burn 40 x 3), Frost Lance | **Glacial Bastion** (2 energy, shield 150 on every ally) | Thunder Drake, Frost Lance | |
+| 6 | | | | Adept's Robe (+80 health, +3% power) |
+| 9 | | | | Scholar's Hat (+50 health, +5% power) |
+| 10 | | | | title "Master of <school>" on the badge |
+
+Other schools get these spells later (Ball Lightning 5, Kindle and Hailstorm 6, Glacial Bastion 8, Inferno Wyrm 9).
+
+Sim, level 4, a deck using the new spells vs the starter deck (`lune run tests/balance/report`), Sentinel alone:
+Ember 57% (starter 68%), Glacier 64% (39%), Tempest 58% (49%). Against Thornlings alone: 71% (55%), 84% (72%),
+87% (65%). So Glacier is no longer far behind alone, and the new spells pay off most against packs.
+
+## The proposal as written (before the pick)
+
+### The gap before G27 (after G22)
 
 What each school can add to its deck, level by level (`ProgressionConfig.SpellUnlocks`). **Bold** = own school.
 

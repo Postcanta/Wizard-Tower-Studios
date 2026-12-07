@@ -245,6 +245,23 @@ return function(T)
 		T.equal(p2, BattleRules.MaxBurnsPerTarget, "P2's burns untouched")
 	end)
 
+	T.test("G27: Glacial Bastion shields the caster and every ally", function()
+		local h = start(2)
+		local p = get(h, "P1")
+		p.energy = 2
+		p.hand[1] = { cardId = "bastion", spellId = "glacier_glacial_bastion" }
+		local events = h.battle.rules.resolveCast(
+			h.battle,
+			p,
+			{ kind = "Cast", battleId = "b1", round = 1, cardId = "bastion", targetId = "P1" }
+		)
+		T.equal(get(h, "P1").shield, 150)
+		T.equal(get(h, "P2").shield, 150)
+		T.truthy(find(events, "ShieldGained", "P1") and find(events, "ShieldGained", "P2"), "a bubble on each")
+		T.equal(get(h, "E1").shield, 0, "not the enemy")
+		T.equal(p.energy, 0, "paid once for the whole team")
+	end)
+
 	T.test("a spell aimed at someone who fell earlier in the round finds another target", function()
 		local h = start(2)
 		local events: { any } = {}

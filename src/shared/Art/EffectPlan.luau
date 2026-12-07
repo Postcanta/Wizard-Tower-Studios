@@ -78,6 +78,42 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
+	-- G27 spells (placeholder looks from the same templates).
+	ember_kindle = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.7,
+		travel = 0.4,
+		sound = "SfxCastEmber",
+	}),
+	ember_inferno_wyrm = table.freeze({
+		effect = "Strike", -- falls on every enemy, like Thunder Drake
+		template = "VfxEmberProjectile",
+		scale = 2.2,
+		travel = 0,
+		sound = "SfxCastEmber",
+	}),
+	glacier_hailstorm = table.freeze({
+		effect = "Strike",
+		template = "VfxGlacierProjectile",
+		scale = 1.5,
+		travel = 0,
+		sound = "SfxCastGlacier",
+	}),
+	glacier_glacial_bastion = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 1.2,
+		travel = 0,
+		sound = "SfxCastGlacier",
+	}),
+	tempest_ball_lightning = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 0.7,
+		travel = 0,
+		sound = "SfxCastTempest",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.

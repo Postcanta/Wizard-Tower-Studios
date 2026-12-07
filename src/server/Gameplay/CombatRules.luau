@@ -63,7 +63,7 @@ local function isValidTarget(spell: Spell, caster: Participant, target: Particip
 	if target.kind == "Player" and not target.connected and target.team ~= caster.team then
 		return false -- disconnected players can't be attacked (G21)
 	end
-	if spell.targeting == "SingleAlly" then
+	if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
 		return target.team == caster.team
 	end
 	return target.team ~= caster.team -- SingleEnemy, and AllEnemies (any living enemy id names the group)
@@ -84,8 +84,8 @@ function CombatRules.new(): Battle.Rules
 			end
 		end
 		local playerDeck = {}
-		for _, spell in SpellConfig.All do
-			playerDeck[spell.id] = BattleRules.Player.CopiesPerSpell
+		for _, spellId in BattleRules.Player.PrototypeSpells do
+			playerDeck[spellId] = BattleRules.Player.CopiesPerSpell
 		end
 
 		for _, p in battle.order do
@@ -164,6 +164,8 @@ function CombatRules.new(): Battle.Rules
 		local targets: { Participant } = {}
 		if spell.targeting == "AllEnemies" then
 			targets = foesOf(battle, caster)
+		elseif spell.targeting == "AllAllies" then
+			targets = Battle.targetable(battle, caster.team) -- the caster and every ally still in the fight (G27)
 		else
 			local target = Battle.participant(battle, intent.targetId)
 			if not isValidTarget(spell, caster, target) then

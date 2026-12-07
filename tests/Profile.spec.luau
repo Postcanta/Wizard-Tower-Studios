@@ -88,8 +88,8 @@ return function(T)
 		T.truthy(not check("deck"), "not a table")
 		data.level = Config.MaxLevel
 		local big = {}
-		for _, spell in SpellConfig.All do
-			big[spell.id] = 3
+		for i = 1, 6 do -- the six G00 spells
+			big[SpellConfig.All[i].id] = 3
 		end
 		T.truthy(not check(big), "18 is over the max")
 		big.tempest_thunder_drake = 1
