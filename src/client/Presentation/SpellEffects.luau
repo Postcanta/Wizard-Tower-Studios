@@ -184,16 +184,22 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue)
 	end
 end
 
--- Plays one presentation batch. Safe to call with batches from another battle (they are ignored).
-function SpellEffects.play(view: ArenaView.ArenaView, batch: CombatTypes.PresentationBatch)
-	if batch.battleId ~= view.battleId then
-		return
-	end
-	-- The player's "reduce motion" setting (U22): runes show whole instead of being drawn (A29).
+-- The player's "reduce motion" setting (U22): runes show whole instead of being drawn (A29). BattleState uses the
+-- same setting to time the screen to the effects (U23).
+function SpellEffects.reduceMotion(): boolean
 	local ok, reduced = pcall(function()
 		return (GuiService :: any).ReducedMotionEnabled
 	end)
-	local cues = EffectPlan.plan(batch.events, { reduceMotion = ok and reduced == true })
+	return ok and reduced == true
+end
+
+-- Plays one presentation batch. Safe to call with batches from another battle (they are ignored).
+function SpellEffects.play(view: ArenaView.ArenaView, batch: CombatTypes.PresentationBatch, reduceMotion: boolean?)
+	if batch.battleId ~= view.battleId then
+		return
+	end
+	local reduce = if reduceMotion == nil then SpellEffects.reduceMotion() else reduceMotion
+	local cues = EffectPlan.plan(batch.events, { reduceMotion = reduce })
 	for _, cue in cues do
 		task.delay(cue.at, playCue, view, cue)
 	end

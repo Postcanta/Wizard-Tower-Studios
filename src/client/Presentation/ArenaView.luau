@@ -350,6 +350,14 @@ function ArenaView.sync(view: ArenaView, snapshot: BattleSnapshot?, myId: string
 	end
 end
 
+-- Call every frame with the snapshot as the screen shows it (U23: BattleState.shownSnapshot), so a shield, burn or
+-- freeze appears when its spell lands, not when the round's result arrives.
+function ArenaView.showStatuses(view: ArenaView, shown: BattleSnapshot?)
+	if view.battleId and view.folder and shown and shown.battleId == view.battleId then
+		syncAuras(view, shown)
+	end
+end
+
 function ArenaView.destroy(view: ArenaView)
 	if view.battleId then
 		leave(view)

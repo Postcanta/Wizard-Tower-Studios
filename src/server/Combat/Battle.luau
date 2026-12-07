@@ -113,6 +113,9 @@ export type Config = {
 	maxRounds: number?,
 	rateLimitCount: number?, -- requests allowed per player per rateLimitWindow seconds
 	rateLimitWindow: number?,
+	-- U23: how long clients take to play these events (spell effects). Added to the next deadline, so the planning
+	-- timer and the rematch window only start once the round has been shown. Defaults to 0.
+	playbackSeconds: ((events: { PresentationEvent }) -> number)?,
 }
 
 export type Battle = {
@@ -133,6 +136,7 @@ export type Battle = {
 	maxRounds: number,
 	rateLimitCount: number,
 	rateLimitWindow: number,
+	playbackSeconds: (events: { PresentationEvent }) -> number,
 	usedCardIds: { [string]: boolean },
 }
 
@@ -198,6 +202,9 @@ function Battle.new(config: Config): Battle
 		maxRounds = config.maxRounds or BattleRules.MaxRounds,
 		rateLimitCount = config.rateLimitCount or Battle.DefaultRateLimitCount,
 		rateLimitWindow = config.rateLimitWindow or Battle.DefaultRateLimitWindow,
+		playbackSeconds = config.playbackSeconds or function()
+			return 0
+		end,
 		usedCardIds = {},
 	}
 	local function add(participant: Participant)
@@ -412,16 +419,19 @@ local function markDefeats(battle: Battle, events: { PresentationEvent })
 	end
 end
 
-local function startPlanning(battle: Battle)
+-- `shownBefore`: seconds of effects still playing on clients from the round that just ended (U23).
+local function startPlanning(battle: Battle, shownBefore: number?)
 	battle.round += 1
 	for _, p in battle.order do
 		table.clear(p.actions)
 	end
 	battle.phase = "Planning"
-	battle.deadline = battle.clock() + battle.planningSeconds
-	local events: { PresentationEvent } =
-		{ { kind = "PhaseChanged", phase = "Planning", round = battle.round, deadline = battle.deadline } }
+	local phaseChanged = { kind = "PhaseChanged", phase = "Planning", round = battle.round, deadline = 0 }
+	local events: { PresentationEvent } = { phaseChanged :: PresentationEvent }
 	append(events, battle.rules.startRound(battle))
+	-- The timer starts once clients have shown the last round and this round's start (burns, U23).
+	battle.deadline = battle.clock() + (shownBefore or 0) + battle.playbackSeconds(events) + battle.planningSeconds
+	phaseChanged.deadline = battle.deadline :: number
 	sendEvents(battle, events)
 	broadcastState(battle)
 end
@@ -429,12 +439,13 @@ end
 local function finish(battle: Battle, outcome: Outcome, events: { PresentationEvent })
 	battle.phase = "Finished"
 	battle.outcome = outcome
-	battle.deadline = battle.clock() + battle.rematchSeconds
 	for _, p in battle.order do
 		p.wantsRematch = false
 		table.clear(p.actions)
 	end
 	table.insert(events, { kind = "BattleEnded", outcome = outcome })
+	-- The rematch window opens once clients have shown the final blows (U23).
+	battle.deadline = battle.clock() + battle.playbackSeconds(events) + battle.rematchSeconds
 	sendEvents(battle, events)
 	broadcastState(battle)
 	local onFinished = battle.callbacks.finished
@@ -490,7 +501,7 @@ local function resolve(battle: Battle)
 		finish(battle, outcome, events)
 	else
 		sendEvents(battle, events)
-		startPlanning(battle)
+		startPlanning(battle, battle.playbackSeconds(events))
 	end
 end
 

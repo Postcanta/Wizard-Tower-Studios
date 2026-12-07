@@ -18,6 +18,11 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 - After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes for a moment and the hint shows the reason (U22). A card you can't afford shakes too.
 - The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
 - Victory or Defeat: banner with **Rematch** and **Leave**. Rematch shows "Waiting for the others..." until everyone has accepted. Leave (T21) closes the battle for that player at once and puts them back where they started the fight; the others keep their rematch. With neither, the battle closes on its own after the rematch window.
+- **Changes land with the effects (U23):** health, shields, statuses and battle-log lines change when each spell's effect reaches its target, not when the round is decided. The panels keep the state from before the round and apply each event at its landing time (`EffectPlan.plan`).
+  - A round's effects play after the previous round's.
+  - The next round's state, hand and the result banner wait until everything has been shown.
+  - Cards stay locked while a round plays.
+  - The server adds the playing time to the planning timer and the rematch window, so nobody loses time watching (`EffectPlan.playbackSeconds`, at most 20 seconds a batch).
 - Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
 - Nothing in the HUD decides outcomes: it only shows server snapshots and sends `ClientRequest`s.
 

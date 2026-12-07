@@ -2,18 +2,36 @@
 -- Client battle state (U10). Owner: U. Pure logic, no Instances: keeps the latest server state, handles card and
 -- target selection, and turns it all into a view model that BattleHud draws. It never decides outcomes: it only
 -- shows server messages and builds requests for the server to accept or refuse.
+--
+-- Playback (U23): the server sends a round's events and then its new state at once, but the arena takes a few
+-- seconds to show them. So while a round plays, the screen keeps the state from before the round and applies each
+-- event when its effect lands (EffectPlan's landing times): health drops when the bolt hits, not when the card is
+-- played. Log lines appear at the same moments. Snapshots and hands that arrive meanwhile wait until the round has
+-- been shown. Batches play one after another.
 
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
 type PrivateHandSnapshot = CombatTypes.PrivateHandSnapshot
 type PresentationBatch = CombatTypes.PresentationBatch
+type PresentationEvent = CombatTypes.PresentationEvent
 type ParticipantPublic = CombatTypes.ParticipantPublic
 type ClientRequest = CombatTypes.ClientRequest
 
+-- U23: a batch being shown, with the moment (same clock as `now`) each event lands.
+type Playing = { battleId: string, events: { PresentationEvent }, landsAt: { number } }
+
 export type State = {
+	-- U23 playback. `snapshot` is what the screen shows; newer server state waits in `pending*` until `playbackEnd`.
+	playing: { Playing },
+	playbackEnd: number,
+	pendingSnapshot: BattleSnapshot?,
+	pendingHand: PrivateHandSnapshot?,
+	pendingLog: { { at: number, event: PresentationEvent } },
+	reduceMotion: boolean, -- the player's "reduce motion" setting: rounds play faster (A29 runes)
 	snapshot: BattleSnapshot?,
 	hand: PrivateHandSnapshot?,
 	myId: string?,
@@ -97,6 +115,12 @@ local REJECT_TEXT: { [string]: string } = {
 
 function BattleState.new(): State
 	return {
+		playing = {},
+		playbackEnd = 0,
+		pendingSnapshot = nil,
+		pendingHand = nil,
+		pendingLog = {},
+		reduceMotion = false,
 		snapshot = nil,
 		hand = nil,
 		myId = nil,
@@ -152,10 +176,45 @@ end
 
 -- Incoming messages -------------------------------------------------------------------------------------------
 
-function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot)
+-- Forgets playback from any battle other than `battleId` (nil: all of it).
+local function dropPlayback(state: State, battleId: string?)
+	local first = state.playing[1]
+	if battleId == nil or (first and first.battleId ~= battleId) then
+		state.playing = {}
+		state.playbackEnd = 0
+		state.pendingLog = {}
+	end
+	if battleId == nil or (state.pendingSnapshot and state.pendingSnapshot.battleId ~= battleId) then
+		state.pendingSnapshot = nil
+	end
+	if battleId == nil or (state.pendingHand and state.pendingHand.battleId ~= battleId) then
+		state.pendingHand = nil
+	end
+end
+
+-- `now` (U23): while this battle's last round is still being shown, the snapshot waits until it has been. Without
+-- `now` it applies at once.
+function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot, now: number?)
 	local current = state.snapshot
 	if current and current.battleId == snapshot.battleId and snapshot.seq <= current.seq then
 		return -- stale
+	end
+	local sameBattle = current ~= nil and current.battleId == snapshot.battleId
+	if now and sameBattle and now < state.playbackEnd and snapshot.phase ~= "Cleanup" then
+		local pending = state.pendingSnapshot
+		if not pending or snapshot.seq > pending.seq then
+			state.pendingSnapshot = snapshot
+		end
+		return
+	end
+	if snapshot.phase == "Cleanup" then
+		dropPlayback(state, nil)
+	else
+		dropPlayback(state, snapshot.battleId)
+		local pending = state.pendingSnapshot
+		if pending and pending.seq <= snapshot.seq then
+			state.pendingSnapshot = nil
+		end
 	end
 	if not current or current.battleId ~= snapshot.battleId then
 		-- A new battle: start clean, keeping a hand that already arrived for it.
@@ -181,9 +240,18 @@ function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot)
 	state.closed = snapshot.phase == "Cleanup"
 end
 
-function BattleState.applyHand(state: State, hand: PrivateHandSnapshot)
+function BattleState.applyHand(state: State, hand: PrivateHandSnapshot, now: number?)
 	local current = state.hand
 	if current and current.battleId == hand.battleId and hand.seq <= current.seq then
+		return
+	end
+	local shown = state.snapshot
+	if now and now < state.playbackEnd and shown and shown.battleId == hand.battleId then
+		-- U23: the next round's hand waits until this round has been shown.
+		local pending = state.pendingHand
+		if not pending or hand.seq > pending.seq then
+			state.pendingHand = hand
+		end
 		return
 	end
 	state.hand = hand
@@ -238,16 +306,134 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 	return nil
 end
 
-function BattleState.applyPresentation(state: State, batch: PresentationBatch)
-	for _, event in batch.events do
-		local line = BattleState.describe(state, event)
-		if line then
-			table.insert(state.log, line)
-			while #state.log > BattleState.LogLines do
-				table.remove(state.log, 1)
+local function pushLog(state: State, line: string?)
+	if line then
+		table.insert(state.log, line)
+		while #state.log > BattleState.LogLines do
+			table.remove(state.log, 1)
+		end
+	end
+end
+
+-- Queues a round's events to be shown (U23) and returns how many seconds from `now` its effects start playing:
+-- after any batch still playing. Without `now`, the log lines are added at once and nothing waits.
+function BattleState.applyPresentation(state: State, batch: PresentationBatch, now: number?): number
+	if not now then
+		for _, event in batch.events do
+			pushLog(state, BattleState.describe(state, event))
+		end
+		return 0
+	end
+	dropPlayback(state, batch.battleId)
+	local _, finish, landsAt = EffectPlan.plan(batch.events, { reduceMotion = state.reduceMotion })
+	local startAt = math.max(now, state.playbackEnd)
+	local at = {}
+	for i, event in batch.events do
+		at[i] = startAt + (landsAt[i] or 0)
+		-- Described when it lands, so names from a snapshot that arrives meanwhile are known.
+		table.insert(state.pendingLog, { at = at[i], event = event })
+	end
+	table.insert(state.playing, { battleId = batch.battleId, events = batch.events, landsAt = at })
+	state.playbackEnd = startAt + finish
+	return startAt - now
+end
+
+-- Call every frame (U23): adds log lines whose moment has come and, once everything queued has been shown, applies
+-- the snapshot and hand that were waiting. Returns true when the snapshot changed.
+function BattleState.advance(state: State, now: number): boolean
+	while state.pendingLog[1] and state.pendingLog[1].at <= now do
+		local item = table.remove(state.pendingLog, 1) :: any
+		pushLog(state, BattleState.describe(state, item.event))
+	end
+	if now < state.playbackEnd then
+		return false
+	end
+	state.playing = {}
+	local snapshot, hand = state.pendingSnapshot, state.pendingHand
+	state.pendingSnapshot, state.pendingHand = nil, nil
+	if snapshot then
+		BattleState.applySnapshot(state, snapshot)
+	end
+	if hand then
+		BattleState.applyHand(state, hand)
+	end
+	return snapshot ~= nil
+end
+
+-- What a participant looks like on screen at `now` (U23): the state before the round being shown, plus every event
+-- that has landed so far. The server's numbers replace it once the round has been shown.
+local function setStatus(p: ParticipantPublic, kind: CombatTypes.StatusKind, amount: number, turns: number?)
+	for i, status in p.statuses do
+		if status.kind == kind then
+			p.statuses[i] = { kind = kind, amount = amount, turnsLeft = turns }
+			return
+		end
+	end
+	table.insert(p.statuses, { kind = kind, amount = amount, turnsLeft = turns })
+end
+
+local function statusAmount(p: ParticipantPublic, kind: string): number
+	for _, status in p.statuses do
+		if status.kind == kind then
+			return status.amount
+		end
+	end
+	return 0
+end
+
+local function landEvent(p: ParticipantPublic, event: PresentationEvent)
+	if event.kind == "Damage" and event.targetId == p.id then
+		p.health = math.max(0, p.health - event.amount)
+		if event.absorbed > 0 then
+			setStatus(p, "Shield", math.max(0, statusAmount(p, "Shield") - event.absorbed))
+		end
+	elseif event.kind == "Healed" and event.targetId == p.id then
+		p.health = math.min(p.maxHealth, p.health + event.amount)
+	elseif event.kind == "ShieldGained" and event.targetId == p.id then
+		setStatus(p, "Shield", statusAmount(p, "Shield") + event.amount)
+	elseif event.kind == "StatusApplied" and event.targetId == p.id then
+		if event.status == "Burn" then
+			setStatus(p, "Burn", event.amount, event.turns)
+		elseif event.status == "Freeze" then
+			if (event.turns or 0) > 0 then
+				setStatus(p, "Freeze", 0, event.turns)
+			end
+		elseif event.status == "Charm" or event.status == "Weakness" then
+			setStatus(p, event.status, math.max(statusAmount(p, event.status), event.amount))
+		end
+	elseif event.kind == "Defeated" and event.participantId == p.id then
+		p.health = 0
+	end
+end
+
+local function shownParticipant(state: State, p: ParticipantPublic, now: number): ParticipantPublic
+	if #state.playing == 0 then
+		return p
+	end
+	local copy = table.clone(p)
+	copy.statuses = table.clone(p.statuses)
+	for _, batch in state.playing do
+		for i, event in batch.events do
+			if batch.landsAt[i] <= now then
+				landEvent(copy, event)
 			end
 		end
 	end
+	return copy
+end
+
+-- The snapshot as the screen shows it at `now` (U23), for the arena's status looks.
+function BattleState.shownSnapshot(state: State, now: number): BattleSnapshot?
+	local snapshot = state.snapshot
+	if not snapshot or #state.playing == 0 then
+		return snapshot
+	end
+	local copy = table.clone(snapshot)
+	copy.participants = {}
+	for _, p in snapshot.participants do
+		table.insert(copy.participants, shownParticipant(state, p, now))
+	end
+	return copy
 end
 
 function BattleState.applyRejection(state: State, notice: CombatTypes.RejectionNotice, now: number)
@@ -272,6 +458,7 @@ function BattleState.canAct(state: State): boolean
 		and mine.health > 0
 		and not mine.hasActed
 		and not state.submitted
+		and #state.playing == 0 -- U23: not while a round is still being shown
 end
 
 local function selectedSpell(state: State): SpellConfig.Spell?
@@ -483,7 +670,10 @@ function BattleState.view(state: State, now: number): View
 	end
 
 	for _, p in snapshot.participants do
-		table.insert(if p.team == "Players" then view.party else view.enemies, rowView(state, p, targets))
+		table.insert(
+			if p.team == "Players" then view.party else view.enemies,
+			rowView(state, shownParticipant(state, p, now), targets)
+		)
 	end
 
 	local hand = state.hand
