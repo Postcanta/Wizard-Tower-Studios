@@ -61,9 +61,12 @@ another task first), **Idea** (not agreed yet).
 | A23 | Card art and school emblems: upload the ChatGPT images from `art/cards` and `art/emblems`, register them, show them on cards | A | Waiting (image files) |
 | A24 | World art pass. Done: 1-2 terrain and courtyard/library models, 3 the wood (trees, stones, thicket, mushrooms) and ruins, 4 the three characters. Next: 5 the arena (after A28) | A | In progress (1-4 merged, not yet seen) |
 | A25 | Walk-in school halls: Ember (SW), Glacier (NW), Tempest (SE), each with a doorway to the courtyard, dais and orb, generated roof and signature piece | A | Done (merged; not yet seen) |
-| A26 | Grand Library: twice the size, two floors, balcony and stairs | A | Next |
+| A26 | Grand Library: twice the size, two floors, balcony and stairs | A | On hold (combat first) |
 | A27 | Great Hall south of the courtyard, with a clock tower | A | Planned |
 | A28 | Outer buildings: dormitories, potions classroom, greenhouse in the NE corner | A | Planned |
+| A29 | Casting runes: each caster draws their school's rune in the air (flame, crystal, bolt) before the spell; the hand follows the tip; reduce motion shows it whole | A | Done (merged; seen in a Studio play session, not yet in a real fight) |
+| A30 | Terrain grass grows through the arena floor (found in the A29 screenshots): give the ground under the arena a non-grass material | A | Next |
+| G29 | New spell mechanics (heal, stun or freeze, hit all enemies, boost and weaken, school strengths) | G | Waiting (your pick) |
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
 | G24 | Thornling packs: fights with 2-3 smaller enemies, Thornling Thicket stone in the wood | G, T, A | Done (merged and built in Wizards; not tried live yet) |
 | G25 | Burn limit counts per caster (done). Two Embers still do worse together: the cause is slow burn damage, not the limit; fix needs a balance pick | G | Done (rule); balance waiting (your pick) |
