@@ -14,5 +14,6 @@ require("./Art.spec")(TestKit)
 require("./HudLayout.spec")(TestKit)
 require("./Battle.spec")(TestKit)
 require("./CombatRules.spec")(TestKit)
+require("./BattleHub.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)
