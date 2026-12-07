@@ -22,6 +22,9 @@ export type State = {
 	leaving: boolean, -- Leave sent: waiting for the server to close the battle for us
 	notice: string?, -- short message for the hint line (refusals, "needs energy")
 	noticeUntil: number,
+	sentCardId: string?, -- the card in the last Cast request, shaken if the server refuses it (U22)
+	shakeCardId: string?,
+	shakeUntil: number,
 	log: { string },
 	closed: boolean, -- battle cleaned up: hide the HUD
 }
@@ -51,6 +54,7 @@ export type CardView = {
 	cost: number,
 	playable: boolean,
 	selected: boolean,
+	shaking: boolean, -- refused or unaffordable just now: the HUD shakes it (U22)
 }
 
 export type View = {
@@ -73,6 +77,7 @@ local BattleState = {}
 
 BattleState.LogLines = 4
 BattleState.NoticeSeconds = 3
+BattleState.ShakeSeconds = 0.4 -- a refused or unaffordable card shakes this long (U22)
 
 local REJECT_TEXT: { [string]: string } = {
 	NotEnoughEnergy = "Not enough energy for that spell",
@@ -96,6 +101,9 @@ function BattleState.new(): State
 		leaving = false,
 		notice = nil,
 		noticeUntil = 0,
+		sentCardId = nil,
+		shakeCardId = nil,
+		shakeUntil = 0,
 		log = {},
 		closed = false,
 	}
@@ -104,6 +112,11 @@ end
 local function setNotice(state: State, text: string, now: number)
 	state.notice = text
 	state.noticeUntil = now + BattleState.NoticeSeconds
+end
+
+local function shake(state: State, cardId: string?, now: number)
+	state.shakeCardId = cardId
+	state.shakeUntil = now + BattleState.ShakeSeconds
 end
 
 local function participant(state: State, id: string?): ParticipantPublic?
@@ -220,6 +233,8 @@ function BattleState.applyRejection(state: State, notice: CombatTypes.RejectionN
 	state.submitted = false
 	state.rematchRequested = false
 	setNotice(state, REJECT_TEXT[notice.reason] or "The server refused that", now)
+	shake(state, state.sentCardId, now)
+	state.sentCardId = nil
 end
 
 -- Player input --------------------------------------------------------------------------------------------------
@@ -276,6 +291,7 @@ local function castRequest(state: State, targetId: string): ClientRequest?
 		return nil
 	end
 	state.submitted = true
+	state.sentCardId = cardId
 	return { kind = "Cast", battleId = snapshot.battleId, round = snapshot.round, cardId = cardId, targetId = targetId }
 end
 
@@ -296,6 +312,7 @@ function BattleState.tapCard(state: State, cardId: string, now: number): ClientR
 	end
 	if not card.playable then
 		setNotice(state, `Needs {card.energyCost} energy`, now)
+		shake(state, cardId, now)
 		return nil
 	end
 	if state.selectedCardId ~= cardId then
@@ -438,6 +455,7 @@ function BattleState.view(state: State, now: number): View
 				cost = card.energyCost,
 				playable = card.playable,
 				selected = card.cardId == state.selectedCardId,
+				shaking = card.cardId == state.shakeCardId and now < state.shakeUntil,
 			})
 		end
 	end

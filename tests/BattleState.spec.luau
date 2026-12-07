@@ -122,6 +122,48 @@ return function(T)
 		T.truthy(request.targetId == "P1" or request.targetId == "P2", "an ally names the group")
 	end)
 
+	T.test("U22: a refused card shakes for a moment, and so does one you can't afford", function()
+		local state = ready()
+		local hand = CombatFixtures.privateHand()
+		for _, card in hand.cards do
+			card.playable = true
+		end
+		hand.seq += 1
+		BattleState.applyHand(state, hand)
+		local bolt = cardId("ember_cinder_bolt")
+		BattleState.tapCard(state, bolt, NOW)
+		T.truthy(BattleState.tapTarget(state, "E1"), "cast sent")
+		BattleState.applyRejection(
+			state,
+			{ protocolVersion = 1, battleId = CombatFixtures.BattleId, reason = "WrongRound" },
+			NOW
+		)
+		local function shaking(at: number): { [string]: boolean }
+			local result = {}
+			for _, card in BattleState.view(state, at).cards do
+				result[card.cardId] = card.shaking
+			end
+			return result
+		end
+		T.equal(shaking(NOW)[bolt], true, "the refused card shakes")
+		T.equal(shaking(NOW + BattleState.ShakeSeconds + 0.1)[bolt], false, "then stops")
+
+		local poor = ready() -- the fixture hand has unplayable cards
+		for _, card in CombatFixtures.privateHand().cards do
+			if not card.playable then
+				BattleState.tapCard(poor, card.cardId, NOW)
+				local shook = false
+				for _, c in BattleState.view(poor, NOW).cards do
+					if c.cardId == card.cardId then
+						shook = c.shaking
+					end
+				end
+				T.truthy(shook, "unaffordable card shakes")
+				break
+			end
+		end
+	end)
+
 	T.test("H8: Pass sends once, then waits", function()
 		local state = ready()
 		local request = BattleState.pass(state) :: any

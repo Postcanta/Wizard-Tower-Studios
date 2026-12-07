@@ -8,14 +8,14 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | Top bar | Round number, phase, countdown from `phaseDeadline` | none |
 | Party panel (left) | Each player: name, health bar, shield, burn icon, energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
 | Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, shield, burn | tap a row to target |
-| Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | none yet (tapping figures in 3D to target is not built; target by tapping panel rows) |
+| Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap or click a figure to target it, like its panel row (U22) |
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
 | Hand | Up to 5 cards: name, cost, school color, and short effect text on bigger screens. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
 | Pass | Ends your turn without casting | tap |
 
 ## Interaction rules
 - Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
-- After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the hint shows the reason (a card shake is not built yet).
+- After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes for a moment and the hint shows the reason (U22). A card you can't afford shakes too.
 - The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
 - Victory or Defeat: banner with **Rematch** and **Leave**. Rematch shows "Waiting for the others..." until everyone has accepted. Leave (T21) closes the battle for that player at once and puts them back where they started the fight; the others keep their rematch. With neither, the battle closes on its own after the rematch window.
 - Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
@@ -38,7 +38,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues; enemies stop attacking them |
 | H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players; Leave closes the battle for you only |
 | H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger (hover details are not built yet) |
-| H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes (reduce motion is not handled yet: the timer still pulses) |
+| H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 
 # Progress screens (U20)
 
@@ -73,3 +73,10 @@ Same files as the progress screens. The server sends a `dialogue` with the updat
 2. Use Archivist Quill's prompt: the tracker changes to "Return to Professor Sorrel" and a message says so.
 3. Back at Sorrel: "First Lesson (done!)", Hand in: reward message, the wand appears in the Items tab, and Sorrel offers "The Restless Wood".
 4. Quests button: the log lists the quests in that order; X closes it. On the Galaxy A06 and iPhone 17 Pro every button is at least 44 px and no text is cut off.
+
+## U22 checks (not seen live yet)
+- [ ] Select Frost Lance, then tap a Thornling's figure in the arena (not its row): the cast goes to that Thornling.
+- [ ] Tap empty floor with a card selected: nothing happens. Tap a figure with no card selected: nothing happens.
+- [ ] Select Crystal Barrier, tap your own character: it shields you.
+- [ ] Cast after the timer ran out (or tap a card you can't afford): the card shakes briefly.
+- [ ] Turn on reduce motion (Roblox settings): no timer pulse, no shake.
