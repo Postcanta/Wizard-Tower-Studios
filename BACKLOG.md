@@ -49,6 +49,7 @@ another task first), **Idea** (not agreed yet).
 | T22 | `CLAUDE.md` and this backlog | T | In progress |
 | ALL20 part 2 | Live playthrough in Studio with `docs/PLAYTHROUGH.md` (also checks A20, G21, T21, U21) | ALL | Waiting (someone at Studio) |
 | ALL21 | Rejoin test in the published game with two people | ALL | Waiting (two players) |
+| ALL22 | Cleanup pass: HUD.md stopped promising unbuilt features, README layout (branch `all/ALL21-cleanup`, misnamed) | ALL | Done |
 
 ## Next up
 
@@ -57,6 +58,7 @@ another task first), **Idea** (not agreed yet).
 | G22 | Starter decks per school: each school starts with its own spell (option 1, 7 cards) | G | Done (not tried live yet) |
 | A21 | Sounds for casting, hits and shield breaks | A | Waiting (sound assets) |
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
-| G24 | Encounters with 2-3 smaller enemies (gives Thunder Drake a job) | G, T | Idea |
-| G25 | Burn limit with two Ember players (two Embers do worse together than one alone) | G | Idea |
-| G26 | Health and energy growth from clothing and levels | G | Idea |
+| G24 | Thornling packs: fights with 2-3 smaller enemies, Thornling Thicket stone in the wood | G, T, A | Done (merged and built in Wizards; not tried live yet) |
+| G25 | Burn limit counts per caster (done). Two Embers still do worse together: the cause is slow burn damage, not the limit; fix needs a balance pick | G | Done (rule); balance waiting (your pick) |
+| G26 | Health and energy growth from clothing and levels (options with sim numbers: `docs/proposals/G26-health-energy-growth.md`) | G | Waiting (your pick) |
+| G27 | Something new at every level (options: `docs/proposals/G27-level-unlocks.md`) | G | Waiting (your pick) |
