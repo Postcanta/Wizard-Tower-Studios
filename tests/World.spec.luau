@@ -21,7 +21,14 @@ local function allPieces(): { { area: string, piece: Piece } }
 	return list
 end
 
--- Axis-aligned box of a piece in world studs (rotated blocks use their larger horizontal side both ways).
+-- Half extents of a box turned `rotationY` degrees around +Y, as an axis-aligned box.
+local function turned(hx: number, hz: number, rotationY: number?): (number, number)
+	local a = math.rad(rotationY or 0)
+	local c, s = math.abs(math.cos(a)), math.abs(math.sin(a))
+	return c * hx + s * hz, s * hx + c * hz
+end
+
+-- Axis-aligned box of a piece in world studs (turned blocks: the box around the turned block).
 local function box(piece: Piece): (Vec, Vec)
 	local p = piece.position
 	local hx, hy, hz
@@ -30,9 +37,8 @@ local function box(piece: Piece): (Vec, Vec)
 	else
 		local s = piece.size :: Vec
 		hx, hy, hz = s.x / 2, s.y / 2, s.z / 2
-		if piece.rotationY and piece.rotationY % 180 ~= 0 then
-			local m = math.max(hx, hz)
-			hx, hz = m, m
+		if piece.shape == "Block" then
+			hx, hz = turned(hx, hz, piece.rotationY)
 		end
 	end
 	return { x = p.x - hx, y = p.y - hy, z = p.z - hz }, { x = p.x + hx, y = p.y + hy, z = p.z + hz }
@@ -222,6 +228,7 @@ return function(T)
 		if fill.shape == "Block" then
 			local s = fill.size :: Vec
 			hx, hy, hz = s.x / 2, s.y / 2, s.z / 2
+			hx, hz = turned(hx, hz, fill.rotationY)
 		elseif fill.shape == "Ball" then
 			local r = fill.radius :: number
 			hx, hy, hz = r, r, r
@@ -296,6 +303,15 @@ return function(T)
 				{ x = c.x + s.x / 2, y = 1, z = c.z + s.z / 2 },
 			})
 		end
+		-- The school halls (A25), with room for their walks and door decorations.
+		for _, h in WorldBlueprint.SchoolHalls do
+			local reach = WorldBlueprint.HallSize * 0.75 + 4
+			table.insert(keepClear, {
+				h.name,
+				{ x = h.center.x - reach, y = 0, z = h.center.z - reach },
+				{ x = h.center.x + reach, y = 1, z = h.center.z + reach },
+			})
+		end
 		local bridge
 		for _, entry in allPieces() do
 			if entry.piece.name == "Bridge" then
@@ -356,6 +372,58 @@ return function(T)
 				T.truthy(not replaced[key], `{key} is replaced once`)
 				replaced[key] = true
 			end
+		end
+	end)
+
+	T.test("A25: one walk-in hall per school, door open and facing the courtyard", function()
+		local byArea: { [string]: { Piece } } = {}
+		for _, area in WorldBlueprint.Areas do
+			byArea[area.name] = area.pieces
+		end
+		-- Is a world point inside a (possibly turned) block piece?
+		local function contains(piece: Piece, point: Vec): boolean
+			if piece.shape ~= "Block" then
+				return false
+			end
+			local p, s = piece.position, piece.size :: Vec
+			local a = math.rad(piece.rotationY or 0)
+			local dx, dz = point.x - p.x, point.z - p.z
+			-- Back into the piece's own frame (inverse of the yaw used by hallPoint and the builder).
+			local lx = dx * math.cos(a) - dz * math.sin(a)
+			local lz = dx * math.sin(a) + dz * math.cos(a)
+			return math.abs(lx) <= s.x / 2 and math.abs(point.y - p.y) <= s.y / 2 and math.abs(lz) <= s.z / 2
+		end
+		local seen = {}
+		local half = WorldBlueprint.HallSize / 2
+		for _, h in WorldBlueprint.SchoolHalls do
+			T.truthy(Palette.Schools[h.school] ~= nil, `{h.name} is for a real school`)
+			T.truthy(not seen[h.school], `{h.school} has one hall`)
+			seen[h.school] = true
+			local pieces = byArea[`{h.school}Hall`]
+			T.truthy(pieces ~= nil and #pieces > 0, `{h.name} is built`)
+			-- The doorway, just outside it and the middle of the room are open.
+			for _, at in { { 0, -half + 0.5 }, { 0, -half - 1 }, { 0, 0 } } do
+				local point = WorldBlueprint.hallPoint(h, at[1], 3, at[2])
+				for _, piece in pieces or {} do
+					if piece.collide then
+						T.truthy(not contains(piece, point), `{h.name}: {piece.name} doesn't block ({at[1]}, {at[2]})`)
+					end
+				end
+			end
+			-- A wall really is there beside the door (so `contains` and hallPoint agree).
+			local beside = WorldBlueprint.hallPoint(h, half - 2, 3, -half + 0.5)
+			local walled = false
+			for _, piece in pieces or {} do
+				walled = walled or (piece.collide and contains(piece, beside))
+			end
+			T.truthy(walled, `{h.name} has a front wall beside the door`)
+			-- The door faces the courtyard: stepping out of it gets closer to the spawn.
+			local middle = WorldBlueprint.hallPoint(h, 0, 0, 0)
+			local outside = WorldBlueprint.hallPoint(h, 0, 0, -half - 4)
+			T.truthy(outside.x ^ 2 + outside.z ^ 2 < middle.x ^ 2 + middle.z ^ 2, `{h.name}'s door faces the courtyard`)
+		end
+		for school in Palette.Schools do
+			T.truthy(seen[school], `{school} has a hall`)
 		end
 	end)
 end

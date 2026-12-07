@@ -208,6 +208,13 @@ for _, art in
 		{ "ProfessorSorrel", "Professor Sorrel: purple robe, dark pointed hat, staff" },
 		{ "ArchivistQuill", "Archivist Quill: ice-blue robe, slate hat, book and quill" },
 		{ "WardenBramble", "Warden Bramble: green leaf cloak, brown hat, staff" },
+		-- School halls (A25)
+		{ "EmberChimney", "Ember Hall: brick chimney with glowing embers on the roof" },
+		{ "EmberBrazier", "Ember Hall: fire braziers either side of the door" },
+		{ "GlacierSpire", "Glacier Hall: ice crystal spire on the roof" },
+		{ "FrostCrystals", "Glacier Hall: ice crystals either side of the door" },
+		{ "TempestSpire", "Tempest Hall: slate corner tower with a copper lightning spike" },
+		{ "RuneStone", "Tempest Hall: floating rune stones either side of the door" },
 	}
 do
 	table.insert(ENTRIES, {

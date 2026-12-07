@@ -11,6 +11,7 @@ Heights are studs above the ground (y = 0). The spawn is at (0, 0, 0); the arena
 | Academy Library (`academy_library`) | West, along the path past the fountain | Brick hall with a wide doorway facing the courtyard, shelves, a reading desk, **Archivist Quill** inside. |
 | Hollowmere Wood (`hollowmere_wood`) | East, through the gate | Grass clearing with 16 trees, a path straight through, **Warden Bramble** at the entrance, the **Sentinel Stone** where the path splits north, and the **Thornling Thicket** on a short path south (G24). |
 | Sunken Ruins (`sunken_ruins`) | Past the stream (bridge) at the far side of the wood | Broken pillars, a fallen pillar, and the glowing carvings. |
+| School halls (A25) | Diagonals around the courtyard, ~70 studs out: **Ember Hall** to the south-west, **Glacier Hall** to the north-west, **Tempest Hall** to the south-east (the north-east corner is kept for the greenhouse, A28) | One walk-in hall per school, 22 × 22 and 16 tall, built from parts. A 6-wide, 12-tall doorway faces the courtyard, with a cobblestone walk to it. Inside: a dais with the school's glowing orb, two lamps, two banners by the door and the name sign over it. On top: a pitched roof and the school's piece (Ember: a sandstone chimney; Glacier: an ice spire; Tempest: a 30-tall corner tower). By the door: two braziers, frost crystal clusters or floating rune stones. |
 
 ## How the game uses it
 - Each character is an invisible `Root` part with a "Talk" ProximityPrompt (10 studs) tagged `ArcaneNpc`, with a `NpcId` attribute; a generated figure around it (A24; the old robe, head and hat parts are hidden); and a name tag. Using the prompt is talking (T20, docs/CONTRACTS.md).
@@ -21,7 +22,7 @@ Heights are studs above the ground (y = 0). The spawn is at (0, 0, 0); the arena
 ## Terrain and generated art (A24)
 - **Terrain** (`WorldBlueprint.Terrain`): grass everywhere, a leafy forest floor in the wood, a cobblestone path to the library, dirt paths through the wood, a stream with sandy banks and water about a stud below the ground, and hills around the edge. The builder clears all terrain and fills it in order. The old baseplate is hidden and moved down to y = -14 as a safety floor.
 - **Heights:** Roblox shows the terrain surface 2 studs above the top of a fill (`TerrainLift`), so the ground's fills stop at y = -2 (`TerrainTop`) to give ground at y = 0. Paths are painted with fills of the same depth as the ground, so they change the material without raising it. Cylinder fills come out higher still, so the ground uses blocks only. Water shows at the top of its fill.
-- **Art** (`WorldBlueprint.Art`): generated models placed over the parts: the fountain, the gate pillars, the lamp posts, the library roof, the bookshelves and the reading desk (stages 1-2); two kinds of tree, the Sentinel Stone, the thicket stump and bramble bushes, glowing mushrooms, and the ruins' broken columns, fallen column and carved slab (stage 3); the three characters, standing where their robes were with the same facing (stage 4, `NpcArt`). Templates live in `ServerStorage/WorldArt` (Studio-owned; AssetRegistry `World<name>`). Each is a Model pivoted at its bottom center, front along -Z, with nothing that collides. The builder places a copy at each spot (scaled by the spot's `scale` when it has one) and hides the parts it replaces. Those parts still collide, carry prompts and give light, so the game plays the same. A missing template leaves the plain parts showing.
+- **Art** (`WorldBlueprint.Art`): generated models placed over the parts: the fountain, the gate pillars, the lamp posts, the library roof, the bookshelves and the reading desk (stages 1-2); two kinds of tree, the Sentinel Stone, the thicket stump and bramble bushes, glowing mushrooms, and the ruins' broken columns, fallen column and carved slab (stage 3); the three characters, standing where their robes were with the same facing (stage 4, `NpcArt`).; the school halls' roofs, signature pieces and door pieces (A25). Templates live in `ServerStorage/WorldArt` (Studio-owned; AssetRegistry `World<name>`). Each is a Model pivoted at its bottom center, front along -Z, with nothing that collides. The builder places a copy at each spot (scaled by the spot's `scale` when it has one) and hides the parts it replaces. Those parts still collide, carry prompts and give light, so the game plays the same. A missing template leaves the plain parts showing.
 - **Adding a generated model:**
   1. Generate it in Studio.
   2. Make a Model with one `Body` MeshPart: anchored, no collision, no query, sized as wanted, standing on y = 0.
@@ -30,15 +31,15 @@ Heights are studs above the ground (y = 0). The spawn is at (0, 0, 0); the arena
   5. Add an AssetRegistry entry and an `Art` spot, then rebuild.
 
 ## What the tests check
-Terrain (A24): fills use allowed materials; the ground shows at y = 0; hills stay off every zone, path, the spawn and the arena; where the path crosses the stream, the bridge spans it. Art spots are registered and replace parts that exist.
+School halls (A25): one hall per school, each built; the doorway, the spot just outside it and the room center are clear; walls stand beside the door; the door faces the courtyard. Terrain (A24): fills use allowed materials; the ground shows at y = 0; hills stay off every zone, path, the spawn and the arena; where the path crosses the stream, the bridge spans it. Art spots are registered and replace parts that exist.
 
 Every quest character is placed once, inside their own zone, with their name on the prompt; every quest zone is built once; zones don't overlap each other or the arena; players spawn in the courtyard; nothing solid stands on the spawn or on the walking routes (courtyard to library, gate to the ruins, path to the stone); nothing touches the arena; one battle start point in the world, inside the wood; colors from the palette and allowed materials only; and the budget below.
 
 ## Performance budget
 | Item | Limit |
 |---|---|
-| World parts | 220 |
-| World lights | 24 |
+| World parts | 450 |
+| World lights | 40 |
 
 Parts are anchored; zones, canopies, water and glowing parts don't collide; no light casts shadows.
 
