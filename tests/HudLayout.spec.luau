@@ -5,6 +5,8 @@ type Rect = HudLayout.Rect
 
 -- Landscape screens with Roblox's top-bar inset (58) plus device notches/home bar where the device has them.
 local SCREENS = {
+	-- Samsung Galaxy A06 as the Device Simulator shows it (ALL11 phone test): the shortest phone screen.
+	{ name = "Galaxy A06 705x338", w = 705, h = 338, insets = { left = 0, top = 58, right = 0, bottom = 0 } },
 	{ name = "small phone 667x375", w = 667, h = 375, insets = { left = 0, top = 58, right = 0, bottom = 0 } },
 	{ name = "notched phone 844x390", w = 844, h = 390, insets = { left = 47, top = 58, right = 47, bottom = 21 } },
 	{ name = "tablet 1024x768", w = 1024, h = 768, insets = { left = 0, top = 58, right = 0, bottom = 20 } },
@@ -84,8 +86,25 @@ return function(T)
 		end)
 
 		T.test(`{screen.name}: arena stays visible`, function()
-			T.truthy(layout.battleView.h >= screen.h * rules.MinBattleViewShare, `battle view {layout.battleView.h}`)
+			T.truthy(layout.battleView.h >= safe.h * rules.MinBattleViewShare, `battle view {layout.battleView.h}`)
 		end)
+	end
+
+	-- ALL11 phone test: on a Galaxy A06 card names broke mid-word and health/status text was clipped.
+	for _, screen in SCREENS do
+		local layout = HudLayout.compute(screen.w, screen.h, screen.insets, 2, 1)
+		if layout.compact then
+			T.test(`{screen.name}: card names, health and status have room on a phone`, function()
+				for i, card in layout.cards do
+					T.truthy(card.w - 12 >= rules.MinCardNameWidth, `card {i} name width {card.w - 12}`)
+					T.truthy(card.h - 40 >= 3 * rules.MinTextSize, `card {i} name lines`)
+				end
+				for i, row in layout.partyRows do
+					T.truthy(row.w >= rules.MinPanelWidth and row.h >= rules.CompactRowHeight, `party row {i}`)
+				end
+				T.truthy(layout.hint.w >= 240, `hint width {layout.hint.w}`)
+			end)
+		end
 	end
 
 	T.test("phones use the compact layout, bigger screens do not", function()
