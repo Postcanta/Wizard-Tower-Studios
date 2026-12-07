@@ -56,6 +56,39 @@ function CombatRules.addBurn(target: Participant, damagePerTurn: number, turns: 
 	table.insert(target.burns, { damagePerTurn = damagePerTurn, turnsLeft = turns, casterId = casterId })
 end
 
+-- G29: the enemy kind a participant is (nil for players), for school strengths.
+local function kindOf(p: Participant): BattleRules.EnemyKind?
+	if p.kind ~= "Enemy" then
+		return nil
+	end
+	return BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id]
+end
+
+-- G29: whether a spell deals damage (directly or by burning), so it uses up the caster's charm and weakness.
+local function dealsDamage(spell: Spell): boolean
+	for _, effect in spell.effects do
+		if effect.kind == "Damage" or effect.kind == "Burn" then
+			return true
+		end
+	end
+	return false
+end
+
+-- G29: `amount` with `percent` more (negative: less), never below zero.
+local function scaled(amount: number, percent: number): number
+	return math.max(0, math.floor(amount * (1 + percent / 100)))
+end
+
+-- G29: freezes `target` for next round, unless it is already frozen or resting from a freeze. Returns whether it took.
+function CombatRules.freeze(battle: Battle, target: Participant): boolean
+	local next = battle.round + 1
+	if target.frozenRound and next <= target.frozenRound + BattleRules.FreezeResistRounds then
+		return false
+	end
+	target.frozenRound = next
+	return true
+end
+
 local function isValidTarget(spell: Spell, caster: Participant, target: Participant?): boolean
 	if not target or target.health <= 0 then
 		return false
@@ -159,6 +192,14 @@ function CombatRules.new(): Battle.Rules
 		if not spell or spell.cost > caster.energy then
 			return {} -- can't happen for checked intents; never let a cast go through unpaid
 		end
+		-- G29: frozen this round: the turn is lost (every action), the card and energy stay.
+		if caster.frozenRound == battle.round then
+			if caster.frozenShown == battle.round then
+				return {}
+			end
+			caster.frozenShown = battle.round
+			return { { kind = "StatusTick", targetId = caster.id, status = "Freeze", amount = 0 } }
+		end
 
 		-- Targets, re-checked now: someone may have fallen earlier this round.
 		local targets: { Participant } = {}
@@ -190,16 +231,23 @@ function CombatRules.new(): Battle.Rules
 		local events: { PresentationEvent } = {
 			{ kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = targets[1].id },
 		}
+		-- G29: the caster's charm and weakness apply to this whole spell, then are used up.
+		local modifier = 0
+		if dealsDamage(spell) then
+			modifier = caster.charm - caster.weakness
+			caster.charm = 0
+			caster.weakness = 0
+		end
 		for _, target in targets do
+			local kind = kindOf(target)
 			for _, effect in spell.effects do
 				if target.health <= 0 then
 					break
 				end
 				if effect.kind == "Damage" then
-					local lost, absorbed = CombatRules.applyDamage(
-						target,
-						CombatRules.boosted(caster, Battle.randomInt(battle, effect.min, effect.max))
-					)
+					local amount = CombatRules.boosted(caster, Battle.randomInt(battle, effect.min, effect.max))
+					amount = BattleRules.schoolDamage(kind, spell.school, scaled(amount, modifier))
+					local lost, absorbed = CombatRules.applyDamage(target, amount)
 					table.insert(events, {
 						kind = "Damage",
 						sourceId = caster.id,
@@ -216,14 +264,45 @@ function CombatRules.new(): Battle.Rules
 						{ kind = "ShieldGained", targetId = target.id, amount = target.shield - before }
 					)
 				elseif effect.kind == "Burn" then
-					CombatRules.addBurn(target, effect.damagePerTurn, effect.turns, caster.id)
+					local perTurn = BattleRules.schoolDamage(kind, spell.school, scaled(effect.damagePerTurn, modifier))
+					CombatRules.addBurn(target, perTurn, effect.turns, caster.id)
 					table.insert(events, {
 						kind = "StatusApplied",
 						targetId = target.id,
 						status = "Burn",
-						amount = effect.damagePerTurn,
+						amount = perTurn,
 						turns = effect.turns,
 					})
+				elseif effect.kind == "Heal" then
+					local healed = math.min(effect.amount, target.maxHealth - target.health)
+					target.health += healed
+					table.insert(events, {
+						kind = "Healed",
+						sourceId = caster.id,
+						targetId = target.id,
+						amount = healed,
+						spellId = spell.id,
+					})
+				elseif effect.kind == "Freeze" then
+					local took = CombatRules.freeze(battle, target)
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = "Freeze",
+						amount = 0,
+						turns = if took then 1 else 0,
+					})
+				elseif effect.kind == "Charm" or effect.kind == "Weaken" then
+					local status: CombatTypes.StatusKind = if effect.kind == "Charm" then "Charm" else "Weakness"
+					if effect.kind == "Charm" then
+						target.charm = math.max(target.charm, effect.percent)
+					else
+						target.weakness = math.max(target.weakness, effect.percent)
+					end
+					table.insert(
+						events,
+						{ kind = "StatusApplied", targetId = target.id, status = status, amount = effect.percent }
+					)
 				end
 			end
 		end

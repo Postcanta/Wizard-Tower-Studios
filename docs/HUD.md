@@ -6,8 +6,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | Region | Shows | Input |
 |---|---|---|
 | Top bar | Round number, phase, countdown from `phaseDeadline` | none |
-| Party panel (left) | Each player: name, health bar, shield, burn icon, energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
-| Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, shield, burn | tap a row to target |
+| Party panel (left) | Each player: name, health bar, shield, burn icon, Frozen / Next spell +N% or -N% (G29), energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
+| Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, shield, burn, Frozen / Next spell ±N%, "Weak to X" (its weak schools, G29) | tap a row to target |
 | Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap or click a figure to target it, like its panel row (U22) |
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
 | Hand | Up to 5 cards: name, cost, school color, and short effect text on bigger screens. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |

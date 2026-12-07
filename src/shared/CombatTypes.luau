@@ -7,7 +7,7 @@ export type Phase = "Idle" | "Setup" | "Planning" | "Resolve" | "EndRound" | "Fi
 export type Team = "Players" | "Enemies"
 export type ParticipantKind = "Player" | "Enemy"
 export type Outcome = "Victory" | "Defeat"
-export type StatusKind = "Burn" | "Shield"
+export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" -- Freeze, Charm, Weakness: G29
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
 export type BattleId = string
@@ -70,7 +70,7 @@ export type RejectionNotice = {
 
 export type StatusEffect = {
 	kind: StatusKind,
-	amount: number, -- Burn: damage per tick. Shield: points remaining.
+	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness: percent. Freeze: 0.
 	turnsLeft: number?, -- nil = lasts until used up
 }
 
@@ -135,6 +135,9 @@ export type PresentationEvent =
 		spellId: SpellId?,
 	}
 	| { kind: "ShieldGained", targetId: ParticipantId, amount: number }
+	| { kind: "Healed", sourceId: ParticipantId?, targetId: ParticipantId, amount: number, spellId: SpellId? } -- G29
+	-- StatusApplied with status Freeze and turns 0: the target shrugged it off (still resting from the last freeze).
+	-- StatusTick with status Freeze: the target is frozen and loses this turn (G29).
 	| { kind: "StatusApplied", targetId: ParticipantId, status: StatusKind, amount: number, turns: number? }
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
 	| { kind: "Defeated", participantId: ParticipantId }

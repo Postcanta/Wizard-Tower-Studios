@@ -61,6 +61,11 @@ ProgressionConfig.Unlocks = table.freeze({
 	glacier_hailstorm = table.freeze({ own = 3, other = 6 }),
 	ember_inferno_wyrm = table.freeze({ own = 4, other = 9 }),
 	glacier_glacial_bastion = table.freeze({ own = 4, other = 8 }),
+	-- G29: heal, freeze, boost and weaken.
+	ember_stoke = table.freeze({ own = 2, other = 5 }),
+	ember_hearthfire = table.freeze({ own = 3, other = 4 }),
+	glacier_rime_shackle = table.freeze({ own = 2, other = 6 }),
+	tempest_static_hex = table.freeze({ own = 3, other = 5 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

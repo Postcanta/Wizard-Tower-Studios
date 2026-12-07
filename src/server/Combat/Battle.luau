@@ -46,6 +46,12 @@ export type Participant = {
 	energy: number,
 	shield: number,
 	burns: { Burn },
+	-- G29 statuses (BattleRules): the round this participant loses its turn to a freeze (nil: never frozen), the round
+	-- the "frozen" event was last sent, and the percent on its next damaging spell (0: none).
+	frozenRound: number?,
+	frozenShown: number?,
+	charm: number,
+	weakness: number,
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -156,6 +162,8 @@ local function newParticipant(
 		energy = 0,
 		shield = 0,
 		burns = {},
+		charm = 0,
+		weakness = 0,
 		deck = {},
 		hand = {},
 		discard = {},
@@ -270,6 +278,16 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		end
 		for _, burn in p.burns do
 			table.insert(statuses, { kind = "Burn", amount = burn.damagePerTurn, turnsLeft = burn.turnsLeft })
+		end
+		-- G29: frozen now or next round; charm and weakness waiting for the next damaging spell.
+		if p.frozenRound and p.frozenRound >= battle.round then
+			table.insert(statuses, { kind = "Freeze", amount = 0, turnsLeft = p.frozenRound - battle.round + 1 })
+		end
+		if p.charm > 0 then
+			table.insert(statuses, { kind = "Charm", amount = p.charm })
+		end
+		if p.weakness > 0 then
+			table.insert(statuses, { kind = "Weakness", amount = p.weakness })
 		end
 		table.insert(participants, {
 			id = p.id,
@@ -495,6 +513,10 @@ local function restart(battle: Battle)
 	table.clear(battle.usedCardIds)
 	for _, p in battle.order do
 		p.shield = 0
+		p.charm = 0
+		p.weakness = 0
+		p.frozenRound = nil
+		p.frozenShown = nil
 		p.energy = 0
 		p.defeated = false
 		p.wantsRematch = false

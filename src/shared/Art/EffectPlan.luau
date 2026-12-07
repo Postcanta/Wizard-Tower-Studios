@@ -121,6 +121,35 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
+	-- G29 spells (placeholder looks). Buffs and heals show as a burst on the target (see plan: Healed, StatusApplied).
+	ember_stoke = table.freeze({
+		effect = "Shield",
+		template = "VfxBurn",
+		scale = 1,
+		travel = 0,
+		sound = "SfxCastEmber",
+	}),
+	ember_hearthfire = table.freeze({
+		effect = "Shield",
+		template = "VfxBurn",
+		scale = 1,
+		travel = 0,
+		sound = "SfxCastEmber",
+	}),
+	glacier_rime_shackle = table.freeze({
+		effect = "Projectile",
+		template = "VfxGlacierProjectile",
+		scale = 1.2,
+		travel = 0.45,
+		sound = "SfxCastGlacier",
+	}),
+	tempest_static_hex = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile", -- tinted Tempest purple when played
+		scale = 0.8,
+		travel = 0.4,
+		sound = "SfxCastTempest",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -140,6 +169,13 @@ EffectPlan.Timing = table.freeze({
 	RuneFadeSeconds = 0.4, -- the finished rune flares and fades while the spell flies
 	RuneQuickSeconds = 0.25, -- reduce motion: the rune shows whole for a moment before the spell
 })
+
+-- G29: the burst color when a status lands (Palette names).
+EffectPlan.StatusColors = table.freeze({
+	Freeze = "Glacier",
+	Charm = "Ember",
+	Weakness = "Tempest",
+} :: { [string]: string })
 
 EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
 
@@ -233,6 +269,42 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				sound = "SfxCastGlacier",
 			})
 			t += T.AfterShield
+		elseif event.kind == "Healed" then
+			add({
+				at = t,
+				effect = "Impact",
+				template = "VfxImpact",
+				fromId = event.sourceId,
+				toId = event.targetId,
+				color = "Health",
+				scale = 1.2,
+				duration = T.ImpactSeconds,
+			})
+			t += T.AfterImpact
+		elseif event.kind == "StatusTick" and event.status == "Freeze" then
+			-- G29: frozen, the turn is lost: a frosty puff where it stands.
+			add({
+				at = t,
+				effect = "Pass",
+				toId = event.targetId,
+				color = "Glacier",
+				scale = 1,
+				duration = T.PassSeconds,
+			})
+			t += T.AfterPass
+		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
+			-- G29: freeze, charm and weakness: a burst in the status's color (a resisted freeze: a small grey one).
+			local resisted = event.status == "Freeze" and event.turns == 0
+			add({
+				at = t,
+				effect = "Impact",
+				template = "VfxImpact",
+				toId = event.targetId,
+				color = if resisted then "Mist" else EffectPlan.StatusColors[event.status],
+				scale = if resisted then 0.6 else 1.1,
+				duration = T.ImpactSeconds,
+			})
+			t += T.AfterBurnFlare
 		elseif event.kind == "StatusApplied" or event.kind == "StatusTick" then
 			if event.status == "Burn" then
 				add({

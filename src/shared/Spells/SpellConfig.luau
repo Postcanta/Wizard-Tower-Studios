@@ -9,6 +9,10 @@ export type Effect =
 	{ kind: "Damage", min: number, max: number } -- uniform roll, inclusive
 	| { kind: "Shield", amount: number }
 	| { kind: "Burn", damagePerTurn: number, turns: number }
+	| { kind: "Heal", amount: number } -- G29: health back, up to max; never on someone who has fallen
+	| { kind: "Freeze" } -- G29: the target loses its turn next round (then BattleRules.FreezeResistRounds of rest)
+	| { kind: "Charm", percent: number } -- G29: the target's next damaging spell deals this much more
+	| { kind: "Weaken", percent: number } -- G29: the target's next damaging spell deals this much less
 
 export type Spell = {
 	id: string,
@@ -126,6 +130,43 @@ local SPELLS: { Spell } = {
 		cost = 1,
 		targeting = "SingleEnemy",
 		effects = { { kind = "Damage", min = 20, max = 160 } },
+	},
+	-- G29: new mechanics, one or two per school (names are placeholders).
+	{
+		id = "ember_stoke",
+		school = "Ember",
+		displayName = "Stoke",
+		description = "Fan the fire in yourself or an ally: their next damaging spell deals 40% more.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Charm", percent = 40 } },
+	},
+	{
+		id = "ember_hearthfire",
+		school = "Ember",
+		displayName = "Hearthfire",
+		description = "A warm hearth-glow heals yourself or an ally for 180.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Heal", amount = 180 } },
+	},
+	{
+		id = "glacier_rime_shackle",
+		school = "Glacier",
+		displayName = "Rime Shackle",
+		description = "Frost chains an enemy for 70-90 damage. It is frozen and loses its turn next round.",
+		cost = 3,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 70, max = 90 }, { kind = "Freeze" } },
+	},
+	{
+		id = "tempest_static_hex",
+		school = "Tempest",
+		displayName = "Static Hex",
+		description = "Crackling static clings to an enemy: its next damaging spell deals 40% less.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Weaken", percent = 40 } },
 	},
 }
 

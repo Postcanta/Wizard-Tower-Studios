@@ -55,9 +55,13 @@ return function(T)
 		T.truthy(not s.picker.open, "closes once the server has the school")
 		T.equal(#ProgressState.starterSpells("Tempest"), 3, "Tempest starter spells listed")
 		local ember = ProgressState.schoolSpells("Ember")
-		T.equal(#ember, 3, "only spells that unlock sooner are listed (Serpent, and Kindle and Inferno Wyrm from G27)")
+		T.equal(
+			#ember,
+			5,
+			"only spells that unlock sooner are listed (Serpent; Kindle and Inferno Wyrm, G27; Stoke and Hearthfire, G29)"
+		)
 		T.equal(ember[1], "Flame Serpent at level 1 (others 5)", "sooner for Ember students")
-		T.equal(#ProgressState.schoolSpells("Tempest"), 3, "Tempest has three (Ball Lightning, G27)")
+		T.equal(#ProgressState.schoolSpells("Tempest"), 4, "Tempest has four (Ball Lightning, G27; Static Hex, G29)")
 	end)
 
 	T.test("old updates are ignored; rewards and level-ups become messages that expire", function()
@@ -276,8 +280,8 @@ return function(T)
 			end
 		end
 		T.equal(levelUp.lines[1], "Level 2!  +10 max health", "says what the level gave (G26)")
-		T.equal(levelUp.lines[2], "New spell: Static Strike", "names the spell")
-		T.equal(levelUp.lines[3], "Add it to your deck in the Spellbook.", "and says where")
+		T.equal(levelUp.lines[2], "New spells: Static Strike, Stoke", "names the spells (Stoke: G29)")
+		T.equal(levelUp.lines[3], "Add them to your deck in the Spellbook.", "and says where")
 		T.truthy(ProgressState.hasNewSpells(s), "Spellbook button tagged")
 
 		ProgressState.openSpellbook(s, "Items")
@@ -291,7 +295,12 @@ return function(T)
 				table.insert(marked, row.spellId)
 			end
 		end
-		T.equal(table.concat(marked, ","), "tempest_static_strike", "only the new spell is marked")
+		table.sort(marked)
+		T.equal(
+			table.concat(marked, ","),
+			"ember_stoke,tempest_static_strike",
+			"only the new spells are marked (Stoke: G29)"
+		)
 		ProgressState.closeSpellbook(s)
 		T.equal(ProgressState.hasNewSpells(s), false, "cleared once the deck was seen")
 
@@ -299,7 +308,7 @@ return function(T)
 		ProgressState.applyUpdate(s, update(4, data), 20)
 		T.equal(
 			s.toasts[#s.toasts].lines[1],
-			"New spells: Frost Lance, Kindle, Inferno Wyrm",
+			"New spells: Frost Lance, Kindle, Inferno Wyrm, Hearthfire", -- Hearthfire: G29
 			"unlocks without a reward still get a message"
 		)
 	end)

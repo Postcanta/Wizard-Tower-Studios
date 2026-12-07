@@ -38,6 +38,16 @@ BattleRules.Energy = table.freeze({
 	Max = 8,
 })
 
+-- G29 mechanics:
+--   Heal: health back up to max; a fallen participant can't be healed (not a valid target).
+--   Charm / Weaken: the target's next spell that deals damage (direct or burn) deals Charm% more / Weaken% less; used
+--     up by that spell. A new one replaces a weaker one of the same kind (they don't add up).
+--   Freeze: the target loses its turn next round (all its actions; its cards and energy stay). After a freeze it
+--     can't be frozen again for FreezeResistRounds rounds, so two players can't keep an enemy frozen.
+--   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
+-- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken, then the target's school strength.
+BattleRules.FreezeResistRounds = 1
+
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
 BattleRules.ShieldCap = 300
@@ -56,6 +66,7 @@ export type EnemyKind = {
 	ScalesWithPlayers: boolean,
 	Power: number, -- percent added to (negative: taken off) the damage of its spells
 	Model: string, -- AssetRegistry key of its figure in the arena
+	SchoolDamage: { [string]: number }?, -- G29: school -> percent more (negative: less) damage it takes from that school
 }
 
 export type Encounter = {
@@ -84,6 +95,7 @@ BattleRules.Enemy = table.freeze({
 	ScalesWithPlayers = true,
 	Power = 0,
 	Model = "HollowSentinel",
+	SchoolDamage = table.freeze({ Glacier = 10, Tempest = 10 }), -- G29: frost and lightning crack stone
 } :: EnemyKind)
 
 -- Thornlings (G24): small bramble creatures that come in packs (two, plus one per extra player). Each acts once a
@@ -102,6 +114,7 @@ local THORNLING: EnemyKind = table.freeze({
 	ScalesWithPlayers = false,
 	Power = -25,
 	Model = "Thornling",
+	SchoolDamage = table.freeze({ Ember = 10 }), -- G29: brambles burn
 } :: EnemyKind)
 
 BattleRules.Enemies = table.freeze({
@@ -127,6 +140,12 @@ BattleRules.Encounters = table.freeze({
 } :: { [string]: Encounter })
 
 BattleRules.DefaultEncounter = "hollow_sentinel"
+
+-- G29: how much of `amount` (school damage) an enemy kind takes; players and kinds without strengths take it all.
+function BattleRules.schoolDamage(kind: EnemyKind?, school: string?, amount: number): number
+	local percent = kind and kind.SchoolDamage and school and kind.SchoolDamage[school] or 0
+	return if percent ~= 0 then math.max(0, math.floor(amount * (1 + percent / 100))) else amount
+end
 
 function BattleRules.enemyHealth(playerCount: number, kind: EnemyKind?): number
 	local k = kind or BattleRules.Enemy
