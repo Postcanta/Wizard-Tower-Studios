@@ -127,6 +127,19 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	view.battleId = snapshot.battleId
 	setHidden(true)
 
+	-- Arena ambience (A21): a quiet loop for the battle, once a real sound has been chosen (AssetRegistry). It sits in
+	-- the battle's local folder, so it stops when the battle closes.
+	local ambience = AssetRegistry.contentId("ArenaAmbience")
+	if ambience then
+		local sound = Instance.new("Sound")
+		sound.Name = "Ambience"
+		sound.SoundId = ambience
+		sound.Looped = true
+		sound.Volume = AssetRegistry.volume("ArenaAmbience")
+		sound.Parent = folder
+		sound:Play()
+	end
+
 	-- Enemy figures on their daises (local copies of the Studio placeholder).
 	for _, p in snapshot.participants do
 		local m = marker(p.team, p.slot)

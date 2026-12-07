@@ -42,7 +42,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
 Parts are anchored. Effects don't collide, can't be hit by raycasts or touches, and cast no shadows. No lights cast shadows. The tests keep the blueprint inside the budget.
 
 ## Not done yet
-- **Sounds:** cast, impact and shield-break sounds are wired up but silent. Each needs a real sound chosen or uploaded in Roblox and its asset ID copied into `AssetRegistry`. IDs are never made up.
+- **Sounds:** cast, impact, shield-break and arena ambience sounds are wired up but silent until each gets a real asset ID in `AssetRegistry`. How to add them: docs/SOUNDS.md (A21). IDs are never made up.
 - **Tapping targets in the arena:** targets are still picked from the HUD panel (docs/HUD.md).
 - **One arena:** two separate battles at the same time would share the same daises. Fine for the first playtests; more arenas or instancing come later.
 - Final models, card art and animations (later). The A20 world is in docs/WORLD.md; the Sentinel Stone and the Thornling Thicket there are more start points, and players are put back where they started a battle when it ends.
