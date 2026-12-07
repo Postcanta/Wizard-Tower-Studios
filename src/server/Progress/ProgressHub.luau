@@ -124,6 +124,13 @@ function ProgressHub.sendUpdate(
 	)
 end
 
+-- A player's save has loaded: pay any level rewards it missed (G28), then send their view.
+function ProgressHub.loaded(hub: Hub, player: PlayerRef)
+	local data = hub.config.getProfile(player)
+	local summary = if data then Rewards.catchUpLevelRewards(data) else nil
+	ProgressHub.sendUpdate(hub, player, summary, nil)
+end
+
 -- What the player brings into a battle: their deck once they have a school, their equipment bonuses and their
 -- level growth (G26).
 function ProgressHub.loadout(hub: Hub, player: PlayerRef): Battle.Loadout?

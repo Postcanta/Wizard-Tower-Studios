@@ -253,6 +253,23 @@ return function(T)
 		T.equal(ok and (ok :: any).slot, "Wand", "valid unequip")
 	end)
 
+	T.test("G28: loading a save sends the view, with the missed level rewards as a reward message", function()
+		local w = makeWorld()
+		local data = student("Tempest")
+		data.level = 10
+		w.profiles[1] = data
+		ProgressHub.loaded(w.progress, player(1))
+		local list = updates(w, 1)
+		T.equal(#list, 1, "one update")
+		local reward = list[1].reward :: any
+		T.equal(reward.items.adept_robe, 1)
+		T.equal(reward.items.scholar_hat, 1)
+		ProgressHub.loaded(w.progress, player(1))
+		T.equal(updates(w, 1)[2].reward, nil, "nothing paid twice on the next join")
+		ProgressHub.loaded(w.progress, player(2))
+		T.equal(#updates(w, 2), 0, "no profile: nothing sent")
+	end)
+
 	T.test("views go only to their owner, and only once the profile is loaded", function()
 		local w = makeWorld()
 		ProgressHub.sendUpdate(w.progress, player(5), nil, nil)
