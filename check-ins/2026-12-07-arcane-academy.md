@@ -130,7 +130,6 @@ the place. The game's Studio place is **Wizards**.
 ## Waiting on a person
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
 - P1 review: approve the combat slice as done, so P2 (the adventure slice) can start.
-- Approve merging the phone fixes, then sync Wizards so they can be checked on screen.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
