@@ -192,6 +192,17 @@ the place. The game's Studio place is **Wizards**.
     (760 x 420) and spellbook (720 wide) sit in the middle of the screen, and all three school texts fit.
   - Not yet seen: deck editing and saving (needs a school), and the reward message after a battle.
 
+- **T20 part 2, characters, quests and places (branch `t/T20-npcs-zones`, not merged yet):**
+  - Talking: using a character's prompt counts as talking to them. It moves "talk to" quest steps on and
+    sends that player what the character says (greeting, plus quests to offer, follow up or complete).
+  - Accepting and handing in quests work only within 2 minutes of talking to the right character, so
+    nobody can take or finish a quest from across the map. Quest rewards are paid once, on hand-in.
+  - Places: the server checks every half second which place each player is in; walking into one moves
+    "go to" quest steps on.
+  - Characters and places are objects built in Studio (A20) with a tag and an id. None exist yet, so
+    nothing happens in Wizards until A20, and there is no dialogue screen yet (U20 part 2).
+  - Format clean, lint 0 errors and 0 warnings, 162 of 162 tests pass (2 new), Rojo build OK.
+
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
@@ -200,5 +211,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done; next T20 part 2 (talking to characters, places), U20 part 2 (quest screens)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 waiting to merge; next U20 part 2 (dialogue and quest screens)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
