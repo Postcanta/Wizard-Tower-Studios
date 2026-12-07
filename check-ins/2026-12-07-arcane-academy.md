@@ -297,11 +297,39 @@ the place. The game's Studio place is **Wizards**.
   - Players who already picked a school keep the deck they have (your save's Ember deck doesn't change), but
     Ember players can add Flame Serpent at once.
 
+
+- **Morning batch while you were away (all merged into `arcane-academy`, synced, built in Wizards and saved as
+  version 23; nothing published; 181 of 181 tests pass, format and lint clean, Rojo build OK):**
+  - **G24, Thornling packs:** a second start stone, the **Thornling Thicket**, sits on a short path south of the main
+    path in Hollowmere Wood (about x 110, z -24). It starts a fight with two Thornlings (three with a friend), small
+    bramble creatures: 400 health (+250 per extra player), each acts once a round and hits 25% softer. The arena has
+    three enemy daises now. Win: 40 XP, 15 Glimmer, 60% chance of a Thorn Bundle; it doesn't count for the Sentinel
+    quests. Sim with starter decks, alone / two of a school: Ember 45% / 68%, Glacier 64% / 99%, Tempest 59% / 80%.
+    Not tried live yet (PLAYTHROUGH step 5b).
+  - **G25, burn limit:** the limit of 3 burns now counts per caster, so two Embers keep their own burns. The sim shows
+    this is not why two Embers do worse together (45% -> 46%, and 46% with no limit at all). The cause is Ember's
+    slow damage against a Sentinel that acts twice a round. Two levers found: a front-loaded Flame Serpent (duo 64%,
+    but solo 71%), or +1 starting energy (duo 72%; see G26).
+  - **G27, empty levels (proposal, your pick):** `docs/proposals/G27-level-unlocks.md`. A: one new spell per school
+    at level 3. B (recommended): a spell or perk at every level, with level-4 signature spells for Ember and Glacier.
+    C: gear instead of spells.
+  - **G26, health and energy growth (options, your pick):** `docs/proposals/G26-health-energy-growth.md`, with sim
+    numbers. Health is strong (+50 health is about +10 to +15 points of win rate). +1 starting energy only helps Ember
+    today. A: gear only. B (recommended): +10 health per level and +1 starting energy at level 5. C: Wizard101-style
+    big curve.
+  - **ALL22, cleanup:** HUD.md no longer promises things the HUD doesn't do yet (card shake, hover details, tapping
+    figures in 3D, reduce motion). README covers the world, balance and playthrough tools. The game's Output in Studio
+    is clean; the only errors there come from the Building Tools plugin, not the game. Note: the branch is named
+    `all/ALL21-cleanup` by mistake (ALL21 is the rejoin test).
+  - Also fixed in G24: using the same start point twice no longer restarts your lobby wait.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
+- Pick G26 (health and energy growth) and G27 (something new at every level); see the proposals in `docs/proposals`.
+- Ember balance with two players: pick a lever (front-loaded Flame Serpent, or starting energy through G26).
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21 and G22 merged; next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25 and ALL22 merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
 A rejoin check in the published game when two people can play together.
