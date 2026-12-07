@@ -147,7 +147,19 @@ the place. The game's Studio place is **Wizards**.
     save reads for a few seconds). The next playtest takes any leftover over at once, so this cannot block
     you in Studio; on live servers the regression test covers it.
 
+- **G20 part 2, items, quests and rewards (branch `g/G20-quests-items`, not merged yet):**
+  - 8 items: equipment for hat, robe, boots and wand (with level and school limits, health and power
+    bonuses) and a Hollow Shard that drops from Sentinels.
+  - A 4-quest line with 3 characters (Professor Sorrel, Archivist Quill, Warden Bramble), from the academy to
+    Hollowmere Wood and the Sunken Ruins, with dialogue. Quest rewards can only be paid once.
+  - Winning a battle pays 45 XP, 12 Glimmer and a 50% chance of a Hollow Shard. Losing pays nothing.
+  - Saves move to version 2 (inventory, equipment, quests); version 1 saves upgrade.
+  - Rules only: nothing in the game pays or shows these yet. That is T20 (paying rewards after battles,
+    quest progress from the world) and U20 (the screens).
+  - Format clean, lint 0 errors and 0 warnings, 147 of 147 tests pass (10 new), Rojo build OK.
+
 ## Waiting on a person
+- Approve merging G20 part 2. Also: are the quest, character and item names right for the game?
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
