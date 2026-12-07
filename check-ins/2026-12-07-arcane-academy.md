@@ -17,7 +17,9 @@ the place. The game's Studio place is **Wizards**.
   - T10, the battle state machine: built and merged.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
   - T11, connecting battles to players: server side built and merged. Not run in Studio yet.
-  - Not started: the arena and effects in Studio (A10) and the HUD screens (U10).
+  - U10, the battle screens: built on `u/U10-battle-hud` (commit `d2a3dfe`), waiting for review. Not run in Studio
+    yet.
+  - Not started: the arena and effects in Studio (A10).
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -57,7 +59,13 @@ the place. The game's Studio place is **Wizards**.
   - Every request goes through a spam limit, then a shape check, then the battle rules.
   - Starting a battle: players use a start point in the arena; the first opens an 8-second window for a friend.
   - Leaving keeps your seat, so rejoining the server puts you back in your battle.
-- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 86 of 86 tests pass, Rojo build
+- **U10, battle screens (waiting for review):**
+  - Your hand of cards, with cards you cannot afford marked and explained when tapped.
+  - Tap a card, then tap a target in the party or enemy panel. Tap an all-enemy spell twice to cast it. Pass button.
+  - Round, phase and timer (turns amber, then red, near the end), health, shields, burns, energy and who is ready.
+  - A short battle log in plain words, refusals explained, and a Victory or Defeat banner with Rematch.
+  - The screen logic is tested (14 new tests). Tapping things in the 3D arena comes with A10.
+- **Checks run on the U10 branch:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
   succeeds.
 
 ## Waiting on a person
@@ -66,5 +74,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-U10: the battle screens (hand, targeting, health, timer, results), and a test battle in the Wizards place. Then the
+Review and merge U10, then a test battle in the Wizards place (needs the Rojo plugin). Then the
 arena and spell effects (A10).
