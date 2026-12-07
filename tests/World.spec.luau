@@ -426,4 +426,75 @@ return function(T)
 			T.truthy(seen[school], `{school} has a hall`)
 		end
 	end)
+
+	T.test("A30: no grass terrain under a floor (its blades would grow through)", function()
+		local top = WorldBlueprint.TerrainTop
+		-- The material showing at (x, z): the last ground-layer block covering it (blocks turned by their rotationY).
+		local function groundAt(x: number, z: number): string?
+			local found = nil
+			for _, fill in WorldBlueprint.Terrain do
+				local p, s = fill.position, fill.size
+				if fill.shape == "Block" and s and math.abs(p.y + s.y / 2 - top) < 0.01 then
+					local a = math.rad(fill.rotationY or 0)
+					local dx, dz = x - p.x, z - p.z
+					local lx = dx * math.cos(a) - dz * math.sin(a)
+					local lz = dx * math.sin(a) + dz * math.cos(a)
+					if math.abs(lx) <= s.x / 2 and math.abs(lz) <= s.z / 2 then
+						found = fill.material
+					end
+				end
+			end
+			return found
+		end
+		local grassy = { Grass = true, LeafyGrass = true }
+		local function check(label: string, x: number, z: number, rx: number, rz: number, yaw: number?)
+			local a = math.rad(yaw or 0)
+			for _, at in
+				{
+					{ 0, 0 },
+					{ 1, 0 },
+					{ -1, 0 },
+					{ 0, 1 },
+					{ 0, -1 },
+					{ 0.7, 0.7 },
+					{ -0.7, 0.7 },
+					{ 0.7, -0.7 },
+					{ -0.7, -0.7 },
+				}
+			do
+				local lx, lz = at[1] * rx, at[2] * rz
+				local wx = x + lx * math.cos(a) + lz * math.sin(a)
+				local wz = z - lx * math.sin(a) + lz * math.cos(a)
+				local material = groundAt(wx, wz)
+				T.truthy(material ~= nil and not grassy[material], `{label} at ({wx}, {wz}) has {material} under it`)
+			end
+		end
+		local arena = ArenaBlueprint.Origin
+		local rim = ArenaLayout.FloorRadius + 1
+		check("arena floor", arena.x, arena.z, rim, rim)
+		local floors = 0
+		for _, entry in allPieces() do
+			local piece = entry.piece
+			if piece.collide and (piece.name == "Floor" or piece.name == "Plaza") and piece.position.y < 1.5 then
+				floors += 1
+				local min, max = box(piece)
+				if piece.shape == "Cylinder" then
+					local r = piece.radius :: number
+					check(`{entry.area} {piece.name}`, piece.position.x, piece.position.z, r, r)
+				else
+					local s = piece.size :: Vec
+					check(
+						`{entry.area} {piece.name}`,
+						piece.position.x,
+						piece.position.z,
+						s.x / 2,
+						s.z / 2,
+						piece.rotationY
+					)
+				end
+				T.truthy(max.x > min.x, "floor has a size")
+			end
+		end
+		T.truthy(floors >= 6, `found the floors ({floors}): plaza, library, three halls, ruins`)
+	end)
 end
