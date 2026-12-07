@@ -204,6 +204,10 @@ for _, art in
 		{ "RuinStump", "Short broken column in the ruins" },
 		{ "FallenColumn", "Column lying broken on the ruins' floor" },
 		{ "CarvedSlab", "Stone slab with the glowing carvings" },
+		-- Characters (A24 stage 4)
+		{ "ProfessorSorrel", "Professor Sorrel: purple robe, dark pointed hat, staff" },
+		{ "ArchivistQuill", "Archivist Quill: ice-blue robe, slate hat, book and quill" },
+		{ "WardenBramble", "Warden Bramble: green leaf cloak, brown hat, staff" },
 	}
 do
 	table.insert(ENTRIES, {

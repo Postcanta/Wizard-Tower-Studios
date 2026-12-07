@@ -69,6 +69,13 @@ local NPCS: { NpcSpot } = {
 	{ id = "warden_bramble", position = v(78, 0.2, 5), facing = -90, robe = "Leaf", hat = "Bark" },
 }
 
+-- Each character's generated figure (A24 stage 4): a template in ServerStorage/WorldArt.
+WorldBlueprint.NpcArt = table.freeze({
+	professor_sorrel = "ProfessorSorrel",
+	archivist_quill = "ArchivistQuill",
+	warden_bramble = "WardenBramble",
+})
+
 -- The wood's battle start point: where the path splits (QuestConfig: "where the path splits").
 WorldBlueprint.SentinelStone = table.freeze(v(112, 0, 25))
 -- The second start point (G24): Thornling packs, on a short path south of the main one.
@@ -879,6 +886,18 @@ local function artSpots(): { ArtSpot }
 		rotationY = 120,
 		replaces = { "CarvingSlab" },
 	})
+
+	-- Stage 4: the characters. A generated figure stands where each one's robe was, facing the same way; the invisible
+	-- Root keeps the talk prompt, the name tag and the collision.
+	for _, spot in NPCS do
+		table.insert(spots, {
+			art = WorldBlueprint.NpcArt[spot.id],
+			area = `Npc_{spot.id}`,
+			position = spot.position,
+			rotationY = spot.facing + 180, -- a template looks along -Z; turn it to face `facing`
+			replaces = { "Robe", "Head", "HatBrim", "HatTop" },
+		})
+	end
 	return spots
 end
 
