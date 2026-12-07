@@ -27,6 +27,15 @@ local HEX = {
 	Shield = "#7FD4F0",
 	Burn = "#FF8A3D",
 	Enemy = "#B83B5E", -- enemy nameplates and target rings
+
+	-- World (A20): the academy, the wood and the ruins
+	Grass = "#3E6B48", -- forest floor
+	Leaf = "#2F5D45", -- tree canopies
+	LeafLight = "#4F8A5C", -- younger trees
+	Bark = "#5A4130", -- trunks, lantern posts, shelves
+	Stone = "#8A8FA3", -- academy walls, paving
+	Brick = "#6E4A44", -- library walls
+	Water = "#3A86B0", -- fountain and stream
 }
 
 local Palette = {}

@@ -1,0 +1,652 @@
+--!strict
+-- The adventure slice's world as plain data (A20). Owner: A. The academy courtyard (around the spawn), the academy
+-- library (west), Hollowmere Wood (east, through the gate and along the lanterns) and the Sunken Ruins (past the
+-- stream). Placeholders made of plain parts, like the arena. tools/studio builds them into Workspace.World (see
+-- docs/WORLD.md); the game only reads the tagged objects:
+--   * NPCs: a ProximityPrompt tagged ProgressTypes.World.NpcTag with a NpcId attribute (QuestConfig ids).
+--   * Zones: invisible parts tagged ProgressTypes.World.ZoneTag with a ZoneId attribute (QuestConfig ids).
+--   * The Sentinel Stone in the wood: a battle start point (ArenaBlueprint.StartTag), like the Battle Gate.
+--
+-- Positions are world studs: y = 0 is the top of the baseplate, the spawn is at (0, 0, 0) and the arena is
+-- centered at (0, 0, 80) (ArenaBlueprint.Origin). Cylinders are flat discs: `radius` across, `height` up.
+
+local ArenaBlueprint = require("./ArenaBlueprint")
+local ProgressTypes = require("../ProgressTypes")
+local QuestConfig = require("../Progression/QuestConfig")
+
+type Vec = ArenaBlueprint.Vec
+
+export type Piece = ArenaBlueprint.Piece & {
+	tags: { string }?, -- CollectionService tags on the part
+	billboard: string?, -- name shown above the part
+	promptAttributes: { [string]: string }?, -- attributes on the part's ProximityPrompt
+	rotationY: number?, -- degrees around +Y (Roblox yaw; 180 turns a part to look along +Z)
+}
+
+export type Area = { name: string, pieces: { Piece } }
+export type Zone = { id: string, center: Vec, size: Vec }
+export type NpcSpot = { id: string, position: Vec, facing: number, robe: string, hat: string }
+
+local WorldBlueprint = {}
+
+WorldBlueprint.Spawn = table.freeze({ x = 0, y = 0, z = 0, size = 12 })
+
+-- Performance budget (docs/WORLD.md). Tests keep the blueprint inside it.
+WorldBlueprint.Budget = table.freeze({ MaxParts = 220, MaxLights = 24 })
+
+WorldBlueprint.Materials = table.freeze({
+	"Slate",
+	"Cobblestone",
+	"Neon",
+	"SmoothPlastic",
+	"Wood",
+	"WoodPlanks",
+	"Grass",
+	"LeafyGrass",
+	"Glass",
+	"Brick",
+	"Rock",
+	"Fabric",
+})
+
+local function v(x: number, y: number, z: number): Vec
+	return { x = x, y = y, z = z }
+end
+
+-- Zone boxes. Each NPC stands in the zone QuestConfig gives them; zones never overlap.
+local ZONES: { Zone } = {
+	{ id = "academy_courtyard", center = v(0, 8, 0), size = v(56, 16, 56) },
+	{ id = "academy_library", center = v(-56, 8, 0), size = v(28, 16, 24) },
+	{ id = "hollowmere_wood", center = v(110, 10, 0), size = v(84, 20, 84) },
+	{ id = "sunken_ruins", center = v(185, 8, 0), size = v(36, 16, 36) },
+}
+
+-- Where each character stands and which way they face (degrees; 0 faces +Z, 90 faces +X).
+local NPCS: { NpcSpot } = {
+	{ id = "professor_sorrel", position = v(0, 0.4, -12), facing = 0, robe = "Tempest", hat = "Night" },
+	{ id = "archivist_quill", position = v(-62, 1, 0), facing = 90, robe = "Glacier", hat = "Slate" },
+	{ id = "warden_bramble", position = v(78, 0.2, 5), facing = -90, robe = "Leaf", hat = "Bark" },
+}
+
+-- The wood's battle start point: where the path splits (QuestConfig: "where the path splits").
+WorldBlueprint.SentinelStone = table.freeze(v(112, 0, 25))
+
+local function lantern(add: (Piece) -> (), name: string, x: number, z: number, color: string)
+	add({
+		name = `{name}Post`,
+		shape = "Block",
+		size = v(0.6, 6, 0.6),
+		position = v(x, 3, z),
+		color = "Bark",
+		material = "Wood",
+		collide = true,
+	})
+	add({
+		name = `{name}Lamp`,
+		shape = "Ball",
+		size = v(1.2, 1.2, 1.2),
+		position = v(x, 6.4, z),
+		color = color,
+		material = "Neon",
+		collide = false,
+		light = { color = color, range = 14, brightness = 1 },
+	})
+end
+
+local function courtyard(): { Piece }
+	local pieces: { Piece } = {}
+	local function add(p: Piece)
+		table.insert(pieces, p)
+	end
+	add({
+		name = "Plaza",
+		shape = "Cylinder",
+		radius = 26,
+		height = 0.4,
+		position = v(0, 0.2, 0),
+		color = "Stone",
+		material = "Cobblestone",
+		collide = true,
+	})
+	-- Fountain, west of the spawn on the way to the library ("just past the fountain").
+	add({
+		name = "FountainBasin",
+		shape = "Cylinder",
+		radius = 5,
+		height = 1.6,
+		position = v(-16, 0.8, 0),
+		color = "Stone",
+		material = "Slate",
+		collide = true,
+	})
+	add({
+		name = "FountainWater",
+		shape = "Cylinder",
+		radius = 4.4,
+		height = 0.2,
+		position = v(-16, 1.55, 0),
+		color = "Water",
+		material = "Glass",
+		transparency = 0.3,
+		collide = false,
+	})
+	add({
+		name = "FountainSpire",
+		shape = "Block",
+		size = v(1.2, 5, 1.2),
+		position = v(-16, 3, 0),
+		color = "Stone",
+		material = "Slate",
+		collide = true,
+	})
+	add({
+		name = "FountainOrb",
+		shape = "Ball",
+		size = v(1.6, 1.6, 1.6),
+		position = v(-16, 6.2, 0),
+		color = "Glacier",
+		material = "Neon",
+		collide = false,
+		light = { color = "GlacierGlow", range = 16, brightness = 1 },
+	})
+	-- Path to the library.
+	add({
+		name = "LibraryPath",
+		shape = "Block",
+		size = v(18, 0.4, 6),
+		position = v(-35, 0.2, 0),
+		color = "Stone",
+		material = "Cobblestone",
+		collide = true,
+	})
+	-- East gate out of the courtyard, toward the wood ("take the gate past the courtyard").
+	for _, z in { -5, 5 } do
+		add({
+			name = if z < 0 then "GatePillarS" else "GatePillarN",
+			shape = "Block",
+			size = v(2, 12, 2),
+			position = v(28, 6, z),
+			color = "SlateLight",
+			material = "Slate",
+			collide = true,
+		})
+	end
+	add({
+		name = "GateLintel",
+		shape = "Block",
+		size = v(2, 2, 12),
+		position = v(28, 13, 0),
+		color = "SlateLight",
+		material = "Slate",
+		collide = true,
+	})
+	add({
+		name = "GateSign",
+		shape = "Block",
+		size = v(0.4, 1.2, 6),
+		position = v(28.2, 11, 0),
+		color = "Grass",
+		material = "Neon",
+		collide = false,
+		billboard = "Hollowmere Wood",
+	})
+	-- Lantern path from the gate to the wood.
+	add({
+		name = "WoodPath",
+		shape = "Block",
+		size = v(42, 0.3, 5),
+		position = v(50, 0.15, 0),
+		color = "Bark",
+		material = "Cobblestone",
+		collide = true,
+	})
+	for i, x in { 36, 48, 60 } do
+		lantern(add, `PathLanternN{i}`, x, 4, "Gold")
+		lantern(add, `PathLanternS{i}`, x, -4, "Gold")
+	end
+	return pieces
+end
+
+local function library(): { Piece }
+	local pieces: { Piece } = {}
+	local function add(p: Piece)
+		table.insert(pieces, p)
+	end
+	local cx = -56
+	add({
+		name = "Floor",
+		shape = "Block",
+		size = v(24, 1, 20),
+		position = v(cx, 0.5, 0),
+		color = "Bark",
+		material = "WoodPlanks",
+		collide = true,
+	})
+	add({
+		name = "BackWall",
+		shape = "Block",
+		size = v(1, 14, 20),
+		position = v(cx - 12, 7, 0),
+		color = "Brick",
+		material = "Brick",
+		collide = true,
+	})
+	for _, z in { -10, 10 } do
+		add({
+			name = if z < 0 then "SideWallS" else "SideWallN",
+			shape = "Block",
+			size = v(24, 14, 1),
+			position = v(cx, 7, z),
+			color = "Brick",
+			material = "Brick",
+			collide = true,
+		})
+	end
+	-- Front wall pieces either side of a wide doorway facing the courtyard.
+	for _, z in { -7, 7 } do
+		add({
+			name = if z < 0 then "FrontWallS" else "FrontWallN",
+			shape = "Block",
+			size = v(1, 14, 6),
+			position = v(cx + 12, 7, z),
+			color = "Brick",
+			material = "Brick",
+			collide = true,
+		})
+	end
+	add({
+		name = "Roof",
+		shape = "Block",
+		size = v(26, 1, 22),
+		position = v(cx, 14.5, 0),
+		color = "Slate",
+		material = "Slate",
+		collide = true,
+	})
+	add({
+		name = "Sign",
+		shape = "Block",
+		size = v(0.4, 1.4, 8),
+		position = v(cx + 12.7, 12, 0),
+		color = "Gold",
+		material = "Neon",
+		collide = false,
+		billboard = "Academy Library",
+	})
+	-- Shelves along the back and side walls.
+	for i, z in { -6, 0, 6 } do
+		add({
+			name = `BackShelf{i}`,
+			shape = "Block",
+			size = v(2, 9, 5),
+			position = v(cx - 10.5, 5.5, z),
+			color = "Bark",
+			material = "Wood",
+			collide = true,
+		})
+	end
+	for i, x in { -4, 4 } do
+		for _, z in { -8.5, 8.5 } do
+			add({
+				name = `SideShelf{i}{if z < 0 then "S" else "N"}`,
+				shape = "Block",
+				size = v(5, 8, 2),
+				position = v(cx + x, 5, z),
+				color = "Bark",
+				material = "Wood",
+				collide = true,
+			})
+		end
+	end
+	add({
+		name = "ReadingDesk",
+		shape = "Block",
+		size = v(3, 3, 6),
+		position = v(cx - 3, 2.5, 0),
+		color = "Bark",
+		material = "WoodPlanks",
+		collide = true,
+	})
+	for i, z in { -5, 5 } do
+		add({
+			name = `Lamp{i}`,
+			shape = "Ball",
+			size = v(1, 1, 1),
+			position = v(cx, 12, z),
+			color = "Gold",
+			material = "Neon",
+			collide = false,
+			light = { color = "Gold", range = 16, brightness = 1 },
+		})
+	end
+	return pieces
+end
+
+-- Fixed tree spots in the wood (x, z, canopy size). Clear of the paths along z = 0 and toward the Sentinel Stone.
+local TREES = {
+	{ 76, -18, 10 },
+	{ 80, 22, 9 },
+	{ 88, -32, 11 },
+	{ 92, 34, 10 },
+	{ 96, -14, 8 },
+	{ 100, 12, 9 },
+	{ 104, -28, 10 },
+	{ 108, 36, 11 },
+	{ 114, -16, 9 },
+	{ 118, -36, 10 },
+	{ 126, -10, 9 },
+	{ 130, 34, 10 },
+	{ 134, -26, 11 },
+	{ 138, 12, 9 },
+	{ 144, -14, 10 },
+	{ 146, 28, 9 },
+}
+WorldBlueprint.Trees = TREES
+
+local function wood(): { Piece }
+	local pieces: { Piece } = {}
+	local function add(p: Piece)
+		table.insert(pieces, p)
+	end
+	add({
+		name = "Ground",
+		shape = "Cylinder",
+		radius = 42,
+		height = 0.2,
+		position = v(110, 0.1, 0),
+		color = "Grass",
+		material = "Grass",
+		collide = true,
+	})
+	add({
+		name = "PathEast",
+		shape = "Block",
+		size = v(80, 0.3, 5),
+		position = v(110, 0.25, 0),
+		color = "Bark",
+		material = "Cobblestone",
+		collide = true,
+	})
+	add({
+		name = "PathToStone",
+		shape = "Block",
+		size = v(5, 0.3, 20),
+		position = v(112, 0.25, 11),
+		color = "Bark",
+		material = "Cobblestone",
+		collide = true,
+	})
+	for i, tree in TREES do
+		local x, z, size = tree[1], tree[2], tree[3]
+		add({
+			name = `Trunk{i}`,
+			shape = "Cylinder",
+			radius = 1,
+			height = size + 2,
+			position = v(x, (size + 2) / 2, z),
+			color = "Bark",
+			material = "Wood",
+			collide = true,
+		})
+		add({
+			name = `Canopy{i}`,
+			shape = "Ball",
+			size = v(size, size, size),
+			position = v(x, size + 2 + size * 0.3, z),
+			color = if i % 3 == 0 then "LeafLight" else "Leaf",
+			material = "LeafyGrass",
+			collide = false,
+		})
+	end
+	lantern(add, "WoodLanternA", 96, 4, "Grass")
+	lantern(add, "WoodLanternB", 116, -4, "Grass")
+	-- The Sentinel Stone: where Hollow Sentinel battles start in the wood.
+	local s = WorldBlueprint.SentinelStone
+	add({
+		name = "SentinelStone",
+		shape = "Block",
+		size = v(4, 4, 4),
+		position = v(s.x, 2, s.z),
+		color = "SlateLight",
+		material = "Rock",
+		collide = true,
+		prompt = {
+			actionText = "Challenge",
+			objectText = "Hollow Sentinel",
+			holdSeconds = 0.3,
+			distance = 10,
+			tag = ArenaBlueprint.StartTag,
+		},
+		billboard = "Sentinel Stone",
+	})
+	add({
+		name = "SentinelRune",
+		shape = "Block",
+		size = v(1.2, 2.4, 1.2),
+		position = v(s.x, 5.4, s.z),
+		color = "Enemy",
+		material = "Neon",
+		collide = false,
+		light = { color = "Enemy", range = 12, brightness = 1.5 },
+	})
+	-- The stream between the wood and the ruins, with a bridge on the path.
+	add({
+		name = "Stream",
+		shape = "Block",
+		size = v(8, 0.3, 120),
+		position = v(158, 0.15, 0),
+		color = "Water",
+		material = "Glass",
+		transparency = 0.25,
+		collide = false,
+	})
+	add({
+		name = "Bridge",
+		shape = "Block",
+		size = v(12, 0.6, 6),
+		position = v(158, 0.5, 0),
+		color = "Bark",
+		material = "WoodPlanks",
+		collide = true,
+	})
+	return pieces
+end
+
+local function ruins(): { Piece }
+	local pieces: { Piece } = {}
+	local function add(p: Piece)
+		table.insert(pieces, p)
+	end
+	local cx = 185
+	add({
+		name = "Floor",
+		shape = "Cylinder",
+		radius = 16,
+		height = 0.4,
+		position = v(cx, 0.2, 0),
+		color = "SlateLight",
+		material = "Cobblestone",
+		collide = true,
+	})
+	add({
+		name = "PathIn",
+		shape = "Block",
+		size = v(12, 0.3, 5),
+		position = v(168, 0.15, 0),
+		color = "Bark",
+		material = "Cobblestone",
+		collide = true,
+	})
+	-- Broken pillars around the edge, none on the way in (west).
+	local heights = { 9, 4, 7, 3, 8, 5 }
+	for i, angle in { 30, 80, 130, 230, 280, 330 } do
+		local a = math.rad(angle)
+		local h = heights[i]
+		add({
+			name = `Pillar{i}`,
+			shape = "Block",
+			size = v(2.4, h, 2.4),
+			position = v(cx + math.cos(a) * 12, h / 2, math.sin(a) * 12),
+			color = "Stone",
+			material = "Rock",
+			collide = true,
+		})
+	end
+	add({
+		name = "FallenPillar",
+		shape = "Block",
+		size = v(9, 2.2, 2.2),
+		position = v(cx + 4, 1.1, -7),
+		color = "Stone",
+		material = "Rock",
+		collide = true,
+		rotationY = 30,
+	})
+	-- The glowing carvings ("carvings that glow when the Sentinels pass").
+	add({
+		name = "CarvingSlab",
+		shape = "Block",
+		size = v(6, 4, 1),
+		position = v(cx + 6, 2, 4),
+		color = "Slate",
+		material = "Slate",
+		collide = true,
+		rotationY = -60,
+	})
+	add({
+		name = "Carving",
+		shape = "Block",
+		size = v(4, 0.4, 0.2),
+		position = v(cx + 6, 2.6, 4),
+		color = "Tempest",
+		material = "Neon",
+		collide = false,
+		rotationY = -60,
+		light = { color = "TempestGlow", range = 12, brightness = 1.2 },
+	})
+	add({
+		name = "RuinLight",
+		shape = "Ball",
+		size = v(1, 1, 1),
+		position = v(cx, 6, 0),
+		color = "TempestGlow",
+		material = "Neon",
+		transparency = 0.4,
+		collide = false,
+		light = { color = "TempestGlow", range = 20, brightness = 0.8 },
+	})
+	return pieces
+end
+
+-- A placeholder character: robe, head, hat, name tag, and the invisible Root that carries the talk prompt.
+local function npc(spot: NpcSpot): { Piece }
+	local info = QuestConfig.npc(spot.id) :: QuestConfig.Npc
+	local p = spot.position
+	local pieces: { Piece } = {
+		{
+			name = "Root",
+			shape = "Block",
+			size = v(2, 6, 2),
+			position = v(p.x, p.y + 3, p.z),
+			color = "Night",
+			material = "SmoothPlastic",
+			transparency = 1,
+			collide = true,
+			rotationY = spot.facing + 180, -- a part looks along -Z; turn it to face `facing`
+			prompt = {
+				actionText = "Talk",
+				objectText = info.displayName,
+				holdSeconds = 0,
+				distance = 10,
+				tag = ProgressTypes.World.NpcTag,
+			},
+			promptAttributes = { [ProgressTypes.World.NpcAttribute] = spot.id },
+			billboard = info.displayName,
+		},
+		{
+			name = "Robe",
+			shape = "Block",
+			size = v(2.4, 4, 1.6),
+			position = v(p.x, p.y + 2, p.z),
+			color = spot.robe,
+			material = "Fabric",
+			collide = false,
+			rotationY = spot.facing + 180, -- a part looks along -Z; turn it to face `facing`
+		},
+		{
+			name = "Head",
+			shape = "Ball",
+			size = v(1.6, 1.6, 1.6),
+			position = v(p.x, p.y + 4.8, p.z),
+			color = "Parchment",
+			material = "SmoothPlastic",
+			collide = false,
+		},
+		{
+			name = "HatBrim",
+			shape = "Cylinder",
+			radius = 1.4,
+			height = 0.2,
+			position = v(p.x, p.y + 5.5, p.z),
+			color = spot.hat,
+			material = "Fabric",
+			collide = false,
+		},
+		{
+			name = "HatTop",
+			shape = "Block",
+			size = v(1.1, 1.6, 1.1),
+			position = v(p.x, p.y + 6.4, p.z),
+			color = spot.hat,
+			material = "Fabric",
+			collide = false,
+			rotationY = 45,
+		},
+	}
+	return pieces
+end
+
+local function zones(): { Piece }
+	local pieces: { Piece } = {}
+	for _, zone in ZONES do
+		table.insert(pieces, {
+			name = zone.id,
+			shape = "Block",
+			size = zone.size,
+			position = zone.center,
+			color = "Night",
+			material = "SmoothPlastic",
+			transparency = 1,
+			collide = false,
+			tags = { ProgressTypes.World.ZoneTag },
+			attributes = { [ProgressTypes.World.ZoneAttribute] = zone.id },
+		})
+	end
+	return pieces
+end
+
+local function deepFreeze(t: any): any
+	for _, value in t do
+		if type(value) == "table" and not table.isfrozen(value) then
+			deepFreeze(value)
+		end
+	end
+	return table.freeze(t)
+end
+
+local areas: { Area } = {
+	{ name = "Courtyard", pieces = courtyard() },
+	{ name = "Library", pieces = library() },
+	{ name = "HollowmereWood", pieces = wood() },
+	{ name = "SunkenRuins", pieces = ruins() },
+	{ name = "Zones", pieces = zones() },
+}
+for _, spot in NPCS do
+	table.insert(areas, { name = `Npc_{spot.id}`, pieces = npc(spot) })
+end
+
+WorldBlueprint.Zones = deepFreeze(ZONES)
+WorldBlueprint.Npcs = deepFreeze(NPCS)
+WorldBlueprint.Areas = deepFreeze(areas)
+
+return table.freeze(WorldBlueprint)
