@@ -3,6 +3,7 @@
 -- The server owns every profile. Clients send requests (intent only) and get back a full view of their own
 -- progress after every change, plus a reward summary when something paid out. Only the owner gets their view.
 
+local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 local Rewards = require("@game/ReplicatedStorage/Shared/Progression/Rewards")
 
 export type Request =
@@ -10,6 +11,8 @@ export type Request =
 	| { kind: "SetDeck", deck: { [string]: number } }
 	| { kind: "Equip", itemId: string }
 	| { kind: "Unequip", slot: string }
+	| { kind: "AcceptQuest", questId: string } -- only right after talking to the quest's giver
+	| { kind: "TurnIn", questId: string } -- only right after talking to the quest's turn-in NPC
 	| { kind: "Refresh" } -- ask for the current view again (e.g. after the UI reloads)
 
 export type QuestView = {
@@ -35,12 +38,22 @@ export type ProgressView = {
 	stats: { battlesWon: number, battlesLost: number },
 }
 
+-- What an NPC says when a player talks to them (sent with the update that follows the talk, an accept or a
+-- turn-in). `entries` are Quests.NpcLine: quests this NPC can complete, is tracking, or offers, in that order.
+export type Dialogue = {
+	npcId: string,
+	name: string,
+	greeting: string,
+	entries: { Quests.NpcLine },
+}
+
 export type Update = {
 	protocolVersion: number,
 	seq: number, -- per player; drop anything older than what you have
 	view: ProgressView,
 	reward: Rewards.Summary?, -- what was just paid, if anything
 	reason: string?, -- why the last request was refused, if it was
+	dialogue: Dialogue?, -- set when the player is talking to an NPC
 }
 
 local ProgressTypes = {}
@@ -48,6 +61,16 @@ local ProgressTypes = {}
 ProgressTypes.ProtocolVersion = 1
 
 -- RemoteEvent names, created by the server under ReplicatedStorage.Remotes next to the combat ones.
+-- CollectionService tags for world objects (built in Studio by A20). Characters: a ProximityPrompt tagged
+-- NpcTag with a string attribute NpcId (a QuestConfig NPC id). Places: BaseParts tagged ZoneTag with a string
+-- attribute ZoneId (a QuestConfig zone id); a player is in a zone while their character's root is inside the part's box.
+ProgressTypes.World = table.freeze({
+	NpcTag = "ArcaneNpc",
+	NpcAttribute = "NpcId",
+	ZoneTag = "ArcaneZone",
+	ZoneAttribute = "ZoneId",
+})
+
 ProgressTypes.Remotes = table.freeze({
 	Request = "Progress_Request", -- client -> server: Request
 	Update = "Progress_Update", -- server -> owner: Update
@@ -70,6 +93,8 @@ local ALLOWED: { [string]: { [string]: boolean } } = {
 	SetDeck = { kind = true, deck = true },
 	Equip = { kind = true, itemId = true },
 	Unequip = { kind = true, slot = true },
+	AcceptQuest = { kind = true, questId = true },
+	TurnIn = { kind = true, questId = true },
 	Refresh = { kind = true },
 }
 
@@ -98,6 +123,7 @@ function ProgressTypes.validateRequest(payload: unknown): (Request?, string?)
 		then "school"
 		elseif kind == "Equip" then "itemId"
 		elseif kind == "Unequip" then "slot"
+		elseif kind == "AcceptQuest" or kind == "TurnIn" then "questId"
 		else nil
 	if single then
 		local value = fields[single]

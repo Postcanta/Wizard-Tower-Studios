@@ -1,6 +1,7 @@
 --!strict
 -- Progress hub (T20). Owner: T. Connects saved profiles to the game: pays battle rewards, moves quests on, turns
--- client requests (pick a school, set a deck, equip) into profile changes, and sends each player their own view.
+-- client requests (pick a school, set a deck, equip, accept and turn in quests) into profile changes, and sends
+-- each player their own view. Talking to NPCs and entering zones come from the world (World.luau), not from clients.
 -- No Roblox services in here (they are passed in), so it runs in tests; CombatServer.server.luau wires it up.
 --
 -- Security:
@@ -9,6 +10,8 @@
 --   * Rewards are only ever paid from server events (a battle the server ran), never from a client request.
 --     Each fight pays each player at most once (fight id guard), on top of BattleHub calling once per fight.
 --   * A per-player rate limit drops floods first. Views go only to their owner.
+--   * Quests can only be accepted or turned in shortly after the server saw the player use that NPC's prompt
+--     (the prompt's distance is the proximity check), so a client cannot accept or complete a quest from afar.
 
 local Battle = require("../Combat/Battle")
 local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory")
@@ -35,14 +38,18 @@ export type Hub = {
 	requestTimes: { [number]: { number } },
 	paid: { [string]: boolean }, -- "<fightId>:<userId>"
 	paidCount: number,
+	talking: { [number]: { npc: string, at: number } }, -- last NPC each player talked to, and when
+	zone: { [number]: string }, -- the zone each player is in now
 }
 
 local ProgressHub = {}
 
 ProgressHub.MaxPaidMemory = 2000 -- fight guards kept; older fights can no longer call back
+ProgressHub.DialogueSeconds = 120 -- how long after talking an accept or turn-in still counts
+ProgressHub.TalkCooldown = 1 -- repeat talks to the same NPC faster than this are ignored
 
 function ProgressHub.new(config: Config): Hub
-	return { config = config, seq = {}, requestTimes = {}, paid = {}, paidCount = 0 }
+	return { config = config, seq = {}, requestTimes = {}, paid = {}, paidCount = 0, talking = {}, zone = {} }
 end
 
 -- The owner's view of their profile.
@@ -77,7 +84,13 @@ function ProgressHub.view(data: ProfileData): ProgressTypes.ProgressView
 end
 
 -- Sends the player their current view (with a reward or a refusal reason if there is one).
-function ProgressHub.sendUpdate(hub: Hub, player: PlayerRef, reward: Rewards.Summary?, reason: string?)
+function ProgressHub.sendUpdate(
+	hub: Hub,
+	player: PlayerRef,
+	reward: Rewards.Summary?,
+	reason: string?,
+	dialogue: ProgressTypes.Dialogue?
+)
 	local data = hub.config.getProfile(player)
 	if not data then
 		return
@@ -93,6 +106,7 @@ function ProgressHub.sendUpdate(hub: Hub, player: PlayerRef, reward: Rewards.Sum
 			view = ProgressHub.view(data),
 			reward = reward,
 			reason = reason,
+			dialogue = dialogue,
 		} :: ProgressTypes.Update
 	)
 end
@@ -148,6 +162,23 @@ local function limited(hub: Hub, player: PlayerRef): boolean
 	return false
 end
 
+local function dialogueFor(data: ProfileData, npcId: string): ProgressTypes.Dialogue?
+	local npc = QuestConfig.npc(npcId)
+	if not npc then
+		return nil
+	end
+	return { npcId = npcId, name = npc.displayName, greeting = npc.greeting, entries = Quests.forNpc(data, npcId) }
+end
+
+-- The NPC this player is talking to, if they used its prompt recently enough.
+local function talkingNow(hub: Hub, player: PlayerRef): string?
+	local talk = hub.talking[player.UserId]
+	if talk and hub.config.clock() - talk.at <= ProgressHub.DialogueSeconds then
+		return talk.npc
+	end
+	return nil
+end
+
 -- A Progress_Request from a client. `payload` is never trusted.
 function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 	if limited(hub, player) then
@@ -163,6 +194,8 @@ function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 		return
 	end
 	local ok, reason = true, nil
+	local reward: Rewards.Summary? = nil
+	local talkingTo: string? = nil
 	local r = request :: any
 	if r.kind == "ChooseSchool" then
 		ok, reason = Profile.chooseSchool(data, r.school)
@@ -173,14 +206,75 @@ function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 	elseif r.kind == "Unequip" then
 		ok = Inventory.unequip(data, r.slot)
 		reason = if ok then nil else "nothing equipped there"
+	elseif r.kind == "AcceptQuest" or r.kind == "TurnIn" then
+		talkingTo = talkingNow(hub, player)
+		local quest = QuestConfig.get(r.questId)
+		if not quest then
+			ok, reason = false, "unknown quest"
+		elseif not talkingTo then
+			ok, reason = false, "talk to them first"
+		elseif r.kind == "AcceptQuest" then
+			if quest.giver ~= talkingTo then
+				ok, reason = false, "talk to them first"
+			else
+				ok, reason = Quests.accept(data, r.questId)
+			end
+		else
+			reward, reason = Quests.turnIn(data, r.questId, talkingTo :: string)
+			ok = reward ~= nil
+		end
 	end
-	ProgressHub.sendUpdate(hub, player, nil, if ok then nil else reason)
+	ProgressHub.sendUpdate(
+		hub,
+		player,
+		reward,
+		if ok then nil else reason,
+		if talkingTo then dialogueFor(data, talkingTo) else nil
+	)
+end
+
+-- A player used an NPC's prompt (World.luau). Counts for TalkTo quests and opens that NPC's dialogue.
+function ProgressHub.talkTo(hub: Hub, player: PlayerRef, npcId: string)
+	if not QuestConfig.npc(npcId) then
+		return
+	end
+	local data = hub.config.getProfile(player)
+	if not data then
+		return
+	end
+	local now = hub.config.clock()
+	local last = hub.talking[player.UserId]
+	if last and last.npc == npcId and now - last.at < ProgressHub.TalkCooldown then
+		return
+	end
+	hub.talking[player.UserId] = { npc = npcId, at = now }
+	Quests.onEvent(data, { kind = "TalkTo", npc = npcId })
+	ProgressHub.sendUpdate(hub, player, nil, nil, dialogueFor(data, npcId))
+end
+
+-- The zone a player's character is in now (nil: none), as World.luau sees it. Entering a zone counts for Visit
+-- quests; staying in it does not count again.
+function ProgressHub.setZone(hub: Hub, player: PlayerRef, zoneId: string?)
+	local data = hub.config.getProfile(player)
+	if not data or hub.zone[player.UserId] == zoneId then
+		return
+	end
+	hub.zone[player.UserId] = zoneId
+	if zoneId == nil or not table.find(QuestConfig.Zones, zoneId) then
+		return
+	end
+	local changed = Quests.onEvent(data, { kind = "Visit", zone = zoneId })
+	if #changed > 0 then
+		ProgressHub.sendUpdate(hub, player, nil, nil)
+	end
 end
 
 -- Player left: forget their per-player counters (the profile itself is saved by PlayerData).
 function ProgressHub.forget(hub: Hub, player: PlayerRef)
 	hub.seq[player.UserId] = nil
 	hub.requestTimes[player.UserId] = nil
+	hub.talking[player.UserId] = nil
+	hub.zone[player.UserId] = nil
 end
 
 return table.freeze(ProgressHub)

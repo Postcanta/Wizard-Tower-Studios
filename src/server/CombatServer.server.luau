@@ -17,6 +17,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local Lobby = require("./Combat/Lobby")
 local PlayerData = require("./Data/PlayerData")
 local ProgressHub = require("./Progress/ProgressHub")
+local World = require("./Progress/World")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 
 local START_TAG = "ArcaneBattleStart"
@@ -61,6 +62,7 @@ local progress = ProgressHub.new({
 	end,
 	clock = clock,
 })
+World.start(progress) -- NPC prompts and zones (QuestConfig ids on Studio-built objects)
 
 local hub = BattleHub.new({
 	net = {

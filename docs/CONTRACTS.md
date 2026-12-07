@@ -8,7 +8,7 @@ Owner: T. Changing anything here needs T review. A breaking change to a contract
 | `src/shared/CombatTypes.luau` | Typed contracts: client requests, public battle snapshot, private hand snapshot, presentation events, remote names, limits. |
 | `src/shared/CombatValidation.luau` | `validateClientRequest(payload)`: shape check for every client request. Returns a fresh copy or a reject reason. |
 | `src/shared/CombatFixtures.luau` | Mock snapshots, hand, resolve events and valid requests for UI/VFX work before integration. Placeholder numbers, not balance. |
-| `src/shared/ProgressTypes.luau` | Progress contracts (T20): client requests (pick school, set deck, equip, unequip, refresh), the owner-only progress view and update, remote names, limits, and `validateRequest`. |
+| `src/shared/ProgressTypes.luau` | Progress contracts (T20): client requests (pick school, set deck, equip, unequip, accept and turn in quests, refresh), the owner-only progress view and update (with NPC dialogue), the world tags for NPCs and zones, remote names, limits, and `validateRequest`. |
 
 ## Data flow
 - All RemoteEvents live in `ReplicatedStorage.Remotes`, created by the server at startup (`src/server/CombatServer.server.luau`), never by Rojo or Studio. Clients wait for them.
@@ -18,7 +18,7 @@ Owner: T. Changing anything here needs T review. A breaking change to a contract
 - Server → all participants: `Combat_Snapshot` (`BattleSnapshot`, public info only) and `Combat_Presentation` (`PresentationBatch`, events in resolution order).
 - Server → one player: `Combat_PrivateHand` (`PrivateHandSnapshot`). Never sent to anyone else.
 - Every message has `seq`. Clients ignore anything older than what they already have.
-- Progress (T20): client → server `Progress_Request` (a `ProgressTypes.Request`), server → that player only `Progress_Update` (their full view, plus a reward summary or a refusal reason). Rewards are paid only from server events (`BattleHub` `onFinished`, once per player per fight, connected players only), never from a request. Battles read each player's deck and equipment bonuses from their profile when they start.
+- Progress (T20): client → server `Progress_Request` (a `ProgressTypes.Request`), server → that player only `Progress_Update` (their full view, plus a reward summary or a refusal reason). Rewards are paid only from server events (`BattleHub` `onFinished`, once per player per fight, connected players only), never from a request. Battles read each player's deck and equipment bonuses from their profile when they start. Quests (T20 part 2): using an NPC's prompt is talking (server event; it moves TalkTo steps on and sends that player a `dialogue` with the update); `AcceptQuest` and `TurnIn` requests count only within 120 s of talking to the right NPC, so the prompt distance is the proximity check; the server checks which zone each character is in every 0.5 s and entering one moves Visit steps on. Quest rewards are paid only by `TurnIn` at the turn-in NPC, once.
 - `CardInstanceId`s are random per battle so they can't reveal deck order. Decks, RNG and spell rules stay on the server.
 - Presentation (UI, VFX, audio) only displays state. It never decides outcomes. Timing comes from `phaseDeadline` (server time).
 
@@ -29,7 +29,7 @@ Folders get created when the first file needs them.
 |---|---|
 | `src/shared/Combat*.luau` (contracts, validation, fixtures) | T |
 | `src/server/Combat/` (battle state machine, hub, lobby), `src/server/CombatServer.server.luau` (Roblox wiring) | T |
-| `src/shared/ProgressTypes.luau`, `src/server/Progress/` (rewards, progress requests) | T |
+| `src/shared/ProgressTypes.luau`, `src/server/Progress/` (rewards, progress requests, NPC and zone hooks) | T |
 | `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
 | `src/shared/Progression/` (levels, unlocks, deck rules, currency, profile format), `src/server/Data/` and `src/server/DataServer.server.luau` (saves) | G |
 | `src/client/Presentation/` (VFX/audio playback), `src/shared/Art/` (palette, layout, arena blueprint, effect plan, asset registry), `tools/studio/` (Studio build scripts) | A |
@@ -38,7 +38,7 @@ Folders get created when the first file needs them.
 
 ## Studio / Rojo boundary
 - **Rojo owns** (code, in Git): `ReplicatedStorage.Shared` ← `src/shared`, `ServerScriptService.Server` ← `src/server`, `StarterPlayerScripts.Client` ← `src/client`. Anything made in Studio inside these is replaced on the next sync. Never edit there in Studio.
-- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers, battle start points: any ProximityPrompt tagged `ArcaneBattleStart`), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
+- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers, battle start points: any ProximityPrompt tagged `ArcaneBattleStart`, NPCs: a ProximityPrompt tagged `ArcaneNpc` with a `NpcId` attribute, zones: BaseParts tagged `ArcaneZone` with a `ZoneId` attribute; ids from `QuestConfig`), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
 - Code finds Studio assets by path or by asset ID through one asset registry module (A00). Asset IDs are only ever copied from Roblox, never invented.
 - The place file is saved/published from Studio, not committed.
 
