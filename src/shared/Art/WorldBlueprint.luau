@@ -33,7 +33,7 @@ local WorldBlueprint = {}
 WorldBlueprint.Spawn = table.freeze({ x = 0, y = 0, z = 0, size = 12 })
 
 -- Performance budget (docs/WORLD.md). Tests keep the blueprint inside it.
-WorldBlueprint.Budget = table.freeze({ MaxParts = 220, MaxLights = 24 })
+WorldBlueprint.Budget = table.freeze({ MaxParts = 450, MaxLights = 40 }) -- raised for the campus buildings (A25)
 
 WorldBlueprint.Materials = table.freeze({
 	"Slate",
@@ -48,6 +48,8 @@ WorldBlueprint.Materials = table.freeze({
 	"Brick",
 	"Rock",
 	"Fabric",
+	"Sandstone",
+	"Marble",
 })
 
 local function v(x: number, y: number, z: number): Vec
@@ -531,6 +533,153 @@ local function ruins(): { Piece }
 	return pieces
 end
 
+-- The school halls (A25): one walk-in hall per school on the diagonals around the courtyard, each door facing the
+-- courtyard's center. A hall is laid out in its own frame (door in the -Z wall) and turned by `yaw` (degrees, like
+-- Piece.rotationY). Generated art (roof, a signature tower or chimney, things by the door) goes in WorldBlueprint.Art.
+export type SchoolHall = {
+	school: string, -- Palette.Schools key
+	name: string,
+	center: Vec,
+	yaw: number,
+	wall: string, -- palette color
+	wallMaterial: string,
+	floor: string,
+	floorMaterial: string,
+}
+
+WorldBlueprint.HallSize = 22 -- square footprint, studs
+WorldBlueprint.HallHeight = 16
+WorldBlueprint.HallDoor = table.freeze({ width = 6, height = 12 })
+
+local SCHOOL_HALLS: { SchoolHall } = {
+	{
+		school = "Ember",
+		name = "Ember Hall",
+		center = v(-50, 0, -50),
+		yaw = -135,
+		wall = "Sandstone",
+		wallMaterial = "Sandstone",
+		floor = "Brick",
+		floorMaterial = "Brick",
+	},
+	{
+		school = "Glacier",
+		name = "Glacier Hall",
+		center = v(-50, 0, 50),
+		yaw = -45,
+		wall = "Frost",
+		wallMaterial = "Marble",
+		floor = "Stone",
+		floorMaterial = "Marble",
+	},
+	{
+		school = "Tempest",
+		name = "Tempest Hall",
+		center = v(50, 0, -50),
+		yaw = 135,
+		wall = "Storm",
+		wallMaterial = "Slate",
+		floor = "Slate",
+		floorMaterial = "Slate",
+	},
+}
+
+-- A point in a hall's own frame (x across, y up, z back; the door is at -Z) in world studs.
+function WorldBlueprint.hallPoint(h: SchoolHall, x: number, y: number, z: number): Vec
+	local a = math.rad(h.yaw)
+	local c, s = math.cos(a), math.sin(a)
+	return v(h.center.x + x * c + z * s, h.center.y + y, h.center.z - x * s + z * c)
+end
+
+local function hall(h: SchoolHall): { Piece }
+	local pieces: { Piece } = {}
+	local half = WorldBlueprint.HallSize / 2
+	local height = WorldBlueprint.HallHeight
+	local door = WorldBlueprint.HallDoor
+	local glow = `{h.school}Glow`
+	local function add(p: Piece, x: number, y: number, z: number)
+		p.position = WorldBlueprint.hallPoint(h, x, y, z)
+		p.rotationY = h.yaw
+		table.insert(pieces, p)
+	end
+	local function wall(name: string, size: Vec, x: number, y: number, z: number)
+		add({
+			name = name,
+			shape = "Block",
+			size = size,
+			position = v(0, 0, 0),
+			color = h.wall,
+			material = h.wallMaterial,
+			collide = true,
+		}, x, y, z)
+	end
+	add({
+		name = "Floor",
+		shape = "Block",
+		size = v(WorldBlueprint.HallSize, 1, WorldBlueprint.HallSize),
+		position = v(0, 0, 0),
+		color = h.floor,
+		material = h.floorMaterial,
+		collide = true,
+	}, 0, 0.5, 0)
+	wall("BackWall", v(WorldBlueprint.HallSize, height, 1), 0, height / 2, half - 0.5)
+	wall("WallLeft", v(1, height, WorldBlueprint.HallSize), -half + 0.5, height / 2, 0)
+	wall("WallRight", v(1, height, WorldBlueprint.HallSize), half - 0.5, height / 2, 0)
+	-- The front wall, either side of the door, and the lintel above it.
+	local side = (WorldBlueprint.HallSize - door.width) / 2
+	wall("FrontLeft", v(side, height, 1), -(door.width / 2 + side / 2), height / 2, -half + 0.5)
+	wall("FrontRight", v(side, height, 1), door.width / 2 + side / 2, height / 2, -half + 0.5)
+	wall("Lintel", v(door.width, height - door.height, 1), 0, (height + door.height) / 2, -half + 0.5)
+	wall("Ceiling", v(WorldBlueprint.HallSize + 2, 1, WorldBlueprint.HallSize + 2), 0, height + 0.5, 0)
+	-- Inside: a dais at the back with the school's glowing orb (where a teacher can stand later), and two lamps.
+	wall("Dais", v(6, 1, 5), 0, 1.5, half - 4)
+	add({
+		name = "SchoolOrb",
+		shape = "Ball",
+		size = v(2, 2, 2),
+		position = v(0, 0, 0),
+		color = h.school,
+		material = "Neon",
+		collide = false,
+		light = { color = glow, range = 22, brightness = 1.2 },
+	}, 0, 5, half - 4)
+	for i, x in { -7, 7 } do
+		add({
+			name = `Lamp{i}`,
+			shape = "Ball",
+			size = v(1, 1, 1),
+			position = v(0, 0, 0),
+			color = glow,
+			material = "Neon",
+			collide = false,
+			light = { color = glow, range = 16, brightness = 1 },
+		}, x, height - 3, 0)
+	end
+	-- Outside: the school's banners either side of the door and its name over it.
+	for i, x in { -6, 6 } do
+		add({
+			name = `Banner{i}`,
+			shape = "Block",
+			size = v(2, 6, 0.2),
+			position = v(0, 0, 0),
+			color = h.school,
+			material = "Fabric",
+			collide = false,
+		}, x, 9, -half - 0.15)
+	end
+	add({
+		name = "Sign",
+		shape = "Block",
+		size = v(7, 1.4, 0.4),
+		position = v(0, 0, 0),
+		color = glow,
+		material = "Neon",
+		collide = false,
+		billboard = h.name,
+	}, 0, height - 1, -half - 0.3)
+	return pieces
+end
+
 -- A placeholder character: robe, head, hat, name tag, and the invisible Root that carries the talk prompt.
 local function npc(spot: NpcSpot): { Piece }
 	local info = QuestConfig.npc(spot.id) :: QuestConfig.Npc
@@ -629,6 +778,7 @@ export type TerrainFill = {
 	size: Vec?,
 	radius: number?,
 	height: number?,
+	rotationY: number?, -- blocks only: turn around +Y (degrees, like Piece.rotationY)
 }
 
 WorldBlueprint.TerrainMaterials =
@@ -684,11 +834,25 @@ local function terrain(): { TerrainFill }
 	layer("PathToStone", "Ground", 112, 11, 5, 20)
 	layer("PathToThicket", "Ground", 110, -13, 5, 18)
 	layer("PathToRuins", "Ground", 168, 0, 12, 5)
+	-- Cobblestone walks from the plaza's edge to each school hall's door (A25), along the diagonals.
+	for _, h in SCHOOL_HALLS do
+		local distance = math.sqrt(h.center.x ^ 2 + h.center.z ^ 2)
+		local from, to = 24, distance - WorldBlueprint.HallSize / 2
+		local mid = (from + to) / 2
+		table.insert(fills, {
+			name = `{h.school}HallWalk`,
+			material = "Cobblestone",
+			shape = "Block",
+			position = v(h.center.x / distance * mid, top - 4, h.center.z / distance * mid),
+			size = v(6, 8, to - from),
+			rotationY = h.yaw,
+		})
+	end
 	-- Rolling hills around the edge of the play area, clear of every zone, path and the arena (tests check).
 	local hills = {
-		{ -40, -60 },
-		{ 20, -66 },
-		{ 80, -76 },
+		{ -50, -170 }, -- moved south of the campus (A25)
+		{ 50, -170 },
+		{ 100, -95 },
 		{ 140, -74 },
 		{ 205, -50 },
 		{ 245, 0 },
@@ -898,6 +1062,41 @@ local function artSpots(): { ArtSpot }
 			replaces = { "Robe", "Head", "HatBrim", "HatTop" },
 		})
 	end
+
+	-- A25: each school hall's roof (the library's, a little smaller), its signature piece and two things by the door.
+	-- `at` is in the hall's own frame (see hallPoint).
+	local signatures = {
+		Ember = { art = "EmberChimney", at = { 6, 17, 6 }, door = "EmberBrazier", doorY = 0 },
+		Glacier = { art = "GlacierSpire", at = { 0, 20, 0 }, door = "FrostCrystals", doorY = 0 },
+		Tempest = { art = "TempestSpire", at = { 11, 0, 11 }, door = "RuneStone", doorY = 2.5 }, -- a corner tower
+	}
+	local half = WorldBlueprint.HallSize / 2
+	for _, h in SCHOOL_HALLS do
+		local area = `{h.school}Hall`
+		local signature = signatures[h.school]
+		local at = signature.at
+		table.insert(spots, {
+			art = "LibraryRoof",
+			area = area,
+			position = WorldBlueprint.hallPoint(h, 0, WorldBlueprint.HallHeight + 1, 0),
+			rotationY = h.yaw,
+			scale = 0.9,
+		})
+		table.insert(spots, {
+			art = signature.art,
+			area = area,
+			position = WorldBlueprint.hallPoint(h, at[1], at[2], at[3]),
+			rotationY = h.yaw,
+		})
+		for i, x in { -5, 5 } do
+			table.insert(spots, {
+				art = signature.door,
+				area = area,
+				position = WorldBlueprint.hallPoint(h, x, signature.doorY, -half - 2.5),
+				rotationY = h.yaw + i * 90,
+			})
+		end
+	end
 	return spots
 end
 
@@ -920,7 +1119,11 @@ local areas: { Area } = {
 for _, spot in NPCS do
 	table.insert(areas, { name = `Npc_{spot.id}`, pieces = npc(spot) })
 end
+for _, h in SCHOOL_HALLS do
+	table.insert(areas, { name = `{h.school}Hall`, pieces = hall(h) })
+end
 
+WorldBlueprint.SchoolHalls = deepFreeze(SCHOOL_HALLS)
 WorldBlueprint.Zones = deepFreeze(ZONES)
 WorldBlueprint.Npcs = deepFreeze(NPCS)
 WorldBlueprint.Areas = deepFreeze(areas)

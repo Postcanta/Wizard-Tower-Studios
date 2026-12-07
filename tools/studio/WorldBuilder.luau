@@ -158,7 +158,7 @@ return function(data: Data): string
 				terrain:FillCylinder(CFrame.new(p.x, p.y, p.z), fill.height, fill.radius, material)
 			else
 				terrain:FillBlock(
-					CFrame.new(p.x, p.y, p.z),
+					CFrame.new(p.x, p.y, p.z) * CFrame.Angles(0, math.rad(fill.rotationY or 0), 0),
 					Vector3.new(fill.size.x, fill.size.y, fill.size.z),
 					material
 				)

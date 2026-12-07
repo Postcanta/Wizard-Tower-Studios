@@ -36,6 +36,11 @@ local HEX = {
 	Stone = "#8A8FA3", -- academy walls, paving
 	Brick = "#6E4A44", -- library walls
 	Water = "#3A86B0", -- fountain and stream
+
+	-- Campus (A25): the school halls
+	Sandstone = "#C9A27A", -- Ember Hall walls
+	Frost = "#D6E4EE", -- Glacier Hall walls
+	Storm = "#3A3352", -- Tempest Hall walls
 }
 
 local Palette = {}
