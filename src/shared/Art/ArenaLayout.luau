@@ -29,10 +29,12 @@ ArenaLayout.Slots = table.freeze({
 	table.freeze({ team = "Enemies", slot = 1, position = table.freeze({ x = 0, y = 0, z = 14 }) }),
 } :: { Slot })
 
--- Battle camera, relative to Center: behind and above the players, looking at the rune circle.
+-- Battle camera, relative to Center: behind and above the players, looking past the rune circle. Chosen (A10 playtest
+-- fix) so the players stand above the hand of cards and the enemy below the top bar on every tested screen
+-- (tests/Arena.spec.luau checks this with HudLayout).
 ArenaLayout.Camera = table.freeze({
-	position = table.freeze({ x = 0, y = 16, z = -36 }),
-	lookAt = table.freeze({ x = 0, y = 3, z = 4 }),
+	position = table.freeze({ x = 0, y = 14, z = -44 }),
+	lookAt = table.freeze({ x = 0, y = 2, z = 8 }),
 	fieldOfView = 55,
 })
 

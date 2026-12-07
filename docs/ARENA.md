@@ -21,7 +21,8 @@ lune run tools/studio/make-arena-script
 Then paste `build/studio/build-arena.luau` into Studio's command bar (View → Command Bar) with the place open in Edit mode, and save the place. It replaces only the items above and is one undo step. Anything else built by hand in the arena would be lost on a rebuild, so make lasting art changes in the blueprint, or stop using the script once the arena is hand-built.
 
 ## During a battle (on each player's screen)
-- The camera moves behind the players (`ArenaLayout.Camera`). The character is placed on its dais and can't walk or jump until the battle ends.
+- The camera moves behind the players (`ArenaLayout.Camera`), placed so the players stand above the hand of cards and the enemy below the top bar on every tested screen size (a test checks this). The character is placed on its dais and can't walk or jump until the battle ends.
+- The Battle Gate is hidden on the player's screen during the battle (on wide screens it showed at the edge of the view).
 - The enemy figure is placed on its dais (a local copy).
 - Each round's events play in order: Cinder Bolt and Flame Serpent fly as fireballs (the serpent is twice the size), Frost Lance as an ice shard, Static Strike and Thunder Drake as lightning from above, Crystal Barrier as a growing bubble. Every hit flashes in the school's color; burns flare.
 - Shield bubbles and burn flames stay on whoever has them, until the status runs out.

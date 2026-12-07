@@ -92,12 +92,35 @@ local function character(): (Model?, Humanoid?, BasePart?)
 	return char, humanoid, if root and root:IsA("BasePart") then root else nil
 end
 
+-- Arena parts hidden on this screen during a battle (found in the first playtest: on wide screens the Battle Gate
+-- showed at the edge of the battle view). Only this player's view changes; the prompt is turned off locally too.
+ArenaView.HiddenInBattle = { "BattleGate", "BattleGateCrystal" }
+
+local function setHidden(hidden: boolean)
+	local root = arena()
+	if not root then
+		return
+	end
+	for _, name in ArenaView.HiddenInBattle do
+		local part = root:FindFirstChild(name, true)
+		if part and part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if hidden then 1 else 0
+			for _, d in part:GetDescendants() do
+				if d:IsA("ProximityPrompt") or d:IsA("Light") then
+					d.Enabled = not hidden
+				end
+			end
+		end
+	end
+end
+
 local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	local folder = Instance.new("Folder")
 	folder.Name = "ArcaneBattleLocal"
 	folder.Parent = Workspace
 	view.folder = folder
 	view.battleId = snapshot.battleId
+	setHidden(true)
 
 	-- Enemy figures on their daises (local copies of the Studio placeholder).
 	local template = ArenaView.findAsset("HollowSentinel")
@@ -148,6 +171,7 @@ local function leave(view: ArenaView)
 	view.battleId = nil
 	view.enemies = {}
 	view.auras = {}
+	setHidden(false)
 	local _, humanoid = character()
 	if humanoid and view.saved then
 		humanoid.WalkSpeed = view.saved.walkSpeed

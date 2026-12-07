@@ -49,7 +49,7 @@ local PILLAR_RING = 27
 -- Pillar angles in degrees from +Z (the enemy side). None behind the players, so the battle camera sees past them.
 local PILLAR_ANGLES = { 30, -30, 75, -75, 120, -120 }
 local LANTERN_COLORS = { "Ember", "Glacier", "Tempest", "Gold" }
-local GATE_POSITION = { x = -18, z = -18 } -- off to the side: reachable from the spawn, out of the camera view
+local GATE_POSITION = { x = -18, z = -18 } -- off to the side, reachable from the spawn; hidden on screen in battle
 
 ArenaBlueprint.DaisRadius = DAIS_RADIUS
 ArenaBlueprint.DaisHeight = DAIS_HEIGHT
