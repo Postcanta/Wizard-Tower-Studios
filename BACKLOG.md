@@ -56,11 +56,11 @@ another task first), **Idea** (not agreed yet).
 | ID | Task | Role | Status |
 |---|---|---|---|
 | G22 | Starter decks per school: each school starts with its own spell (option 1, 7 cards) | G | Done (not tried live yet) |
-| A21 | Sounds for casting, hits and shield breaks (prep done, waiting to merge: volumes, arena ambience, `docs/SOUNDS.md`) | A | Waiting (sound assets) |
+| A21 | Sounds for casting, hits and shield breaks (prep merged: volumes, arena ambience, `docs/SOUNDS.md`) | A | Waiting (sound assets) |
 | G23 | Rename quests, characters and items | G | Waiting (new names) |
 | G24 | Thornling packs: fights with 2-3 smaller enemies, Thornling Thicket stone in the wood | G, T, A | Done (merged and built in Wizards; not tried live yet) |
 | G25 | Burn limit counts per caster (done). Two Embers still do worse together: the cause is slow burn damage, not the limit; fix needs a balance pick | G | Done (rule); balance waiting (your pick) |
 | G26 | Health and energy growth: option B, +10 health per level and +1 starting energy from level 5, on top of gear | G | Done (merged and synced; not tried live yet) |
 | G27 | Something new at every level: option B, five new spells by level 4, robe at 6, hat at 9, title at 10 | G | Done (merged and synced; not tried live yet) |
-| G28 | Catch-up for saves already past level 6 or 9 (they get the missed robe or hat once, on load) | G | Done, waiting to merge |
-| U22 | HUD extras: tap figures to target, card shake on refusal, reduce motion | U | Done, waiting to merge (not seen live) |
+| G28 | Catch-up for saves already past level 6 or 9 (they get the missed robe or hat once, on load) | G | Done (merged and synced) |
+| U22 | HUD extras: tap figures to target, card shake on refusal, reduce motion | U | Done (merged and synced; not seen live) |
