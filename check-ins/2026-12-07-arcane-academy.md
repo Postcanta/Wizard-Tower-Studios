@@ -225,7 +225,7 @@ the place. The game's Studio place is **Wizards**.
     the A06 no text is cut off and every button is at least 44 px. No errors from the game code. Your save
     did not change (still First Lesson under way, 45 XP, 12 Glimmer); the lock was released.
 
-- **A20, the academy and Hollowmere Wood (branch `a/A20-hub-forest`, not merged yet; built in Wizards):**
+- **A20, the academy and Hollowmere Wood (merged and synced to Wizards; world built and saved):**
   - Academy Courtyard around the spawn (plaza, fountain, Professor Sorrel facing the spawn, an east gate
     and a lantern path), Academy Library to the west (shelves, Archivist Quill), Hollowmere Wood to the east
     (16 trees, Warden Bramble at the entrance, the Sentinel Stone where the path splits), and the Sunken
@@ -250,5 +250,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 built (waiting for a look and a merge); next ALL20 (a full playthrough)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do); next ALL20 (a full playthrough)
 A rejoin check in the published game when two people can play together.
