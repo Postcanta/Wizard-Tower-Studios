@@ -241,6 +241,16 @@ the place. The game's Studio place is **Wizards**.
     places and the Sentinel Stone tagged, with no errors from the game code. One courtyard screenshot
     looked right; the rest could not be taken because the Studio window was minimized (the game view was
     1x1). Your save did not change. Wizards saved to Roblox with the world (version 18; not published).
+- **ALL20 part 1, the adventure played through by a test (branch `u/ALL20-playthrough`, not merged yet):**
+  - A new test plays the whole adventure alone, once per school, through the real server and screen code:
+    pick a school, all four quests, gear, a deck rebuild at level 2, and Sentinel fights from the stone
+    (Rematch, then back to the stone). Walking and talking use the real places in `WorldBlueprint`. All three
+    schools finish at level 5 with 273 Glimmer, winning 4 of 4 or 5 fights. 171 of 171 tests pass (3 new),
+    format and lint clean, Rojo build OK.
+  - The balance report (`lune run tests/balance/report`) now also tries the starter decks. Ember and Glacier
+    starters win 0% against the Sentinel, alone or with two players. Tempest wins 29% alone and 43% with two.
+  - `docs/PLAYTHROUGH.md`: the step-by-step list for the live run in Studio, with what each screen should show.
+  - Nothing was changed in Wizards or on your save.
 
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
@@ -248,7 +258,10 @@ the place. The game's Studio place is **Wizards**.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
+- Starter decks can't beat the first Sentinel (Ember and Glacier 0%). Stronger starters, a weaker first Sentinel,
+  or a hint to rebuild the deck at level 2?
+- After every fight you wait up to a minute in the arena (only Rematch, no Leave). Add a Leave button or shorten it?
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do); next ALL20 (a full playthrough)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done (the automated run; waiting for a merge); next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
 A rejoin check in the published game when two people can play together.
