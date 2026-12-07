@@ -147,7 +147,7 @@ the place. The game's Studio place is **Wizards**.
     save reads for a few seconds). The next playtest takes any leftover over at once, so this cannot block
     you in Studio; on live servers the regression test covers it.
 
-- **G20 part 2, items, quests and rewards (branch `g/G20-quests-items`, not merged yet):**
+- **G20 part 2, items, quests and rewards (merged):**
   - 8 items: equipment for hat, robe, boots and wand (with level and school limits, health and power
     bonuses) and a Hollow Shard that drops from Sentinels.
   - A 4-quest line with 3 characters (Professor Sorrel, Archivist Quill, Warden Bramble), from the academy to
@@ -157,14 +157,15 @@ the place. The game's Studio place is **Wizards**.
   - Rules only: nothing in the game pays or shows these yet. That is T20 (paying rewards after battles,
     quest progress from the world) and U20 (the screens).
   - Format clean, lint 0 errors and 0 warnings, 147 of 147 tests pass (10 new), Rojo build OK.
+  - Synced to Wizards: a playtest upgraded the save to version 2, no errors from the game code.
 
 ## Waiting on a person
-- Approve merging G20 part 2. Also: are the quest, character and item names right for the game?
+- Are the quest, character and item names right for the game? (Easy to change.)
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 (progress and saves) now, then T20 (rewards and world), U20 (school pick, spellbook)
+P2, the adventure slice: G20 done; next T20 (rewards and world), U20 (school pick, spellbook)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
