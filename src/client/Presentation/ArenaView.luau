@@ -22,7 +22,9 @@ export type ArenaView = {
 	enemies: { [string]: Model },
 	auras: { [string]: Instance }, -- "<participantId>:Shield" / ":Burn"
 	snapshot: BattleSnapshot?,
-	saved: { walkSpeed: number, jumpHeight: number, jumpPower: number }?,
+	-- Before the battle: movement settings, and where the character stood (put back after the battle, so a fight
+	-- started from the Sentinel Stone in the wood returns the player to the wood; A20).
+	saved: { walkSpeed: number, jumpHeight: number, jumpPower: number, pivot: CFrame }?,
 	touchControls: boolean?, -- GuiService.TouchControlsEnabled before the battle, put back on leave
 }
 
@@ -144,9 +146,13 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 		local at = m.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 		local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
 		local facing = if center and center:IsA("BasePart") then center.Position else at - m.CFrame.LookVector
+		view.saved = {
+			walkSpeed = humanoid.WalkSpeed,
+			jumpHeight = humanoid.JumpHeight,
+			jumpPower = humanoid.JumpPower,
+			pivot = char:GetPivot(),
+		}
 		char:PivotTo(CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z)))
-		view.saved =
-			{ walkSpeed = humanoid.WalkSpeed, jumpHeight = humanoid.JumpHeight, jumpPower = humanoid.JumpPower }
 		humanoid.WalkSpeed = 0
 		humanoid.JumpHeight = 0
 		humanoid.JumpPower = 0
@@ -178,8 +184,11 @@ local function leave(view: ArenaView)
 	view.enemies = {}
 	view.auras = {}
 	setHidden(false)
-	local _, humanoid = character()
+	local char, humanoid = character()
 	if humanoid and view.saved then
+		if char and humanoid.Health > 0 then
+			char:PivotTo(view.saved.pivot)
+		end
 		humanoid.WalkSpeed = view.saved.walkSpeed
 		humanoid.JumpHeight = view.saved.jumpHeight
 		humanoid.JumpPower = view.saved.jumpPower

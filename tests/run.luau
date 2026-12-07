@@ -23,5 +23,6 @@ require("./Inventory.spec")(TestKit)
 require("./Quests.spec")(TestKit)
 require("./ProgressHub.spec")(TestKit)
 require("./ProgressState.spec")(TestKit)
+require("./World.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

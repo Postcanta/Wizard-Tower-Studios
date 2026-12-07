@@ -38,7 +38,7 @@ Folders get created when the first file needs them.
 
 ## Studio / Rojo boundary
 - **Rojo owns** (code, in Git): `ReplicatedStorage.Shared` ← `src/shared`, `ServerScriptService.Server` ← `src/server`, `StarterPlayerScripts.Client` ← `src/client`. Anything made in Studio inside these is replaced on the next sync. Never edit there in Studio.
-- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers, battle start points: any ProximityPrompt tagged `ArcaneBattleStart`, NPCs: a ProximityPrompt tagged `ArcaneNpc` with a `NpcId` attribute, zones: BaseParts tagged `ArcaneZone` with a `ZoneId` attribute; ids from `QuestConfig`), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
+- **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers, battle start points: any ProximityPrompt tagged `ArcaneBattleStart`, NPCs: a ProximityPrompt tagged `ArcaneNpc` with a `NpcId` attribute, zones: BaseParts tagged `ArcaneZone` with a `ZoneId` attribute; ids from `QuestConfig`; the A20 world in `Workspace/World`, built from `WorldBlueprint` by `tools/studio`, see docs/WORLD.md), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
 - Code finds Studio assets by path or by asset ID through one asset registry module (A00). Asset IDs are only ever copied from Roblox, never invented.
 - The place file is saved/published from Studio, not committed.
 
