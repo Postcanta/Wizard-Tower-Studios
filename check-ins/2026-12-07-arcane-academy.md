@@ -3,10 +3,9 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `218ccf8`. Today's tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`) and merged in after the user approved. The combat
-rules are on [`g/G10-combat-rules`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/g/G10-combat-rules)
-(`457f75b`), waiting for review.
+Latest commit there: `5849005`. Today's tasks were built on their own branches (`g/G00-spell-config`,
+`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`) and merged in after the user
+approved.
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
 the place. The game's Studio place is **Wizards**.
@@ -16,7 +15,7 @@ the place. The game's Studio place is **Wizards**.
   sync test.
 - **P1, combat vertical slice: started.**
   - T10, the battle state machine: built and merged.
-  - G10, spells, decks and enemy AI in code: built, waiting for review. Whole battles now play out in tests.
+  - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
   - Not started: the arena and effects in Studio (A10), the HUD screens (U10), and wiring it all to the network
     (T11).
 
@@ -52,11 +51,10 @@ the place. The game's Studio place is **Wizards**.
   - The balance simulator now plays real battles through the actual game code. Solo stayed at about 69% wins.
     Pairs dropped to 48%, because the AI picks on the weakest player, so the enemy's extra health in two-player
     battles went from 450 down to 250. Pairs now win about 74%, in about 6 rounds.
-- **Checks:** format clean, lint 0 errors and 0 warnings, Rojo build succeeds. 65 of 65 tests pass on
-  `arcane-academy`, 77 of 77 on the G10 branch.
+- **Checks run after merging:** format clean, lint 0 errors and 0 warnings, 77 of 77 tests pass, Rojo build
+  succeeds.
 
 ## Waiting on a person
-- Review and merge `g/G10-combat-rules`.
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Install the Rojo plugin and test live sync in the Wizards place.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
