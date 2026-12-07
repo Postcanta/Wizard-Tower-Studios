@@ -104,6 +104,22 @@ return function(T)
 		end
 	end)
 
+	T.test("G28: saves already past a reward level get it once when they load", function()
+		local data = student("Glacier")
+		data.level = 7 -- reached level 6 before G27
+		local summary = Rewards.catchUpLevelRewards(data) :: any
+		T.equal(summary.items.adept_robe, 1, "the robe they missed")
+		T.equal(summary.items.scholar_hat, nil, "not the level 9 hat")
+		T.equal(data.inventory.adept_robe, 1)
+		T.equal(Rewards.catchUpLevelRewards(data), nil, "nothing the second time")
+		local fresh = student("Ember")
+		T.equal(Rewards.catchUpLevelRewards(fresh), nil, "level 1: nothing owed")
+		Rewards.grant(fresh, { xp = 100 + 150 + 220 + 300 + 400 })
+		T.equal(fresh.level, 6)
+		T.equal(Rewards.catchUpLevelRewards(fresh), nil, "paid at level-up already, not again")
+		T.equal(fresh.inventory.adept_robe, 1)
+	end)
+
 	T.test("one-time rewards pay once", function()
 		local data = student("Ember")
 		T.truthy(Rewards.grantOnce(data, "first_clear:wood", { currency = 50 }), "first")

@@ -24,6 +24,21 @@ export type Summary = {
 
 local Rewards = {}
 
+-- Level rewards (G27) for every level in [fromLevel, toLevel], once each (claim id `level_<n>`), added to the summary.
+local function payLevelRewards(data: ProfileData, fromLevel: number, toLevel: number, summary: Summary)
+	for level = fromLevel, toLevel do
+		local extra = ProgressionConfig.LevelRewards[level]
+		if extra and Profile.claim(data, `level_{level}`) then
+			for itemId, count in extra.items do
+				local added = Inventory.add(data, itemId, count)
+				if added > 0 then
+					summary.items[itemId] = (summary.items[itemId] or 0) + added
+				end
+			end
+		end
+	end
+end
+
 function Rewards.grant(data: ProfileData, reward: Reward): Summary
 	local summary: Summary = { xp = 0, currency = 0, levelsGained = 0, newLevel = data.level, items = {} }
 	local xp = math.max(0, math.floor(reward.xp or 0))
@@ -31,18 +46,7 @@ function Rewards.grant(data: ProfileData, reward: Reward): Summary
 		local levelBefore = data.level
 		summary.xp = xp
 		summary.levelsGained = Profile.addXp(data, xp)
-		-- Level rewards (G27): once per level, even if the profile somehow passes it twice.
-		for level = levelBefore + 1, data.level do
-			local extra = ProgressionConfig.LevelRewards[level]
-			if extra and Profile.claim(data, `level_{level}`) then
-				for itemId, count in extra.items do
-					local added = Inventory.add(data, itemId, count)
-					if added > 0 then
-						summary.items[itemId] = (summary.items[itemId] or 0) + added
-					end
-				end
-			end
-		end
+		payLevelRewards(data, levelBefore + 1, data.level, summary) -- G27
 	end
 	local before = data.currency
 	Profile.addCurrency(data, math.max(0, math.floor(reward.currency or 0)))
@@ -55,6 +59,14 @@ function Rewards.grant(data: ProfileData, reward: Reward): Summary
 	end
 	summary.newLevel = data.level
 	return summary
+end
+
+-- Catch-up (G28): pays the level rewards of every level the profile already has but never got (saves from before
+-- G27). Run when a save loads. Returns a summary when something was paid, otherwise nil.
+function Rewards.catchUpLevelRewards(data: ProfileData): Summary?
+	local summary: Summary = { xp = 0, currency = 0, levelsGained = 0, newLevel = data.level, items = {} }
+	payLevelRewards(data, 2, data.level, summary)
+	return if next(summary.items) then summary else nil
 end
 
 -- Grants a reward only the first time this claim id is used for this profile. nil if it was already claimed.

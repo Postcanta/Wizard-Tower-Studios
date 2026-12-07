@@ -114,7 +114,7 @@ remotes[ProgressTypes.Remotes.Request].OnServerEvent:Connect(function(player: Pl
 	ProgressHub.onRequest(progress, player :: any, payload)
 end)
 PlayerData.onLoaded(function(player)
-	ProgressHub.sendUpdate(progress, player :: any, nil, nil)
+	ProgressHub.loaded(progress, player :: any) -- sends their view, after any catch-up rewards (G28)
 end)
 
 local function watchStartPoint(instance: Instance)
