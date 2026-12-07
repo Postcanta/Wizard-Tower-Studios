@@ -133,10 +133,13 @@ local function watchStartPoint(instance: Instance)
 	instance.Triggered:Connect(function(player: Player)
 		local ref = player :: any
 		if not BattleHub.isBusy(hub, ref) then
+			local target = lobbies[encounter()]
 			for _, lobby in lobbies do
-				Lobby.leave(lobby, ref) -- waiting at one start point at a time
+				if lobby ~= target then
+					Lobby.leave(lobby, ref) -- waiting at one start point at a time
+				end
 			end
-			Lobby.join(lobbies[encounter()], ref, clock())
+			Lobby.join(target, ref, clock())
 		end
 	end)
 end
