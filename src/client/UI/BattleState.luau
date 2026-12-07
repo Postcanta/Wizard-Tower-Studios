@@ -3,6 +3,7 @@
 -- target selection, and turns it all into a view model that BattleHud draws. It never decides outcomes: it only
 -- shows server messages and builds requests for the server to accept or refuse.
 
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
@@ -39,6 +40,10 @@ export type RowView = {
 	healthText: string,
 	shield: number,
 	burnTurns: number, -- most turns left on any burn, 0 = not burning
+	frozen: boolean, -- G29: loses (or will lose) its turn to a freeze
+	charm: number, -- G29: percent more on its next damaging spell, 0 = none
+	weakness: number, -- G29: percent less on its next damaging spell, 0 = none
+	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	energy: number,
 	ready: boolean,
 	connected: boolean,
@@ -194,6 +199,10 @@ function BattleState.applyHand(state: State, hand: PrivateHandSnapshot)
 	end
 end
 
+local function possessive(name: string): string
+	return if name == "You" then "Your" else `{name}'s`
+end
+
 -- One readable line per event worth showing; nil for events that need no text.
 function BattleState.describe(state: State, event: CombatTypes.PresentationEvent): string?
 	local e = event :: any
@@ -205,8 +214,20 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{nameOf(state, e.targetId)} took {e.amount} damage{source}{blocked}`
 	elseif e.kind == "ShieldGained" then
 		return `{nameOf(state, e.targetId)} gained a {e.amount} shield`
+	elseif e.kind == "Healed" then
+		return `{nameOf(state, e.targetId)} healed {e.amount}`
 	elseif e.kind == "StatusApplied" then
-		return `{nameOf(state, e.targetId)} is burning`
+		local who = nameOf(state, e.targetId)
+		if e.status == "Freeze" then
+			return if e.turns == 0 then `{who} shrugs off the frost` else `{who} is frozen and will lose its next turn`
+		elseif e.status == "Charm" then
+			return `{possessive(who)} next spell deals {e.amount}% more`
+		elseif e.status == "Weakness" then
+			return `{possessive(who)} next spell deals {e.amount}% less`
+		end
+		return `{who} is burning`
+	elseif e.kind == "StatusTick" and e.status == "Freeze" then
+		return `{nameOf(state, e.targetId)} is frozen and loses the turn`
 	elseif e.kind == "Passed" then
 		return `{nameOf(state, e.participantId)} passed`
 	elseif e.kind == "Defeated" then
@@ -369,12 +390,30 @@ end
 
 local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
 	local shield, burnTurns = 0, 0
+	local frozen, charm, weakness = false, 0, 0
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
 		elseif status.kind == "Burn" then
 			burnTurns = math.max(burnTurns, status.turnsLeft or 1)
+		elseif status.kind == "Freeze" then
+			frozen = true
+		elseif status.kind == "Charm" then
+			charm = math.max(charm, status.amount)
+		elseif status.kind == "Weakness" then
+			weakness = math.max(weakness, status.amount)
 		end
+	end
+	-- G29: an enemy's school strengths, so players can pick the right spells.
+	local weakTo = {}
+	local kind = p.enemyKind and BattleRules.Enemies[p.enemyKind] or (p.kind == "Enemy" and BattleRules.Enemy or nil)
+	if kind and kind.SchoolDamage then
+		for school, percent in kind.SchoolDamage do
+			if percent > 0 then
+				table.insert(weakTo, school)
+			end
+		end
+		table.sort(weakTo)
 	end
 	return {
 		id = p.id,
@@ -386,6 +425,10 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		healthText = `{p.health} / {p.maxHealth}`,
 		shield = shield,
 		burnTurns = burnTurns,
+		frozen = frozen,
+		charm = charm,
+		weakness = weakness,
+		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		energy = p.energy,
 		ready = p.hasActed,
 		connected = p.connected,

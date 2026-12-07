@@ -406,6 +406,18 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.burnTurns > 0 then
 		table.insert(parts, `Burning ({data.burnTurns})`)
 	end
+	if data.frozen then
+		table.insert(parts, "Frozen")
+	end
+	if data.charm and data.charm > 0 then
+		table.insert(parts, `Next spell +{data.charm}%`)
+	end
+	if data.weakness and data.weakness > 0 then
+		table.insert(parts, `Next spell -{data.weakness}%`)
+	end
+	if data.weakTo then
+		table.insert(parts, `Weak to {data.weakTo}`)
+	end
 	row.status.Text = table.concat(parts, "  ·  ")
 	row.stroke.Enabled = data.targetable
 	row.button.BackgroundTransparency = if data.defeated then 0.6 else 0.1

@@ -20,8 +20,8 @@ local function averageDamage(spell: SpellConfig.Spell): number
 end
 
 return function(T)
-	T.test("the six prototype spells match the contract fixtures; G27 adds five", function()
-		T.equal(#SpellConfig.All, 11, "spell count")
+	T.test("the six prototype spells match the contract fixtures; G27 adds five, G29 four", function()
+		T.equal(#SpellConfig.All, 15, "spell count")
 		T.equal(
 			table.concat(BattleRules.Player.PrototypeSpells, ","),
 			table.concat(CombatFixtures.SpellIds, ","),
@@ -46,6 +46,10 @@ return function(T)
 					T.truthy(effect.amount > 0 and effect.amount <= BattleRules.ShieldCap, `{spell.id} shield`)
 				elseif effect.kind == "Burn" then
 					T.truthy(effect.damagePerTurn > 0 and effect.turns > 0, `{spell.id} burn`)
+				elseif effect.kind == "Heal" then
+					T.truthy(effect.amount > 0 and effect.amount < BattleRules.Player.MaxHealth, `{spell.id} heal`)
+				elseif effect.kind == "Charm" or effect.kind == "Weaken" then
+					T.truthy(effect.percent > 0 and effect.percent < 100, `{spell.id} percent`)
 				end
 			end
 		end
@@ -54,7 +58,12 @@ return function(T)
 	T.test("damage spells give similar value per energy", function()
 		for _, spell in SpellConfig.All do
 			local perEnergy = averageDamage(spell) / spell.cost
-			if perEnergy > 0 then
+			-- A freeze (G29) is worth a lost enemy turn, so its damage is light on purpose.
+			local controls = false
+			for _, effect in spell.effects do
+				controls = controls or effect.kind == "Freeze"
+			end
+			if perEnergy > 0 and not controls then
 				-- Against one target. Spells that hit every enemy may sit lower: they pay off against packs (G24, G27).
 				local floor = if spell.targeting == "AllEnemies" then 60 else 75
 				T.truthy(perEnergy >= floor and perEnergy <= 95, `{spell.id} damage per energy {perEnergy}`)

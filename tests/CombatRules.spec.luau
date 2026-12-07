@@ -167,8 +167,9 @@ return function(T)
 		local before = e.health
 		T.equal(castSpell(h, "P1", "glacier_frost_lance", "E1"), nil)
 		local hit = find(resolveEvents(h), "Damage", "E1")
-		T.equal(hit.amount, 160, "minimum roll")
-		T.equal(e.health, before - 160)
+		local expected = BattleRules.schoolDamage(BattleRules.Enemy, "Glacier", 160) -- the Sentinel is weak to Glacier (G29)
+		T.equal(hit.amount, expected, "minimum roll")
+		T.equal(e.health, before - expected)
 		T.equal(p.discard[#p.discard].spellId, "glacier_frost_lance", "card discarded")
 		T.equal(p.energy, BattleRules.Energy.Start - 2 + BattleRules.Energy.PerRound, "paid 2, then round 2 gain")
 	end)
@@ -291,7 +292,7 @@ return function(T)
 			{ kind = "Cast", battleId = "b1", round = 1, cardId = "drake", targetId = "E1" }
 		)
 		T.truthy(find(events, "Damage", "E1"), "enemy hit")
-		T.equal(enemy.health, BattleRules.enemyHealth(1) - 260)
+		T.equal(enemy.health, BattleRules.enemyHealth(1) - BattleRules.schoolDamage(BattleRules.Enemy, "Tempest", 260))
 	end)
 
 	T.test("enemy AI: shields when hurt, otherwise attacks within its energy", function()
@@ -412,5 +413,125 @@ return function(T)
 				T.equal(h.battle.outcome, "Defeat", "passing every round loses")
 			end
 		end
+	end)
+
+	T.test("G29: Hearthfire heals up to max health, never a fallen ally", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		local function pass2()
+			Battle.submit(h.battle, "P2", { kind = "Pass", battleId = "b1", round = h.battle.round })
+		end
+		p1.health = 300
+		T.equal(castSpell(h, "P1", "ember_hearthfire", "P1"), nil)
+		pass2()
+		T.equal(p1.health, 480, "healed 180")
+		p2.health = 0
+		p1.energy = 2
+		h.now += 1
+		T.equal(castSpell(h, "P1", "ember_hearthfire", "P2"), "BadTarget", "a fallen ally can't be healed")
+		p2.health = p2.maxHealth - 50
+		p1.energy = 2
+		T.equal(castSpell(h, "P1", "ember_hearthfire", "P2"), nil)
+		pass2()
+		T.equal(p2.health, p2.maxHealth, "capped at max")
+		T.equal(find(resolveEvents(h), "Healed", "P2").amount, 50, "reports what was actually healed")
+	end)
+
+	T.test("G29: Stoke charms the next damaging spell once; a shield doesn't use it up", function()
+		local h = start(1)
+		quietEnemy(h)
+		local p, e = get(h, "P1"), get(h, "E1")
+		T.equal(castSpell(h, "P1", "ember_stoke", "P1"), nil)
+		T.equal(p.charm, 40)
+		T.equal(castSpell(h, "P1", "glacier_crystal_barrier", "P1"), nil)
+		T.equal(p.charm, 40, "a shield doesn't use the charm")
+		p.energy = 2
+		local before = e.health
+		T.equal(castSpell(h, "P1", "glacier_frost_lance", "E1"), nil)
+		local expected = BattleRules.schoolDamage(BattleRules.Enemy, "Glacier", math.floor(160 * 1.4))
+		T.equal(before - e.health, expected, "40% more, then the Sentinel's weakness")
+		T.equal(p.charm, 0, "used up")
+	end)
+
+	T.test("G29: Static Hex weakens the enemy's next damaging spell once", function()
+		local h = start(1)
+		quietEnemy(h)
+		local p, e = get(h, "P1"), get(h, "E1")
+		T.equal(castSpell(h, "P1", "tempest_static_hex", "E1"), nil)
+		T.equal(e.weakness, 40)
+		e.energy = 2
+		e.hand[1] = { cardId = "bolt", spellId = "ember_cinder_bolt" }
+		local before = p.health
+		h.battle.rules.resolveCast(
+			h.battle,
+			e,
+			{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "bolt", targetId = "P1" }
+		)
+		T.equal(before - p.health, math.floor(70 * 0.6), "40% less")
+		T.equal(e.weakness, 0, "used up")
+	end)
+
+	T.test("G29: Rime Shackle freezes an enemy for its next round, then it rests a round", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, e = get(h, "P1"), get(h, "E1")
+		p1.energy = 3
+		T.equal(castSpell(h, "P1", "glacier_rime_shackle", "E1"), nil)
+		Battle.submit(h.battle, "P2", { kind = "Pass", battleId = "b1", round = h.battle.round })
+		T.equal(h.battle.round, 2)
+		T.equal(e.frozenRound, 2, "frozen next round")
+		local frozen = nil
+		for _, status in Battle.snapshot(h.battle).participants[3].statuses do
+			frozen = frozen or (status.kind == "Freeze")
+		end
+		T.truthy(frozen, "the HUD sees it")
+
+		-- Round 2: the Sentinel (two actions with two players) has cards and energy but loses its whole turn.
+		e.energy = 4
+		e.hand = {
+			{ cardId = "b1c", spellId = "ember_cinder_bolt" },
+			{ cardId = "b2c", spellId = "ember_cinder_bolt" },
+		}
+		p1.energy = 3
+		h.now += 1
+		T.equal(castSpell(h, "P1", "glacier_rime_shackle", "E1"), nil)
+		Battle.submit(h.battle, "P2", { kind = "Pass", battleId = "b1", round = h.battle.round })
+		local events = resolveEvents(h)
+		local ticks, hits = 0, 0
+		for _, event in events do
+			if event.kind == "StatusTick" and event.status == "Freeze" then
+				ticks += 1
+			elseif event.kind == "Damage" and event.sourceId == "E1" then
+				hits += 1
+			end
+		end
+		T.equal(ticks, 1, "one 'frozen' event, however many actions")
+		T.equal(hits, 0, "no attacks")
+		T.equal(e.energy, 4 + BattleRules.Energy.PerRound * 2, "energy kept (plus round 3 gain)")
+		local resisted = find(events, "StatusApplied", "E1")
+		T.truthy(
+			resisted and resisted.status == "Freeze" and resisted.turns == 0,
+			"can't be frozen again straight away"
+		)
+		T.equal(e.frozenRound, 2, "still the old freeze")
+		T.equal(h.battle.round, 3)
+		T.truthy(CombatRules.freeze(h.battle, e), "in round 3 (its rest round) it can be frozen for round 4")
+		T.equal(e.frozenRound, 4)
+		T.truthy(not CombatRules.freeze(h.battle, e), "not twice")
+	end)
+
+	T.test("G29: enemies take more damage from their weak schools, players don't", function()
+		local thornling = BattleRules.Enemies.thornling
+		T.equal(BattleRules.schoolDamage(thornling, "Ember", 100), 110, "brambles burn")
+		T.equal(BattleRules.schoolDamage(thornling, "Glacier", 100), 100)
+		T.equal(BattleRules.schoolDamage(BattleRules.Enemy, "Tempest", 100), 110)
+		T.equal(BattleRules.schoolDamage(nil, "Ember", 100), 100, "players: no strengths")
+		local h = start(1, { { id = "E1", displayName = "Thornling", kind = "thornling" } })
+		quietEnemy(h)
+		local e = get(h, "E1")
+		get(h, "P1").energy = 3
+		T.equal(castSpell(h, "P1", "ember_flame_serpent", "E1"), nil)
+		T.equal(e.burns[1].damagePerTurn, 49, "burns too (45 + 10%, rounded down)")
 	end)
 end

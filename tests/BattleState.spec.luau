@@ -275,4 +275,45 @@ return function(T)
 		T.equal(#state.log, 0, "old log cleared")
 		T.equal(state.hand, nil, "old hand dropped")
 	end)
+
+	T.test(
+		"G29: heals, freezes, charms and weaknesses read plainly; rows show them and an enemy's weak schools",
+		function()
+			local state = ready()
+			local lines = {}
+			for _, event in
+				{
+					{ kind = "Healed", sourceId = "P1", targetId = "P1", amount = 180 },
+					{ kind = "StatusApplied", targetId = "E1", status = "Freeze", amount = 0, turns = 1 },
+					{ kind = "StatusApplied", targetId = "E1", status = "Freeze", amount = 0, turns = 0 },
+					{ kind = "StatusTick", targetId = "E1", status = "Freeze", amount = 0 },
+					{ kind = "StatusApplied", targetId = "P1", status = "Charm", amount = 40 },
+					{ kind = "StatusApplied", targetId = "E1", status = "Weakness", amount = 40 },
+				} :: { any }
+			do
+				table.insert(lines, BattleState.describe(state, event) :: string)
+			end
+			T.equal(lines[1], "You healed 180")
+			T.equal(lines[2], "Hollow Sentinel is frozen and will lose its next turn")
+			T.equal(lines[3], "Hollow Sentinel shrugs off the frost")
+			T.equal(lines[4], "Hollow Sentinel is frozen and loses the turn")
+			T.equal(lines[5], "Your next spell deals 40% more")
+			T.equal(lines[6], "Hollow Sentinel's next spell deals 40% less")
+
+			local snapshot = CombatFixtures.planningSnapshot() :: any
+			snapshot.seq += 1
+			for _, p in snapshot.participants do
+				if p.id == "E1" then
+					table.insert(p.statuses, { kind = "Freeze", amount = 0, turnsLeft = 1 })
+					table.insert(p.statuses, { kind = "Weakness", amount = 40 })
+				end
+			end
+			BattleState.applySnapshot(state, snapshot)
+			local enemy = BattleState.view(state, NOW).enemies[1]
+			T.truthy(enemy.frozen, "frozen")
+			T.equal(enemy.weakness, 40)
+			T.equal(enemy.weakTo, "Glacier, Tempest", "the Sentinel's weak schools")
+			T.equal(BattleState.view(state, NOW).party[1].weakTo, nil, "players have none")
+		end
+	)
 end

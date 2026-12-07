@@ -50,7 +50,7 @@ local function botRequest(battle: Battle, p: Participant): any
 			end
 			local amount = 0
 			for _, effect in spell.effects do
-				if effect.kind == "Shield" then
+				if effect.kind == "Shield" or effect.kind == "Heal" then -- heals (G29) count like shields
 					amount += effect.amount
 				end
 			end
