@@ -11,7 +11,19 @@ type PresentationEvent = CombatTypes.PresentationEvent
 -- Projectile: flies from caster to target. Strike: falls from the sky onto each target hit.
 -- Shield: bubble on the target. Impact: hit flash. Burn: flames flare. Defeated: target fades. Pass: small puff.
 -- Rune (A29): the caster draws their school's rune (Runes.luau) in the air before the spell takes effect.
-export type EffectKind = "Projectile" | "Strike" | "Shield" | "Impact" | "Burn" | "Defeated" | "Pass" | "Rune"
+-- Heal (A31): a column of green light and rising motes. Status (A31): a freeze, charm or weakness lands (or a frozen
+-- participant loses its turn); `status` says which.
+export type EffectKind =
+	"Projectile"
+	| "Strike"
+	| "Shield"
+	| "Impact"
+	| "Burn"
+	| "Defeated"
+	| "Pass"
+	| "Rune"
+	| "Heal"
+	| "Status"
 
 export type PlanOptions = {
 	reduceMotion: boolean?, -- the player's "reduce motion" setting: runes appear whole instead of being drawn
@@ -29,6 +41,9 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
+	status: string?, -- Status cues: "Freeze", "Charm" or "Weakness"
+	resisted: boolean?, -- Status cues: a freeze that didn't take
+	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
 
 export type Visual = {
@@ -121,19 +136,20 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
-	-- G29 spells (placeholder looks). Buffs and heals show as a burst on the target (see plan: Healed, StatusApplied).
+	-- G29 spells (A31 looks). A small spark flies to the target; then the Heal or Status cue plays on it (see plan:
+	-- Healed, StatusApplied), and the status's aura stays on it (EffectPlan.auraKey).
 	ember_stoke = table.freeze({
-		effect = "Shield",
-		template = "VfxBurn",
-		scale = 1,
-		travel = 0,
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.55,
+		travel = 0.4,
 		sound = "SfxCastEmber",
 	}),
 	ember_hearthfire = table.freeze({
-		effect = "Shield",
-		template = "VfxBurn",
-		scale = 1,
-		travel = 0,
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.55,
+		travel = 0.4,
 		sound = "SfxCastEmber",
 	}),
 	glacier_rime_shackle = table.freeze({
@@ -168,14 +184,39 @@ EffectPlan.Timing = table.freeze({
 	RuneDrawSeconds = 0.9, -- the caster draws the rune; the spell goes off as the stroke ends
 	RuneFadeSeconds = 0.4, -- the finished rune flares and fades while the spell flies
 	RuneQuickSeconds = 0.25, -- reduce motion: the rune shows whole for a moment before the spell
+	HealSeconds = 1, -- A31: the green column and rising motes
+	AfterHeal = 0.45,
+	StatusSeconds = 0.9, -- A31: ice erupts, embers spiral up, the hex ring slams down
+	ResistedSeconds = 0.5, -- A31: the ice cracks and falls apart
+	FrozenSeconds = 0.6, -- A31: a frozen participant's ice shivers as its turn is lost
+	AfterStatus = 0.4,
 })
 
--- G29: the burst color when a status lands (Palette names).
+-- G29: the color of each status's looks (Palette names).
 EffectPlan.StatusColors = table.freeze({
 	Freeze = "Glacier",
 	Charm = "Ember",
 	Weakness = "Tempest",
 } :: { [string]: string })
+
+-- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
+-- "Vfx" is a Studio template (AssetRegistry); the others are built in code (src/client/Presentation/StatusVisuals).
+-- A Freeze has no amount, so it shows whenever it is listed; the others show while their amount is above 0.
+EffectPlan.Auras = table.freeze({
+	Shield = "VfxGlacierShield",
+	Burn = "VfxBurn",
+	Freeze = "Freeze",
+	Charm = "Charm",
+	Weakness = "Weakness",
+} :: { [string]: string })
+
+function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?
+	local key = EffectPlan.Auras[status.kind]
+	if key and (status.kind == "Freeze" or status.amount > 0) then
+		return key
+	end
+	return nil
+end
 
 EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
 
@@ -272,39 +313,41 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		elseif event.kind == "Healed" then
 			add({
 				at = t,
-				effect = "Impact",
-				template = "VfxImpact",
+				effect = "Heal",
 				fromId = event.sourceId,
 				toId = event.targetId,
 				color = "Health",
-				scale = 1.2,
-				duration = T.ImpactSeconds,
+				scale = 1,
+				duration = T.HealSeconds,
 			})
-			t += T.AfterImpact
+			t += T.AfterHeal
 		elseif event.kind == "StatusTick" and event.status == "Freeze" then
-			-- G29: frozen, the turn is lost: a frosty puff where it stands.
+			-- G29: frozen, the turn is lost: the ice shivers and chips fly (A31).
 			add({
 				at = t,
-				effect = "Pass",
+				effect = "Status",
 				toId = event.targetId,
 				color = "Glacier",
 				scale = 1,
-				duration = T.PassSeconds,
+				duration = T.FrozenSeconds,
+				status = "Freeze",
+				pulse = true,
 			})
-			t += T.AfterPass
+			t += T.AfterStatus
 		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
-			-- G29: freeze, charm and weakness: a burst in the status's color (a resisted freeze: a small grey one).
+			-- G29: freeze, charm or weakness lands (A31 looks); a resisted freeze cracks and falls apart in grey.
 			local resisted = event.status == "Freeze" and event.turns == 0
 			add({
 				at = t,
-				effect = "Impact",
-				template = "VfxImpact",
+				effect = "Status",
 				toId = event.targetId,
 				color = if resisted then "Mist" else EffectPlan.StatusColors[event.status],
-				scale = if resisted then 0.6 else 1.1,
-				duration = T.ImpactSeconds,
+				scale = 1,
+				duration = if resisted then T.ResistedSeconds else T.StatusSeconds,
+				status = event.status,
+				resisted = resisted,
 			})
-			t += T.AfterBurnFlare
+			t += T.AfterStatus
 		elseif event.kind == "StatusApplied" or event.kind == "StatusTick" then
 			if event.status == "Burn" then
 				add({

@@ -423,4 +423,57 @@ return function(T)
 		end
 		T.truthy(quickFinish < finish, "reduce motion: the round plays faster")
 	end)
+
+	T.test("A31: heals and the G29 statuses get their own looks; a charm is not a burn", function()
+		local events: { any } = {
+			{ kind = "SpellCast", casterId = "P1", spellId = "ember_hearthfire", targetId = "P2" },
+			{ kind = "Healed", sourceId = "P1", targetId = "P2", amount = 180, spellId = "ember_hearthfire" },
+			{ kind = "SpellCast", casterId = "P1", spellId = "ember_stoke", targetId = "P2" },
+			{ kind = "StatusApplied", targetId = "P2", status = "Charm", amount = 40 },
+			{ kind = "StatusApplied", targetId = "E1", status = "Weakness", amount = 40 },
+			{ kind = "StatusApplied", targetId = "E1", status = "Freeze", amount = 0, turns = 1 },
+			{ kind = "StatusApplied", targetId = "E2", status = "Freeze", amount = 0, turns = 0 },
+			{ kind = "StatusTick", targetId = "E1", status = "Freeze", amount = 0 },
+		}
+		local cues = EffectPlan.plan(events)
+		local heals, statuses = {}, {}
+		for _, cue in cues do
+			T.truthy(Palette.Hex[cue.color] ~= nil, `{cue.effect} uses a palette color`)
+			if cue.effect == "Heal" then
+				table.insert(heals, cue)
+			elseif cue.effect == "Status" then
+				table.insert(statuses, cue)
+			elseif cue.effect == "Projectile" then
+				T.equal(cue.toId, "P2", "the buff's spark flies to the ally")
+			end
+		end
+		T.equal(#heals, 1, "one heal look")
+		T.equal(heals[1].toId, "P2")
+		T.equal(#statuses, 5, "a look per status landing, and one for the lost turn")
+		T.equal(statuses[1].status, "Charm")
+		T.equal(statuses[1].color, "Ember")
+		T.equal(statuses[2].status, "Weakness")
+		T.equal(statuses[2].color, "Tempest")
+		T.truthy(statuses[3].status == "Freeze" and not statuses[3].resisted, "the freeze takes")
+		T.truthy(statuses[4].resisted == true and statuses[4].color == "Mist", "a resisted freeze cracks in grey")
+		T.truthy(statuses[4].duration < statuses[3].duration, "and is over quicker")
+		T.truthy(statuses[5].pulse == true and statuses[5].toId == "E1", "the frozen enemy's ice shivers")
+		for i = 2, #statuses do
+			T.truthy(statuses[i].at > statuses[i - 1].at, "looks play one after another")
+		end
+
+		-- Lasting looks: each status shows its own, never burn flames for a charm or weakness.
+		T.equal(EffectPlan.auraKey({ kind = "Charm", amount = 40 }), "Charm")
+		T.equal(EffectPlan.auraKey({ kind = "Weakness", amount = 40 }), "Weakness")
+		T.equal(EffectPlan.auraKey({ kind = "Freeze", amount = 0, turnsLeft = 1 }), "Freeze")
+		T.equal(EffectPlan.auraKey({ kind = "Burn", amount = 20, turnsLeft = 2 }), "VfxBurn")
+		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 60 }), "VfxGlacierShield")
+		T.equal(EffectPlan.auraKey({ kind = "Charm", amount = 0 }), nil, "a used-up charm shows nothing")
+		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 0 }), nil, "a broken shield shows nothing")
+		for _, key in EffectPlan.Auras do
+			if string.sub(key, 1, 3) == "Vfx" then
+				T.truthy(AssetRegistry.get(key) ~= nil, `{key} is a registered template`)
+			end
+		end
+	end)
 end
