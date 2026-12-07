@@ -225,6 +225,23 @@ the place. The game's Studio place is **Wizards**.
     the A06 no text is cut off and every button is at least 44 px. No errors from the game code. Your save
     did not change (still First Lesson under way, 45 XP, 12 Glimmer); the lock was released.
 
+- **A20, the academy and Hollowmere Wood (branch `a/A20-hub-forest`, not merged yet; built in Wizards):**
+  - Academy Courtyard around the spawn (plaza, fountain, Professor Sorrel facing the spawn, an east gate
+    and a lantern path), Academy Library to the west (shelves, Archivist Quill), Hollowmere Wood to the east
+    (16 trees, Warden Bramble at the entrance, the Sentinel Stone where the path splits), and the Sunken
+    Ruins past the stream (broken pillars, glowing carvings). Plain-part placeholders, like the arena.
+  - Each character has a Talk prompt and a name tag; each place has an invisible zone; the Sentinel Stone
+    starts a Hollow Sentinel battle like the Battle Gate. After a battle, players go back to where they
+    started it (so a fight from the wood returns you to the wood).
+  - Built from code (`WorldBlueprint`, rebuilt with one script), 115 parts and 16 lights. Tests check that
+    every character and place exists once in the right spot, nothing blocks the spawn or the paths, zones
+    stay off the arena, and the budget. Format clean, lint 0 errors and 0 warnings, 168 of 168 tests pass
+    (4 new), Rojo build OK. Docs: docs/WORLD.md.
+  - In Wizards: `Workspace/World` is built (one undo step). A playtest found all 3 characters, all 4
+    places and the Sentinel Stone tagged, with no errors from the game code. One courtyard screenshot
+    looked right; the rest could not be taken because the Studio window was minimized (the game view was
+    1x1). Your save did not change.
+
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
@@ -233,5 +250,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done; next A20 (academy hub and forest, with the characters and places)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 built (waiting for a look and a merge); next ALL20 (a full playthrough)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
