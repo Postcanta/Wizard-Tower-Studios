@@ -210,6 +210,15 @@ the place. The game's Studio place is **Wizards**.
   - Your save: it already had Ember picked before this test (I did not pick it). The test accepted First
     Lesson on it, which is now under way. The save lock was released when the playtest stopped.
 
+- **U20 part 2, talking and quest screens (branch `u/U20-dialogue-quests`, not merged yet):**
+  - A dialogue panel when you use a character: their greeting, then the quests they have for you. Read
+    an offer page by page and Accept, or hand in a finished quest.
+  - A quest log (Quests button, once you have a school): what is ready to hand in, under way, new and done,
+    with what to do next for each ("Talk to Archivist Quill", "Defeat Hollow Sentinel (1/3)").
+  - A tracker line under the badge, and messages for a quest accepted, each step done, and a quest finished.
+  - Format clean, lint 0 errors and 0 warnings, 164 of 164 tests pass (2 new: the whole First Lesson played
+    through the real server code and these screens), Rojo build OK. Not seen in Studio yet.
+
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
@@ -218,5 +227,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done; next U20 part 2 (dialogue and quest screens)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 waiting to merge; next A20 (academy hub and forest, with the characters and places)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
