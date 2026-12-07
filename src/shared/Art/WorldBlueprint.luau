@@ -1,7 +1,7 @@
 --!strict
 -- The adventure slice's world as plain data (A20). Owner: A. The academy courtyard (around the spawn), the academy
 -- library (west), Hollowmere Wood (east, through the gate and along the lanterns) and the Sunken Ruins (past the
--- stream). Placeholders made of plain parts, like the arena. tools/studio builds them into Workspace.World (see
+-- stream). Plain parts, with terrain ground and generated art over them (A24). tools/studio builds them into Workspace.World (see
 -- docs/WORLD.md); the game only reads the tagged objects:
 --   * NPCs: a ProximityPrompt tagged ProgressTypes.World.NpcTag with a NpcId attribute (QuestConfig ids).
 --   * Zones: invisible parts tagged ProgressTypes.World.ZoneTag with a ZoneId attribute (QuestConfig ids).
@@ -152,16 +152,6 @@ local function courtyard(): { Piece }
 		collide = false,
 		light = { color = "GlacierGlow", range = 16, brightness = 1 },
 	})
-	-- Path to the library.
-	add({
-		name = "LibraryPath",
-		shape = "Block",
-		size = v(18, 0.4, 6),
-		position = v(-35, 0.2, 0),
-		color = "Stone",
-		material = "Cobblestone",
-		collide = true,
-	})
 	-- East gate out of the courtyard, toward the wood ("take the gate past the courtyard").
 	for _, z in { -5, 5 } do
 		add({
@@ -193,16 +183,7 @@ local function courtyard(): { Piece }
 		collide = false,
 		billboard = "Hollowmere Wood",
 	})
-	-- Lantern path from the gate to the wood.
-	add({
-		name = "WoodPath",
-		shape = "Block",
-		size = v(42, 0.3, 5),
-		position = v(50, 0.15, 0),
-		color = "Bark",
-		material = "Cobblestone",
-		collide = true,
-	})
+	-- Lanterns along the path from the gate to the wood (the path itself is terrain, A24).
 	for i, x in { 36, 48, 60 } do
 		lantern(add, `PathLanternN{i}`, x, 4, "Gold")
 		lantern(add, `PathLanternS{i}`, x, -4, "Gold")
@@ -351,34 +332,7 @@ local function wood(): { Piece }
 	local function add(p: Piece)
 		table.insert(pieces, p)
 	end
-	add({
-		name = "Ground",
-		shape = "Cylinder",
-		radius = 42,
-		height = 0.2,
-		position = v(110, 0.1, 0),
-		color = "Grass",
-		material = "Grass",
-		collide = true,
-	})
-	add({
-		name = "PathEast",
-		shape = "Block",
-		size = v(80, 0.3, 5),
-		position = v(110, 0.25, 0),
-		color = "Bark",
-		material = "Cobblestone",
-		collide = true,
-	})
-	add({
-		name = "PathToStone",
-		shape = "Block",
-		size = v(5, 0.3, 20),
-		position = v(112, 0.25, 11),
-		color = "Bark",
-		material = "Cobblestone",
-		collide = true,
-	})
+	-- The ground, paths and stream are terrain (A24, WorldBlueprint.Terrain).
 	for i, tree in TREES do
 		local x, z, size = tree[1], tree[2], tree[3]
 		add({
@@ -435,15 +389,6 @@ local function wood(): { Piece }
 	-- The Thornling Thicket (G24): south of the path, where packs of Thornlings start (EncounterId on the prompt).
 	local t = WorldBlueprint.ThornlingThicket
 	add({
-		name = "PathToThicket",
-		shape = "Block",
-		size = v(5, 0.3, 18),
-		position = v(t.x, 0.25, t.z / 2 - 1),
-		color = "Bark",
-		material = "Cobblestone",
-		collide = true,
-	})
-	add({
 		name = "ThicketStone",
 		shape = "Block",
 		size = v(4, 3, 4),
@@ -482,17 +427,7 @@ local function wood(): { Piece }
 		collide = false,
 		light = { color = "Grass", range = 10, brightness = 1.2 },
 	})
-	-- The stream between the wood and the ruins, with a bridge on the path.
-	add({
-		name = "Stream",
-		shape = "Block",
-		size = v(8, 0.3, 120),
-		position = v(158, 0.15, 0),
-		color = "Water",
-		material = "Glass",
-		transparency = 0.25,
-		collide = false,
-	})
+	-- The bridge over the stream (the stream is terrain water, A24).
 	add({
 		name = "Bridge",
 		shape = "Block",
@@ -518,15 +453,6 @@ local function ruins(): { Piece }
 		height = 0.4,
 		position = v(cx, 0.2, 0),
 		color = "SlateLight",
-		material = "Cobblestone",
-		collide = true,
-	})
-	add({
-		name = "PathIn",
-		shape = "Block",
-		size = v(12, 0.3, 5),
-		position = v(168, 0.15, 0),
-		color = "Bark",
 		material = "Cobblestone",
 		collide = true,
 	})
@@ -678,6 +604,198 @@ local function zones(): { Piece }
 	return pieces
 end
 
+-- Terrain (A24): the ground, paths, stream and the hills around the edge, filled in this order (later fills paint over
+-- earlier ones). Blocks are centered boxes, balls use `radius`, cylinders stand upright (`radius` across, `height` up).
+-- The ground's top is y = 0, level with the baseplate (which the builder hides), so every walking height is unchanged.
+export type TerrainFill = {
+	name: string,
+	material: string, -- Enum.Material name, one of WorldBlueprint.TerrainMaterials
+	shape: "Block" | "Ball" | "Cylinder",
+	position: Vec,
+	size: Vec?,
+	radius: number?,
+	height: number?,
+}
+
+WorldBlueprint.TerrainMaterials =
+	table.freeze({ "Grass", "LeafyGrass", "Ground", "Cobblestone", "Mud", "Sand", "Rock", "Water", "Air" })
+
+-- Terrain material colors from the palette, so the ground matches the parts on it.
+WorldBlueprint.TerrainColors = table.freeze({
+	Grass = "LeafLight",
+	LeafyGrass = "Grass",
+	Ground = "Bark",
+	Cobblestone = "Stone",
+	Rock = "SlateLight",
+})
+WorldBlueprint.WaterColor = "Water"
+
+-- Roblox draws (and collides with) the terrain's surface half a voxel, 2 studs, above the top of a fill: a fill up to
+-- y = -2 gives ground at y = 0 (measured in Studio). So the ground's fills stop at TerrainTop.
+WorldBlueprint.TerrainTop = -2
+WorldBlueprint.TerrainLift = 2 -- how far above a fill's top its surface shows
+-- The old baseplate is moved down to here (its top), hidden: a safety floor below the stream bed.
+WorldBlueprint.BaseplateTop = -14
+
+local STREAM_X = 158 -- under the bridge
+local HILL_RADIUS = 24
+local HILL_DEPTH = -14 -- ball centers this far down, so hills show about 12 studs high
+
+local function terrain(): { TerrainFill }
+	local fills: { TerrainFill } = {}
+	local top = WorldBlueprint.TerrainTop
+	local function block(name: string, material: string, position: Vec, size: Vec)
+		table.insert(fills, { name = name, material = material, shape = "Block", position = position, size = size })
+	end
+	-- A layer of the ground, 8 deep and ending at TerrainTop: used for the ground and to paint paths into it (same
+	-- depth, so painting changes the material at the surface without raising it).
+	local function layer(name: string, material: string, x: number, z: number, sizeX: number, sizeZ: number)
+		block(name, material, v(x, top - 4, z), v(sizeX, 8, sizeZ))
+	end
+	-- Ground everywhere the baseplate was. (Use blocks for the ground: a cylinder fill comes out 2 studs higher.)
+	layer("Ground", "Grass", 0, 0, 2040, 2040)
+	-- The wood's leafy floor: two overlapping blocks, a rough octagon around the clearing.
+	layer("WoodFloorA", "LeafyGrass", 110, 0, 88, 60)
+	layer("WoodFloorB", "LeafyGrass", 110, 0, 60, 88)
+	-- The stream: sandy banks, a channel cut through the ground, water about a stud below the ground (water shows at
+	-- the top of its fill), a muddy bed.
+	layer("StreamBanks", "Sand", STREAM_X, 0, 16, 2040)
+	block("StreamChannel", "Air", v(STREAM_X, -4, 0), v(8, 8, 2040))
+	block("StreamWater", "Water", v(STREAM_X, -4.5, 0), v(8, 7, 2040)) -- -8 to -1
+	block("StreamBed", "Mud", v(STREAM_X, -10, 0), v(8, 4, 2040))
+	-- Paths, painted into the ground.
+	layer("LibraryPath", "Cobblestone", -35, 0, 18, 6)
+	layer("WoodPath", "Ground", 50, 0, 42, 5)
+	layer("PathEast", "Ground", 110, 0, 80, 5)
+	layer("PathToStone", "Ground", 112, 11, 5, 20)
+	layer("PathToThicket", "Ground", 110, -13, 5, 18)
+	layer("PathToRuins", "Ground", 168, 0, 12, 5)
+	-- Rolling hills around the edge of the play area, clear of every zone, path and the arena (tests check).
+	local hills = {
+		{ -40, -60 },
+		{ 20, -66 },
+		{ 80, -76 },
+		{ 140, -74 },
+		{ 205, -50 },
+		{ 245, 0 },
+		{ 205, 50 },
+		{ 140, 74 },
+		{ 85, 70 },
+		{ 0, 140 },
+		{ -60, 95 },
+		{ -105, 35 },
+		{ -105, -30 },
+	}
+	for i, hill in hills do
+		table.insert(fills, {
+			name = `Hill{i}`,
+			material = if i % 4 == 0 then "LeafyGrass" else "Grass",
+			shape = "Ball",
+			position = v(hill[1], HILL_DEPTH, hill[2]),
+			radius = HILL_RADIUS,
+		})
+		if i % 3 == 0 then
+			-- A rocky outcrop on some hills.
+			table.insert(fills, {
+				name = `HillRock{i}`,
+				material = "Rock",
+				shape = "Ball",
+				position = v(hill[1], HILL_DEPTH + HILL_RADIUS - 2, hill[2]),
+				radius = 4,
+			})
+		end
+	end
+	return fills
+end
+
+-- Generated art (A24) placed over the plain parts. Each `art` names a template model in ServerStorage/WorldArt
+-- (AssetRegistry key `World<art>`): pivot at the bottom center, front looking along -Z, nothing collides. The builder
+-- places it at `position` turned by `rotationY` (like Piece.rotationY) and hides the parts it `replaces` in that area;
+-- the hidden parts still collide, carry prompts and give light, so the game plays exactly the same. A template that
+-- isn't in the place yet is skipped and the plain parts stay visible.
+export type ArtSpot = {
+	art: string,
+	area: string,
+	position: Vec,
+	rotationY: number?,
+	replaces: { string }?,
+}
+
+local function artSpots(): { ArtSpot }
+	local spots: { ArtSpot } = {
+		{
+			art = "Fountain",
+			area = "Courtyard",
+			position = v(-16, 0, 0),
+			replaces = { "FountainBasin", "FountainWater", "FountainSpire", "FountainOrb" },
+		},
+		-- The gate's two pillars (the lintel and sign across the top stay as parts), fronts facing the courtyard.
+		{
+			art = "GatePillar",
+			area = "Courtyard",
+			position = v(28, 0, -5),
+			rotationY = 90,
+			replaces = { "GatePillarS" },
+		},
+		{
+			art = "GatePillar",
+			area = "Courtyard",
+			position = v(28, 0, 5),
+			rotationY = 90,
+			replaces = { "GatePillarN" },
+		},
+		{ art = "LibraryRoof", area = "Library", position = v(-56, 15, 0) },
+		{
+			art = "ReadingDesk",
+			area = "Library",
+			position = v(-59, 1, 0),
+			rotationY = 90,
+			replaces = { "ReadingDesk" },
+		},
+	}
+	for i, x in { 36, 48, 60 } do
+		for _, side in { "N", "S" } do
+			table.insert(spots, {
+				art = "LampPost",
+				area = "Courtyard",
+				position = v(x, 0, if side == "N" then 4 else -4),
+				replaces = { `PathLantern{side}{i}Post` },
+			})
+		end
+	end
+	table.insert(
+		spots,
+		{ art = "LampPost", area = "HollowmereWood", position = v(96, 0, 4), replaces = { "WoodLanternAPost" } }
+	)
+	table.insert(
+		spots,
+		{ art = "LampPost", area = "HollowmereWood", position = v(116, 0, -4), replaces = { "WoodLanternBPost" } }
+	)
+	-- Bookshelves face into the room: the back ones look east (toward the door), the side ones across the room. They
+	-- are 3 deep, so they stand a little further from the walls than the 2-deep parts they replace.
+	for i, z in { -6, 0, 6 } do
+		table.insert(spots, {
+			art = "Bookshelf",
+			area = "Library",
+			position = v(-66, 1, z),
+			rotationY = -90,
+			replaces = { `BackShelf{i}` },
+		})
+	end
+	for i, x in { -4, 4 } do
+		for _, side in { "S", "N" } do
+			table.insert(spots, {
+				art = "Bookshelf",
+				area = "Library",
+				position = v(-56 + x, 1, if side == "S" then -8 else 8),
+				rotationY = if side == "S" then 180 else 0,
+				replaces = { `SideShelf{i}{side}` },
+			})
+		end
+	end
+	return spots
+end
+
 local function deepFreeze(t: any): any
 	for _, value in t do
 		if type(value) == "table" and not table.isfrozen(value) then
@@ -701,5 +819,7 @@ end
 WorldBlueprint.Zones = deepFreeze(ZONES)
 WorldBlueprint.Npcs = deepFreeze(NPCS)
 WorldBlueprint.Areas = deepFreeze(areas)
+WorldBlueprint.Terrain = deepFreeze(terrain())
+WorldBlueprint.Art = deepFreeze(artSpots())
 
 return table.freeze(WorldBlueprint)

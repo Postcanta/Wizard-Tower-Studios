@@ -77,6 +77,57 @@ local ENTRIES: { Entry } = {
 		note = "Bramble ball block rig",
 	},
 
+	-- World art (A24): templates the world builder places over the plain parts (WorldBlueprint.Art). Each is a Model
+	-- pivoted at its bottom center, front along -Z, nothing collides. Missing ones leave the plain parts showing.
+	{
+		key = "WorldFountain",
+		kind = "Model",
+		path = "ServerStorage/WorldArt/Fountain",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = "Courtyard fountain, west of the spawn",
+	},
+	{
+		key = "WorldGatePillar",
+		kind = "Model",
+		path = "ServerStorage/WorldArt/GatePillar",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = "Carved stone pillar, used twice for the east gate to Hollowmere Wood",
+	},
+	{
+		key = "WorldLampPost",
+		kind = "Model",
+		path = "ServerStorage/WorldArt/LampPost",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = "Wooden post under each glowing lantern on the path to the wood",
+	},
+	{
+		key = "WorldBookshelf",
+		kind = "Model",
+		path = "ServerStorage/WorldArt/Bookshelf",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = "Library shelves full of books",
+	},
+	{
+		key = "WorldReadingDesk",
+		kind = "Model",
+		path = "ServerStorage/WorldArt/ReadingDesk",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = "Archivist Quill's desk with an open book",
+	},
+	{
+		key = "WorldLibraryRoof",
+		kind = "Model",
+		path = "ServerStorage/WorldArt/LibraryRoof",
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = "Pitched slate roof on top of the library",
+	},
+
 	-- Spell effects: one reusable template per school, tinted per spell (A10)
 	{
 		key = "VfxEmberProjectile",
