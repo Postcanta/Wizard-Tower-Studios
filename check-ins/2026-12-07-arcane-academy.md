@@ -172,6 +172,15 @@ the place. The game's Studio place is **Wizards**.
     12 Glimmer and a Hollow Shard, saved and unlocked after stopping. No errors from the game code. Your test
     save now has those, plus 1 win and 1 loss. I did not pick a school for you (that choice is permanent).
 
+- **U20 part 1, progress screens (branch `u/U20-progress-screens`, not merged yet):**
+  - A progress badge (level, Glimmer, XP bar), reward and level-up messages after battles, and the
+    reason shown when the server refuses something.
+  - A school picker that opens for players without a school. Tapping a school only selects it; it is saved
+    only after Confirm, because the choice is permanent. "Decide later" is allowed.
+  - A spellbook: build your deck from unlocked spells (with the deck rules shown) and equip items.
+  - Hidden during battles. Format clean, lint 0 errors and 0 warnings, 160 of 160 tests pass (5 new),
+    Rojo build OK. Not yet seen in Studio.
+
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
@@ -180,5 +189,5 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-P2, the adventure slice: G20 done; next T20 (rewards and world), U20 (school pick, spellbook)
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 waiting to merge; then a look in Studio on desktop and phones, T20 part 2 (talking to characters, places), U20 part 2 (quest screens)
 and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
