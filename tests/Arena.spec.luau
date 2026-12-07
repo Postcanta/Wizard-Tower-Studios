@@ -4,6 +4,7 @@ local ArenaLayout = require("../src/shared/Art/ArenaLayout")
 local AssetRegistry = require("../src/shared/Art/AssetRegistry")
 local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
+local HudLayout = require("../src/client/UI/HudLayout")
 local Palette = require("../src/shared/Art/Palette")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 
@@ -121,8 +122,8 @@ return function(T)
 	end)
 
 	T.test("A10: nothing tall stands between the battle camera and the fight", function()
-		-- Horizontal angle from the camera's view direction. The daises and enemy sit within about 22 degrees, so
-		-- anything taller than a dais that is nearer than the enemy must stay out past 28. Behind the enemy is scenery.
+		-- Horizontal angle from the camera's view direction. The daises and enemy sit within about 17 degrees, so
+		-- anything taller than a dais that is nearer than the enemy must stay out past 24. Behind the enemy is scenery.
 		local cam = ArenaLayout.Camera
 		local look = { x = cam.lookAt.x - cam.position.x, z = cam.lookAt.z - cam.position.z }
 		local function angleTo(p: ArenaBlueprint.Vec): number
@@ -132,14 +133,60 @@ return function(T)
 			return math.deg(math.acos(math.clamp(dot / len, -1, 1)))
 		end
 		for _, slot in ArenaLayout.Slots do
-			T.truthy(angleTo(slot.position) < 30, `{slot.team} {slot.slot} is in view`)
+			T.truthy(angleTo(slot.position) < 20, `{slot.team} {slot.slot} is in view`)
 		end
 		for _, piece in ArenaBlueprint.Arena do
 			local top = piece.position.y + (if piece.size then piece.size.y / 2 else (piece.height or 0) / 2)
 			local nearer = piece.position.z < (ArenaLayout.slot("Enemies", 1) :: any).position.z
 			if top > 2 and piece.transparency ~= 1 and nearer then
-				T.truthy(angleTo(piece.position) > 28, `{piece.name} is out of the camera's way`)
+				T.truthy(angleTo(piece.position) > 24, `{piece.name} is out of the camera's way`)
 			end
+		end
+	end)
+
+	T.test("A10 playtest: players stand above the cards and the enemy below the top bar", function()
+		-- Pinhole projection of the battle camera, compared with HudLayout on the HUD test screens. Found in the
+		-- first Studio playtest: the hand of cards covered the players.
+		local cam = ArenaLayout.Camera
+		local function v(p: { x: number, y: number, z: number }): { number }
+			return { p.x, p.y, p.z }
+		end
+		local function sub(a: { number }, b: { number }): { number }
+			return { a[1] - b[1], a[2] - b[2], a[3] - b[3] }
+		end
+		local function dot(a: { number }, b: { number }): number
+			return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+		end
+		local function cross(a: { number }, b: { number }): { number }
+			return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
+		end
+		local function unit(a: { number }): { number }
+			local l = math.sqrt(dot(a, a))
+			return { a[1] / l, a[2] / l, a[3] / l }
+		end
+		local from = v(cam.position)
+		local forward = unit(sub(v(cam.lookAt), from))
+		local right = unit(cross(forward, { 0, 1, 0 }))
+		local up = cross(right, forward)
+		local function screenY(point: { number }, h: number): number
+			local d = sub(point, from)
+			return h / 2 - dot(d, up) / dot(d, forward) / math.tan(math.rad(cam.fieldOfView / 2)) * h / 2
+		end
+
+		local enemy = (ArenaLayout.slot("Enemies", 1) :: any).position
+		for _, screen in { { 667, 375 }, { 844, 390 }, { 1024, 768 }, { 1280, 720 }, { 1920, 1080 }, { 1171, 576 } } do
+			local w, h = screen[1], screen[2]
+			local layout = HudLayout.compute(w, h, { left = 0, top = 58, right = 0, bottom = 0 }, 2, 1)
+			for _, slot in ArenaLayout.Slots do
+				if slot.team == "Players" then
+					local feet = screenY({ slot.position.x, ArenaBlueprint.DaisHeight, slot.position.z }, h)
+					T.truthy(feet < layout.hand.y - 6, `{w}x{h}: player {slot.slot} feet ({feet}) above the cards`)
+				end
+			end
+			-- Enemy's head, with room under the top bar for the battle log.
+			local head = screenY({ enemy.x, 9, enemy.z }, h)
+			local limit = layout.topBar.y + layout.topBar.h + 0.08 * h
+			T.truthy(head > limit, `{w}x{h}: enemy head ({head}) below the top bar and log`)
 		end
 	end)
 

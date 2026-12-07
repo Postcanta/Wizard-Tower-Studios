@@ -144,6 +144,8 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 			hud.handlers.onTarget(id)
 		end
 	end)
+	-- Names make the HUD readable in the Explorer and reachable by automated playtests.
+	name.Name, bar.Name, fill.Name, health.Name, status.Name = "Name", "HealthBar", "HealthFill", "Health", "Status"
 	return { button = button, name = name, fill = fill, health = health, status = status, stroke = stroke }
 end
 
@@ -202,6 +204,8 @@ local function makeCard(hud: Hud, index: number): CardUi
 			hud.handlers.onCard(id)
 		end
 	end)
+	button.Name = `Card{index}`
+	name.Name, cost.Name, text.Name, stripe.Name = "Name", "Cost", "Description", "Stripe"
 	return { button = button, name = name, cost = cost, text = text, stripe = stripe, stroke = stroke }
 end
 
@@ -262,6 +266,9 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		compact = false,
 	}
 	corner(6).Parent = hud.topBar
+	root.Name = "Root"
+	hud.topBar.Name, hud.hint.Name, hud.log.Name = "TopBar", "Hint", "Log"
+	hud.pass.Name, hud.banner.Name = "PassButton", "Banner"
 	hud.bannerText = label({
 		Parent = hud.banner,
 		Position = UDim2.fromOffset(0, 16),
@@ -283,6 +290,8 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		BackgroundColor3 = color("Gold"),
 		ZIndex = 6,
 	}, { corner(10) })
+
+	hud.bannerText.Name, hud.rematch.Name = "BannerText", "RematchButton"
 
 	hud.pass.Activated:Connect(function()
 		handlers.onPass()
@@ -318,20 +327,21 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	for index, card in hud.cards do
 		place(card.button, layout.cards[index])
 	end
-	local function rows(list: { RowUi }, rects: { HudLayout.Rect })
+	local function rows(list: { RowUi }, rects: { HudLayout.Rect }, prefix: string)
 		while #list < #rects do
 			table.insert(list, makeRow(hud, hud.root))
 		end
 		for index, row in list do
 			local rect = rects[index]
+			row.button.Name = `{prefix}{index}`
 			row.button.Visible = rect ~= nil
 			if rect then
 				place(row.button, rect)
 			end
 		end
 	end
-	rows(hud.party, layout.partyRows)
-	rows(hud.enemies, layout.enemyRows)
+	rows(hud.party, layout.partyRows, "PartyRow")
+	rows(hud.enemies, layout.enemyRows, "EnemyRow")
 end
 
 local function drawRow(hud: Hud, row: RowUi, data: any)
