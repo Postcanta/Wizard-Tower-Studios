@@ -33,7 +33,7 @@ Folders get created when the first file needs them.
 | `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
 | `src/shared/Progression/` (levels, unlocks, deck rules, currency, profile format), `src/server/Data/` and `src/server/DataServer.server.luau` (saves) | G |
 | `src/client/Presentation/` (VFX/audio playback), `src/shared/Art/` (palette, layout, arena blueprint, effect plan, asset registry), `tools/studio/` (Studio build scripts) | A |
-| `src/client/UI/` (HUD, hand, targeting) | U |
+| `src/client/UI/` (HUD, hand, targeting, progress screens: school picker, progress badge, spellbook), `src/client/ProgressClient.client.luau` | U |
 | `tests/` | whoever owns the code under test |
 
 ## Studio / Rojo boundary
