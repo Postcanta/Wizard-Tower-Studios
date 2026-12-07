@@ -13,7 +13,7 @@ the place. The game's Studio place is **Wizards**.
 ## Where it stands
 - **P0, setup: all five tasks built and merged** (T00, T01, G00, A00, U00). Live Rojo sync into Wizards works
   (tested today).
-- **P1, combat vertical slice: started.**
+- **P1, combat vertical slice: done and approved by you** (after the ALL11 phone and disconnect tests).
   - T10, the battle state machine: built and merged.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
   - T11, connecting battles to players: built and merged. Works in a Studio playtest.
