@@ -1,13 +1,17 @@
 --!strict
--- Runs all unit tests: `lune run tests/run`. Add new spec files to the list below.
+-- Runs all unit tests from the repo root: `lune run tests/run`. Add new spec files to the list below.
 
 local process = require("@lune/process")
+local GameShim = require("./lib/GameShim")
 local TestKit = require("./lib/TestKit")
+
+GameShim.build()
 
 require("./CombatValidation.spec")(TestKit)
 require("./CombatFixtures.spec")(TestKit)
 require("./SpellConfig.spec")(TestKit)
 require("./Art.spec")(TestKit)
 require("./HudLayout.spec")(TestKit)
+require("./Battle.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

@@ -35,6 +35,7 @@ export type RematchIntent = {
 }
 export type ClientRequest = ActionIntent | RematchIntent
 
+-- Why a request was refused. Shape reasons come from CombatValidation; battle reasons from the server battle (T10).
 export type RejectReason =
 	"NotATable"
 	| "BadKind"
@@ -44,6 +45,23 @@ export type RejectReason =
 	| "BadRound"
 	| "BadCardId"
 	| "BadTargetId"
+	| "NotInBattle"
+	| "WrongBattle"
+	| "WrongPhase"
+	| "WrongRound"
+	| "AlreadyActed"
+	| "Defeated"
+	| "RateLimited"
+	| "NotInHand"
+	| "NotEnoughEnergy"
+	| "BadTarget"
+
+-- Server -> the requesting player only, when a request is refused.
+export type RejectionNotice = {
+	protocolVersion: number,
+	battleId: BattleId?, -- nil when the payload had no usable battle id
+	reason: RejectReason,
+}
 
 export type StatusEffect = {
 	kind: StatusKind,
@@ -144,6 +162,7 @@ CombatTypes.Remotes = table.freeze({
 	Snapshot = "Combat_Snapshot", -- server -> participants: BattleSnapshot
 	PrivateHand = "Combat_PrivateHand", -- server -> owner: PrivateHandSnapshot
 	Presentation = "Combat_Presentation", -- server -> participants: PresentationBatch
+	Rejected = "Combat_Rejected", -- server -> requester: RejectionNotice
 })
 
 CombatTypes.Limits = table.freeze({

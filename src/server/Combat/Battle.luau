@@ -1,0 +1,601 @@
+--!strict
+-- Battle state machine (T10). Owner: T. Pure Luau: no Instances or services, so it runs in tests.
+--
+-- Lifecycle: Idle > Setup > Planning > Resolve > EndRound > (Planning | Finished) > Cleanup
+--   * Planning lasts until every connected, living player has an accepted action, or the deadline passes.
+--     Players with no action (timed out or disconnected) pass.
+--   * Resolve runs players in slot order, then enemies in slot order. A participant defeated earlier in the round
+--     does not act. Resolution stops as soon as one side is wiped out.
+--   * EndRound applies end-of-round effects (burns), then decides Victory / Defeat / next round.
+--   * Finished waits for every connected player to ask for a rematch (then restarts) or for the rematch window to
+--     close (then cleans up).
+--
+-- Gameplay (decks, energy, spell effects, enemy AI) comes from a Rules object (G10), so this module only owns
+-- order, timing, validation of who may act, and what gets sent to whom. Time and randomness are injected.
+-- T11 wires the callbacks to RemoteEvents and calls Battle.tick from a heartbeat.
+
+local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+
+type ActionIntent = CombatTypes.ActionIntent
+type CastIntent = CombatTypes.CastIntent
+type ClientRequest = CombatTypes.ClientRequest
+type RejectReason = CombatTypes.RejectReason
+type PresentationEvent = CombatTypes.PresentationEvent
+type BattleSnapshot = CombatTypes.BattleSnapshot
+type PrivateHandSnapshot = CombatTypes.PrivateHandSnapshot
+type PresentationBatch = CombatTypes.PresentationBatch
+type Phase = CombatTypes.Phase
+type Team = CombatTypes.Team
+type Outcome = CombatTypes.Outcome
+
+export type Card = { cardId: string, spellId: string }
+export type Burn = { damagePerTurn: number, turnsLeft: number }
+
+-- Server-side participant state. Only Battle.snapshot / Battle.privateHand decide what leaves the server.
+export type Participant = {
+	id: string,
+	kind: CombatTypes.ParticipantKind,
+	team: Team,
+	slot: number,
+	displayName: string,
+	userId: number?,
+	health: number,
+	maxHealth: number,
+	energy: number,
+	shield: number,
+	burns: { Burn },
+	deck: { Card },
+	hand: { Card },
+	discard: { Card },
+	connected: boolean,
+	defeated: boolean, -- Defeated event already sent
+	actions: { ActionIntent }, -- accepted this round (players: at most one)
+	requestTimes: { number },
+	wantsRematch: boolean,
+}
+
+export type Rules = {
+	-- Fresh battle (also on rematch): set health, energy, decks and hands. Shields, burns and piles start empty.
+	setup: (battle: Battle) -> (),
+	-- Start of each round: energy gain, draws. Returns events to show.
+	startRound: (battle: Battle) -> { PresentationEvent },
+	-- Can this caster cast this card at this target right now? nil = yes.
+	checkCast: (battle: Battle, caster: Participant, intent: CastIntent) -> RejectReason?,
+	-- Enemy AI: the enemy's actions for this round, in order.
+	chooseEnemyActions: (battle: Battle, enemy: Participant) -> { ActionIntent },
+	-- Apply one cast (pay energy, move the card, apply effects). Must cope with a target defeated earlier this
+	-- round (retarget or skip).
+	resolveCast: (battle: Battle, caster: Participant, intent: CastIntent) -> { PresentationEvent },
+	-- End of round: burns tick, statuses expire.
+	endRound: (battle: Battle) -> { PresentationEvent },
+	cardCost: (spellId: string) -> number,
+}
+
+export type Callbacks = {
+	snapshot: (snapshot: BattleSnapshot) -> (), -- to every player in the battle
+	hand: (participantId: string, hand: PrivateHandSnapshot) -> (), -- to that player only
+	presentation: (batch: PresentationBatch) -> (), -- to every player in the battle
+	finished: ((outcome: Outcome) -> ())?, -- rewards hook (P2)
+	cleanup: (() -> ())?, -- free the arena, return players to the world
+}
+
+export type PlayerSpec = { id: string, userId: number?, displayName: string }
+export type EnemySpec = { id: string, displayName: string }
+
+export type Config = {
+	battleId: string,
+	players: { PlayerSpec },
+	enemies: { EnemySpec },
+	rules: Rules,
+	callbacks: Callbacks,
+	clock: () -> number, -- seconds; use server time so deadlines mean the same on clients
+	rng: ((min: number, max: number) -> number)?, -- inclusive integer; defaults to math.random
+	planningSeconds: number?,
+	rematchSeconds: number?,
+	maxRounds: number?,
+	rateLimitCount: number?, -- requests allowed per player per rateLimitWindow seconds
+	rateLimitWindow: number?,
+}
+
+export type Battle = {
+	id: string,
+	phase: Phase,
+	round: number,
+	deadline: number?,
+	outcome: Outcome?,
+	seq: number,
+	order: { Participant }, -- players by slot, then enemies by slot
+	byId: { [string]: Participant },
+	rules: Rules,
+	callbacks: Callbacks,
+	clock: () -> number,
+	rng: (min: number, max: number) -> number,
+	planningSeconds: number,
+	rematchSeconds: number,
+	maxRounds: number,
+	rateLimitCount: number,
+	rateLimitWindow: number,
+	usedCardIds: { [string]: boolean },
+}
+
+local Battle = {}
+
+Battle.DefaultRematchSeconds = 60
+Battle.DefaultRateLimitCount = 6
+Battle.DefaultRateLimitWindow = 2
+
+local function newParticipant(
+	id: string,
+	kind: CombatTypes.ParticipantKind,
+	team: Team,
+	slot: number,
+	displayName: string,
+	userId: number?
+): Participant
+	return {
+		id = id,
+		kind = kind,
+		team = team,
+		slot = slot,
+		displayName = displayName,
+		userId = userId,
+		health = 0,
+		maxHealth = 0,
+		energy = 0,
+		shield = 0,
+		burns = {},
+		deck = {},
+		hand = {},
+		discard = {},
+		connected = true,
+		defeated = false,
+		actions = {},
+		requestTimes = {},
+		wantsRematch = false,
+	}
+end
+
+function Battle.new(config: Config): Battle
+	assert(#config.players >= 1 and #config.players <= BattleRules.MaxPlayers, "player count out of range")
+	assert(#config.enemies >= 1, "a battle needs an enemy")
+	local battle: Battle = {
+		id = config.battleId,
+		phase = "Idle",
+		round = 0,
+		deadline = nil,
+		outcome = nil,
+		seq = 0,
+		order = {},
+		byId = {},
+		rules = config.rules,
+		callbacks = config.callbacks,
+		clock = config.clock,
+		rng = config.rng or math.random,
+		planningSeconds = config.planningSeconds or BattleRules.PlanningSeconds,
+		rematchSeconds = config.rematchSeconds or Battle.DefaultRematchSeconds,
+		maxRounds = config.maxRounds or BattleRules.MaxRounds,
+		rateLimitCount = config.rateLimitCount or Battle.DefaultRateLimitCount,
+		rateLimitWindow = config.rateLimitWindow or Battle.DefaultRateLimitWindow,
+		usedCardIds = {},
+	}
+	local function add(participant: Participant)
+		assert(not battle.byId[participant.id], `duplicate participant id {participant.id}`)
+		battle.byId[participant.id] = participant
+		table.insert(battle.order, participant)
+	end
+	for slot, spec in config.players do
+		add(newParticipant(spec.id, "Player", "Players", slot, spec.displayName, spec.userId))
+	end
+	for slot, spec in config.enemies do
+		add(newParticipant(spec.id, "Enemy", "Enemies", slot, spec.displayName, nil))
+	end
+	return battle
+end
+
+-- Helpers for Rules ---------------------------------------------------------------------------------------------
+
+function Battle.participant(battle: Battle, id: string): Participant?
+	return battle.byId[id]
+end
+
+function Battle.living(battle: Battle, team: Team): { Participant }
+	local result = {}
+	for _, p in battle.order do
+		if p.team == team and p.health > 0 then
+			table.insert(result, p)
+		end
+	end
+	return result
+end
+
+function Battle.randomInt(battle: Battle, min: number, max: number): number
+	return battle.rng(min, max)
+end
+
+-- Random, unique card id. Never derived from deck position, so ids reveal nothing about order.
+function Battle.newCardId(battle: Battle): string
+	for _ = 1, 100 do
+		local id = string.format("c-%06x", battle.rng(0, 0xFFFFFF))
+		if not battle.usedCardIds[id] then
+			battle.usedCardIds[id] = true
+			return id
+		end
+	end
+	error("could not make a unique card id")
+end
+
+-- Outgoing state ------------------------------------------------------------------------------------------------
+
+local function nextSeq(battle: Battle): number
+	battle.seq += 1
+	return battle.seq
+end
+
+function Battle.snapshot(battle: Battle): BattleSnapshot
+	local participants = {}
+	for _, p in battle.order do
+		local statuses: { CombatTypes.StatusEffect } = {}
+		if p.shield > 0 then
+			table.insert(statuses, { kind = "Shield", amount = p.shield })
+		end
+		for _, burn in p.burns do
+			table.insert(statuses, { kind = "Burn", amount = burn.damagePerTurn, turnsLeft = burn.turnsLeft })
+		end
+		table.insert(participants, {
+			id = p.id,
+			kind = p.kind,
+			team = p.team,
+			slot = p.slot,
+			displayName = p.displayName,
+			health = p.health,
+			maxHealth = p.maxHealth,
+			energy = p.energy,
+			statuses = statuses,
+			handCount = #p.hand,
+			deckCount = #p.deck,
+			discardCount = #p.discard,
+			hasActed = battle.phase == "Planning" and p.kind == "Player" and #p.actions > 0,
+			connected = p.connected,
+		})
+	end
+	return {
+		protocolVersion = CombatTypes.ProtocolVersion,
+		seq = nextSeq(battle),
+		battleId = battle.id,
+		phase = battle.phase,
+		round = battle.round,
+		phaseDeadline = battle.deadline,
+		participants = participants,
+		outcome = battle.outcome,
+	}
+end
+
+function Battle.privateHand(battle: Battle, participantId: string): PrivateHandSnapshot
+	local p = battle.byId[participantId]
+	assert(p and p.kind == "Player", "private hands exist only for players")
+	local cards = {}
+	for _, card in p.hand do
+		local cost = battle.rules.cardCost(card.spellId)
+		table.insert(cards, {
+			cardId = card.cardId,
+			spellId = card.spellId,
+			energyCost = cost,
+			playable = cost <= p.energy,
+		})
+	end
+	return {
+		protocolVersion = CombatTypes.ProtocolVersion,
+		seq = nextSeq(battle),
+		battleId = battle.id,
+		participantId = p.id,
+		round = battle.round,
+		cards = cards,
+	}
+end
+
+local function broadcastState(battle: Battle)
+	battle.callbacks.snapshot(Battle.snapshot(battle))
+	for _, p in battle.order do
+		if p.kind == "Player" and p.connected then
+			battle.callbacks.hand(p.id, Battle.privateHand(battle, p.id))
+		end
+	end
+end
+
+local function sendEvents(battle: Battle, events: { PresentationEvent })
+	if #events > 0 then
+		battle.callbacks.presentation({
+			protocolVersion = CombatTypes.ProtocolVersion,
+			seq = nextSeq(battle),
+			battleId = battle.id,
+			round = battle.round,
+			events = events,
+		})
+	end
+end
+
+local function append(target: { PresentationEvent }, source: { PresentationEvent })
+	for _, event in source do
+		table.insert(target, event)
+	end
+end
+
+-- Flow ----------------------------------------------------------------------------------------------------------
+
+local function connectedPlayers(battle: Battle): { Participant }
+	local result = {}
+	for _, p in battle.order do
+		if p.kind == "Player" and p.connected then
+			table.insert(result, p)
+		end
+	end
+	return result
+end
+
+local function cleanup(battle: Battle)
+	if battle.phase == "Cleanup" then
+		return
+	end
+	battle.phase = "Cleanup"
+	battle.deadline = nil
+	local onCleanup = battle.callbacks.cleanup
+	if onCleanup then
+		onCleanup()
+	end
+end
+
+local function decideOutcome(battle: Battle): Outcome?
+	if #Battle.living(battle, "Enemies") == 0 then
+		return "Victory"
+	elseif #Battle.living(battle, "Players") == 0 then
+		return "Defeat"
+	end
+	return nil
+end
+
+local function markDefeats(battle: Battle, events: { PresentationEvent })
+	for _, p in battle.order do
+		if p.health <= 0 and not p.defeated then
+			p.defeated = true
+			p.health = 0
+			table.insert(events, { kind = "Defeated", participantId = p.id })
+		end
+	end
+end
+
+local function startPlanning(battle: Battle)
+	battle.round += 1
+	for _, p in battle.order do
+		table.clear(p.actions)
+	end
+	battle.phase = "Planning"
+	battle.deadline = battle.clock() + battle.planningSeconds
+	local events: { PresentationEvent } =
+		{ { kind = "PhaseChanged", phase = "Planning", round = battle.round, deadline = battle.deadline } }
+	append(events, battle.rules.startRound(battle))
+	sendEvents(battle, events)
+	broadcastState(battle)
+end
+
+local function finish(battle: Battle, outcome: Outcome, events: { PresentationEvent })
+	battle.phase = "Finished"
+	battle.outcome = outcome
+	battle.deadline = battle.clock() + battle.rematchSeconds
+	for _, p in battle.order do
+		p.wantsRematch = false
+		table.clear(p.actions)
+	end
+	table.insert(events, { kind = "BattleEnded", outcome = outcome })
+	sendEvents(battle, events)
+	broadcastState(battle)
+	local onFinished = battle.callbacks.finished
+	if onFinished then
+		onFinished(outcome)
+	end
+end
+
+local function resolve(battle: Battle)
+	battle.phase = "Resolve"
+	battle.deadline = nil
+	local events: { PresentationEvent } = { { kind = "PhaseChanged", phase = "Resolve", round = battle.round } }
+
+	-- Players who never acted pass; enemies choose now, after players have locked in.
+	for _, p in battle.order do
+		if p.health > 0 and #p.actions == 0 then
+			if p.kind == "Player" then
+				table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
+			else
+				p.actions = battle.rules.chooseEnemyActions(battle, p)
+			end
+		end
+	end
+
+	local outcome: Outcome? = nil
+	for _, actor in battle.order do
+		for _, action in actor.actions do
+			if outcome or actor.health <= 0 then
+				break
+			end
+			if action.kind == "Pass" then
+				table.insert(events, { kind = "Passed", participantId = actor.id })
+			else
+				append(events, battle.rules.resolveCast(battle, actor, action))
+			end
+			markDefeats(battle, events)
+			outcome = decideOutcome(battle)
+		end
+	end
+
+	battle.phase = "EndRound"
+	table.insert(events, { kind = "PhaseChanged", phase = "EndRound", round = battle.round })
+	if not outcome then
+		append(events, battle.rules.endRound(battle))
+		markDefeats(battle, events)
+		outcome = decideOutcome(battle)
+	end
+	if not outcome and battle.round >= battle.maxRounds then
+		outcome = "Defeat"
+	end
+
+	if outcome then
+		finish(battle, outcome, events)
+	else
+		sendEvents(battle, events)
+		startPlanning(battle)
+	end
+end
+
+-- Resolve as soon as every connected, living player has acted.
+local function resolveIfReady(battle: Battle)
+	if battle.phase ~= "Planning" then
+		return
+	end
+	for _, p in battle.order do
+		if p.kind == "Player" and p.health > 0 and p.connected and #p.actions == 0 then
+			return
+		end
+	end
+	resolve(battle)
+end
+
+local function restart(battle: Battle)
+	battle.outcome = nil
+	battle.round = 0
+	table.clear(battle.usedCardIds)
+	for _, p in battle.order do
+		p.shield = 0
+		p.energy = 0
+		p.defeated = false
+		p.wantsRematch = false
+		table.clear(p.burns)
+		table.clear(p.deck)
+		table.clear(p.hand)
+		table.clear(p.discard)
+		table.clear(p.actions)
+	end
+	battle.phase = "Setup"
+	battle.rules.setup(battle)
+	startPlanning(battle)
+end
+
+-- Public API ----------------------------------------------------------------------------------------------------
+
+function Battle.start(battle: Battle)
+	assert(battle.phase == "Idle", "battle already started")
+	battle.phase = "Setup"
+	battle.rules.setup(battle)
+	startPlanning(battle)
+end
+
+-- A request from a player, already shape-checked by CombatValidation. Returns nil if accepted, else the reason.
+function Battle.submit(battle: Battle, participantId: string, request: ClientRequest): RejectReason?
+	local p = battle.byId[participantId]
+	if not p or p.kind ~= "Player" then
+		return "NotInBattle"
+	end
+
+	local now = battle.clock()
+	local times = p.requestTimes
+	while #times > 0 and now - times[1] >= battle.rateLimitWindow do
+		table.remove(times, 1)
+	end
+	if #times >= battle.rateLimitCount then
+		return "RateLimited"
+	end
+	table.insert(times, now)
+
+	if request.battleId ~= battle.id then
+		return "WrongBattle"
+	end
+
+	if request.kind == "Rematch" then
+		if battle.phase ~= "Finished" then
+			return "WrongPhase"
+		end
+		p.wantsRematch = true
+		for _, other in connectedPlayers(battle) do
+			if not other.wantsRematch then
+				battle.callbacks.snapshot(Battle.snapshot(battle))
+				return nil
+			end
+		end
+		restart(battle)
+		return nil
+	end
+
+	if battle.phase ~= "Planning" then
+		return "WrongPhase"
+	end
+	if request.round ~= battle.round then
+		return "WrongRound"
+	end
+	if p.health <= 0 then
+		return "Defeated"
+	end
+	if #p.actions > 0 then
+		return "AlreadyActed"
+	end
+	if request.kind == "Cast" then
+		local reason = battle.rules.checkCast(battle, p, request)
+		if reason then
+			return reason
+		end
+	end
+
+	table.insert(p.actions, request)
+	battle.callbacks.snapshot(Battle.snapshot(battle))
+	resolveIfReady(battle)
+	return nil
+end
+
+-- Call regularly (e.g. every heartbeat). Handles planning timeouts and the rematch window.
+function Battle.tick(battle: Battle)
+	local deadline = battle.deadline
+	if not deadline or battle.clock() < deadline then
+		return
+	end
+	if battle.phase == "Planning" then
+		resolve(battle)
+	elseif battle.phase == "Finished" then
+		cleanup(battle)
+	end
+end
+
+-- Player left or rejoined. Disconnected players pass; if nobody is left, the battle ends.
+function Battle.setConnected(battle: Battle, participantId: string, connected: boolean)
+	local p = battle.byId[participantId]
+	if not p or p.kind ~= "Player" or p.connected == connected or battle.phase == "Cleanup" then
+		return
+	end
+	p.connected = connected
+	if #connectedPlayers(battle) == 0 then
+		cleanup(battle)
+		return
+	end
+	if connected then
+		battle.callbacks.snapshot(Battle.snapshot(battle))
+		battle.callbacks.hand(p.id, Battle.privateHand(battle, p.id))
+		return
+	end
+	battle.callbacks.snapshot(Battle.snapshot(battle))
+	if battle.phase == "Planning" then
+		resolveIfReady(battle)
+	elseif battle.phase == "Finished" then
+		-- The leaver no longer blocks a rematch the others already asked for.
+		local everyone = true
+		for _, other in connectedPlayers(battle) do
+			everyone = everyone and other.wantsRematch
+		end
+		if everyone then
+			restart(battle)
+		end
+	end
+end
+
+-- End the battle now (server shutdown, admin, arena reset).
+function Battle.destroy(battle: Battle)
+	cleanup(battle)
+end
+
+return table.freeze(Battle)
