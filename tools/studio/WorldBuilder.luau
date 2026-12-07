@@ -123,6 +123,9 @@ return function(data: Data): string
 		local area = world:FindFirstChild(spot.area)
 		if template and template:IsA("Model") and area then
 			local copy = template:Clone()
+			if spot.scale and spot.scale ~= 1 then
+				copy:ScaleTo(spot.scale) -- about the pivot, the bottom center
+			end
 			copy:PivotTo(
 				CFrame.new(spot.position.x, spot.position.y, spot.position.z)
 					* CFrame.Angles(0, math.rad(spot.rotationY or 0), 0)

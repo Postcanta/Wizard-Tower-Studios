@@ -191,6 +191,31 @@ local ENTRIES: { Entry } = {
 	{ key = "CardArtTempest", kind = "Image", status = "Needed", note = "School emblem for Tempest cards" },
 }
 
+-- World art for Hollowmere Wood and the Sunken Ruins (A24 stage 3): same rules as the World entries above.
+for _, art in
+	{
+		{ "TreeOak", "Broad oak, every other tree in the wood" },
+		{ "TreeBirch", "Pale birch with glowing blossoms, the other trees in the wood" },
+		{ "SentinelStone", "Rune-carved standing stone where Hollow Sentinel battles start" },
+		{ "ThicketStump", "Bramble-wrapped stump where Thornling battles start" },
+		{ "BrambleBush", "Thorny bushes around the Thornling Thicket" },
+		{ "Mushrooms", "Glowing mushrooms dotted around the wood (decoration)" },
+		{ "RuinColumn", "Tall broken column in the ruins" },
+		{ "RuinStump", "Short broken column in the ruins" },
+		{ "FallenColumn", "Column lying broken on the ruins' floor" },
+		{ "CarvedSlab", "Stone slab with the glowing carvings" },
+	}
+do
+	table.insert(ENTRIES, {
+		key = `World{art[1]}`,
+		kind = "Model",
+		path = `ServerStorage/WorldArt/{art[1]}`,
+		status = "Final",
+		source = "Generated with Roblox Studio mesh generation (A24)",
+		note = art[2],
+	})
+end
+
 local byKey: { [string]: Entry } = {}
 for _, entry in ENTRIES do
 	byKey[entry.key] = table.freeze(entry)
