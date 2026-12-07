@@ -86,8 +86,15 @@ the place. The game's Studio place is **Wizards**.
   - The battle ended in a defeat in round 5, partly because the first rounds ran out of time while the test
     clicks were being lined up. After the rematch window the camera, walking and the HUD went back to normal.
   - No errors from the game code. Errors in the Output came from another plugin (Building Tools).
-  - Small things to fix later: on wide screens the Battle Gate shows at the right edge of the battle view; the
-    cards cover the player daises; HUD parts have no names, which makes automated testing harder.
+  - Three small things found: on wide screens the Battle Gate showed at the edge of the battle view; the cards
+    covered the player daises; HUD parts had no names, which made automated testing harder.
+- **Playtest fixes (waiting for review, branch `a/A10-playtest-fixes`, commit `5ab115d`):**
+  - New battle camera, a little further back and lower: the players now stand above the cards and the enemy
+    below the top bar. A test checks this on six screen sizes, from a small phone to a big monitor.
+  - The Battle Gate is hidden on your screen during a battle and comes back afterwards.
+  - HUD parts have names (Card1, EnemyRow1, PassButton, ...).
+  - Checked in a second playtest in Wizards: all three fixes work, no game errors. Format and lint clean,
+    110 of 110 tests pass, Rojo build succeeds.
 
 ## Waiting on a person
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
@@ -96,5 +103,6 @@ the place. The game's Studio place is **Wizards**.
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-More test battles (ALL11): two players, and on a phone screen. Then the P1 review with you before P2 (the
+Review and merge the playtest fixes. Then more test battles (ALL11): two players, and on a phone screen. Then the
+P1 review with you before P2 (the
 adventure slice).
