@@ -130,6 +130,67 @@ return function(T)
 		T.equal(store.records[ProfileStore.key(7)].data.currency, 25, "written")
 	end)
 
+	T.test("shutdown waits for a leave-save still under way (G20 playtest: lock left behind)", function()
+		local store = ProfileStore.memoryStore()
+		local pause = false
+		local update = store.update
+		store.update = function(key, transform)
+			if pause then
+				pause = false
+				coroutine.yield() -- the DataStore call is still in flight
+			end
+			return update(key, transform)
+		end
+		local leaving: thread
+		local waits = 0
+		local ps = ProfileStore.new({
+			store = store,
+			jobId = "A",
+			clock = function()
+				return 100
+			end,
+			wait = function()
+				waits += 1
+				if coroutine.status(leaving) == "suspended" then
+					coroutine.resume(leaving)
+				end
+			end,
+		})
+		ProfileStore.load(ps, 1)
+		pause = true
+		leaving = coroutine.create(function()
+			ProfileStore.release(ps, 1) -- PlayerRemoving, on its own thread
+		end)
+		coroutine.resume(leaving)
+		T.equal(store.records[ProfileStore.key(1)].session.jobId, "A", "save still in flight")
+		ProfileStore.releaseAll(ps) -- BindToClose
+		T.truthy(waits > 0, "shutdown waited")
+		T.equal(store.records[ProfileStore.key(1)].session, nil, "lock released before close")
+		T.equal(next(ps.saving), nil, "nothing left saving")
+	end)
+
+	T.test("a lock the server is allowed to take over (Studio playtest leftovers) loads at once", function()
+		local store = ProfileStore.memoryStore()
+		store.records[ProfileStore.key(7)] =
+			{ data = { version = 1, level = 3 }, session = { jobId = "studio-old", time = 99 } }
+		local ps = ProfileStore.new({
+			store = store,
+			jobId = "studio-new",
+			clock = function()
+				return 100
+			end,
+			wait = function() end,
+			canTakeOver = function(lock)
+				return string.sub(lock.jobId, 1, 7) == "studio-"
+			end,
+		})
+		local session = ProfileStore.load(ps, 7)
+		T.equal(session and session.data.level, 3, "loaded")
+		T.equal(store.records[ProfileStore.key(7)].session.jobId, "studio-new", "lock moved")
+		store.records[ProfileStore.key(8)] = { data = { version = 1 }, session = { jobId = "live-server", time = 99 } }
+		T.equal((ProfileStore.load(ps, 8)), nil, "a live server lock is still respected")
+	end)
+
 	T.test("server shutdown saves and releases everyone", function()
 		local store = ProfileStore.memoryStore()
 		local ps = server(store, "A", { now = 100 })

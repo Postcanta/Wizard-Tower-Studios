@@ -28,6 +28,10 @@ export type Options = {
 	lockTimeout: number?, -- seconds; default 600
 	attempts: number?, -- tries before giving up on a load; default 5
 	retryDelay: number?, -- seconds between tries; default 3
+	-- Locks this server may take over at once even if they are recent. PlayerData uses it in Studio, where a lock
+	-- left by an earlier playtest server is always dead.
+	canTakeOver: ((lock: { jobId: string, time: number }) -> boolean)?,
+	closeTimeout: number?, -- seconds releaseAll waits for saves already under way; default 25
 }
 
 export type Session = {
@@ -45,7 +49,10 @@ export type ProfileStore = {
 	lockTimeout: number,
 	attempts: number,
 	retryDelay: number,
+	canTakeOver: ((lock: { jobId: string, time: number }) -> boolean)?,
+	closeTimeout: number,
 	sessions: { [number]: Session },
+	saving: { [number]: boolean }, -- releases whose final save is still running
 }
 
 export type LoadError = "Locked" | "NewerVersion" | "Corrupt" | "StoreError"
@@ -65,7 +72,10 @@ function ProfileStore.new(options: Options): ProfileStore
 		lockTimeout = options.lockTimeout or 600,
 		attempts = options.attempts or 5,
 		retryDelay = options.retryDelay or 3,
+		canTakeOver = options.canTakeOver,
+		closeTimeout = options.closeTimeout or 25,
 		sessions = {},
+		saving = {},
 	}
 end
 
@@ -75,6 +85,7 @@ local function lockedByOther(ps: ProfileStore, record: any): boolean
 		and session.jobId ~= ps.jobId
 		and type(session.time) == "number"
 		and ps.clock() - session.time < ps.lockTimeout
+		and not (ps.canTakeOver and ps.canTakeOver(session))
 end
 
 -- Loads a profile and takes its lock. Returns the session, or nil and why it could not load.
@@ -152,7 +163,9 @@ function ProfileStore.release(ps: ProfileStore, userId: number): boolean
 		return false
 	end
 	ps.sessions[userId] = nil
+	ps.saving[userId] = true
 	local saved = ProfileStore.save(ps, session, true)
+	ps.saving[userId] = nil
 	session.released = true
 	return saved
 end
@@ -164,10 +177,17 @@ function ProfileStore.saveAll(ps: ProfileStore)
 	end
 end
 
--- Server shutting down.
+-- Server shutting down. Saves everyone still here, then waits (up to closeTimeout) for saves already under way:
+-- players who left just before shutdown are released on their own threads, and the server must not close
+-- before those finish, or their lock stays behind and blocks their next join (found in the G20 playtest).
 function ProfileStore.releaseAll(ps: ProfileStore)
 	for userId in table.clone(ps.sessions) do
 		ProfileStore.release(ps, userId)
+	end
+	local waited = 0
+	while next(ps.saving) ~= nil and waited < ps.closeTimeout do
+		ps.wait(0.1)
+		waited += 0.1
 	end
 end
 
