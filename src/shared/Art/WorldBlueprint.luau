@@ -12,6 +12,7 @@
 -- centered at (0, 0, 80) (ArenaBlueprint.Origin). Cylinders are flat discs: `radius` across, `height` up.
 
 local ArenaBlueprint = require("./ArenaBlueprint")
+local ArenaLayout = require("./ArenaLayout")
 local ProgressTypes = require("../ProgressTypes")
 local QuestConfig = require("../Progression/QuestConfig")
 
@@ -845,6 +846,36 @@ local function terrain(): { TerrainFill }
 			shape = "Block",
 			position = v(h.center.x / distance * mid, top - 4, h.center.z / distance * mid),
 			size = v(6, 8, to - from),
+			rotationY = h.yaw,
+		})
+	end
+	-- Stone under every floor (A30): grass terrain grows blades up through parts lying on it (seen through the arena
+	-- floor in the A29 screenshots), so the ground under the arena, the plaza, the library, the halls and the ruins
+	-- is paved. Round floors get an octagon of two blocks, the second turned 45 degrees.
+	local function paveRound(name: string, x: number, z: number, radius: number)
+		local side = radius * 2
+		layer(`{name}PavingA`, "Cobblestone", x, z, side, side)
+		table.insert(fills, {
+			name = `{name}PavingB`,
+			material = "Cobblestone",
+			shape = "Block",
+			position = v(x, top - 4, z),
+			size = v(side, 8, side),
+			rotationY = 45,
+		})
+	end
+	local arena = ArenaBlueprint.Origin
+	paveRound("Arena", arena.x, arena.z, ArenaLayout.FloorRadius + 3)
+	paveRound("Plaza", 0, 0, 28)
+	paveRound("Ruins", RUINS_X, 0, 18)
+	layer("LibraryPaving", "Cobblestone", -56, 0, 28, 24)
+	for _, h in SCHOOL_HALLS do
+		table.insert(fills, {
+			name = `{h.school}HallPaving`,
+			material = "Cobblestone",
+			shape = "Block",
+			position = v(h.center.x, top - 4, h.center.z),
+			size = v(WorldBlueprint.HallSize + 4, 8, WorldBlueprint.HallSize + 4),
 			rotationY = h.yaw,
 		})
 	end
