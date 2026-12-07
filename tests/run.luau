@@ -21,5 +21,6 @@ require("./Profile.spec")(TestKit)
 require("./ProfileStore.spec")(TestKit)
 require("./Inventory.spec")(TestKit)
 require("./Quests.spec")(TestKit)
+require("./ProgressHub.spec")(TestKit)
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

@@ -53,6 +53,7 @@ export type Participant = {
 	actions: { ActionIntent }, -- accepted this round (players: at most one)
 	requestTimes: { number },
 	wantsRematch: boolean,
+	loadout: Loadout?, -- players: what they bring from their profile (T20)
 }
 
 export type Rules = {
@@ -80,7 +81,14 @@ export type Callbacks = {
 	cleanup: (() -> ())?, -- free the arena, return players to the world
 }
 
-export type PlayerSpec = { id: string, userId: number?, displayName: string }
+-- What a player brings into battle from their saved profile (T20). Missing fields use the prototype defaults.
+export type Loadout = {
+	deck: { [string]: number }?, -- spell id -> copies; nil or empty: the prototype deck
+	bonusHealth: number?, -- added to max health (equipment)
+	bonusPower: number?, -- percent added to spell damage (equipment)
+}
+
+export type PlayerSpec = { id: string, userId: number?, displayName: string, loadout: Loadout? }
 export type EnemySpec = { id: string, displayName: string }
 
 export type Config = {
@@ -153,6 +161,7 @@ local function newParticipant(
 		actions = {},
 		requestTimes = {},
 		wantsRematch = false,
+		loadout = nil,
 	}
 end
 
@@ -185,7 +194,9 @@ function Battle.new(config: Config): Battle
 		table.insert(battle.order, participant)
 	end
 	for slot, spec in config.players do
-		add(newParticipant(spec.id, "Player", "Players", slot, spec.displayName, spec.userId))
+		local participant = newParticipant(spec.id, "Player", "Players", slot, spec.displayName, spec.userId)
+		participant.loadout = spec.loadout
+		add(participant)
 	end
 	for slot, spec in config.enemies do
 		add(newParticipant(spec.id, "Enemy", "Enemies", slot, spec.displayName, nil))

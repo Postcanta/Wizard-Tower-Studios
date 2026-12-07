@@ -8,6 +8,7 @@ Owner: T. Changing anything here needs T review. A breaking change to a contract
 | `src/shared/CombatTypes.luau` | Typed contracts: client requests, public battle snapshot, private hand snapshot, presentation events, remote names, limits. |
 | `src/shared/CombatValidation.luau` | `validateClientRequest(payload)`: shape check for every client request. Returns a fresh copy or a reject reason. |
 | `src/shared/CombatFixtures.luau` | Mock snapshots, hand, resolve events and valid requests for UI/VFX work before integration. Placeholder numbers, not balance. |
+| `src/shared/ProgressTypes.luau` | Progress contracts (T20): client requests (pick school, set deck, equip, unequip, refresh), the owner-only progress view and update, remote names, limits, and `validateRequest`. |
 
 ## Data flow
 - All RemoteEvents live in `ReplicatedStorage.Remotes`, created by the server at startup (`src/server/CombatServer.server.luau`), never by Rojo or Studio. Clients wait for them.
@@ -17,6 +18,7 @@ Owner: T. Changing anything here needs T review. A breaking change to a contract
 - Server → all participants: `Combat_Snapshot` (`BattleSnapshot`, public info only) and `Combat_Presentation` (`PresentationBatch`, events in resolution order).
 - Server → one player: `Combat_PrivateHand` (`PrivateHandSnapshot`). Never sent to anyone else.
 - Every message has `seq`. Clients ignore anything older than what they already have.
+- Progress (T20): client → server `Progress_Request` (a `ProgressTypes.Request`), server → that player only `Progress_Update` (their full view, plus a reward summary or a refusal reason). Rewards are paid only from server events (`BattleHub` `onFinished`, once per player per fight, connected players only), never from a request. Battles read each player's deck and equipment bonuses from their profile when they start.
 - `CardInstanceId`s are random per battle so they can't reveal deck order. Decks, RNG and spell rules stay on the server.
 - Presentation (UI, VFX, audio) only displays state. It never decides outcomes. Timing comes from `phaseDeadline` (server time).
 
@@ -27,6 +29,7 @@ Folders get created when the first file needs them.
 |---|---|
 | `src/shared/Combat*.luau` (contracts, validation, fixtures) | T |
 | `src/server/Combat/` (battle state machine, hub, lobby), `src/server/CombatServer.server.luau` (Roblox wiring) | T |
+| `src/shared/ProgressTypes.luau`, `src/server/Progress/` (rewards, progress requests) | T |
 | `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
 | `src/shared/Progression/` (levels, unlocks, deck rules, currency, profile format), `src/server/Data/` and `src/server/DataServer.server.luau` (saves) | G |
 | `src/client/Presentation/` (VFX/audio playback), `src/shared/Art/` (palette, layout, arena blueprint, effect plan, asset registry), `tools/studio/` (Studio build scripts) | A |
