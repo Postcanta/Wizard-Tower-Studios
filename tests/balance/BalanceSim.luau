@@ -1,26 +1,16 @@
 --!strict
--- Rough balance simulator for G00 tuning. NOT the real combat engine (that is T10/G10): it follows the rules in
--- BattleRules.luau closely enough to estimate win rates and battle length with simple bots on both sides.
+-- Balance simulator: plays whole battles through the real engine (Battle, T10 + CombatRules, G10) with simple
+-- bot players, and reports win rates and battle length. Use it after changing SpellConfig or BattleRules.
+-- Bot players: shield up when below half health and unshielded, otherwise cast the strongest damage spell they
+-- can afford at the enemy, otherwise pass.
 
-local BattleRules = require("../../src/shared/Spells/BattleRules")
-local SpellConfig = require("../../src/shared/Spells/SpellConfig")
+local Battle = require("@game/ServerScriptService/Server/Combat/Battle")
+local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
+local EnemyAI = require("@game/ServerScriptService/Server/Gameplay/EnemyAI")
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
-type Spell = SpellConfig.Spell
-
-type Burn = { damagePerTurn: number, turns: number }
-type Unit = {
-	isEnemy: boolean,
-	health: number,
-	maxHealth: number,
-	shield: number,
-	burns: { Burn },
-	energy: number,
-	deck: { string },
-	hand: { string },
-	discard: { string },
-	handSize: number,
-	scale: number, -- enemy: number of players (actions, energy, hand and deck multiplier)
-}
+type Battle = Battle.Battle
+type Participant = Battle.Participant
 
 export type Stats = {
 	battles: number,
@@ -29,210 +19,83 @@ export type Stats = {
 	averageRounds: number,
 	shortest: number,
 	longest: number,
-	timeouts: number,
+	timeouts: number, -- lost because the round limit ran out
 }
 
-local function shuffle(list: { string })
-	for i = #list, 2, -1 do
-		local j = math.random(1, i)
-		list[i], list[j] = list[j], list[i]
+-- Park-Miller generator so results depend only on the seed.
+local function seededRng(seed: number): (number, number) -> number
+	local state = seed % 2147483646 + 1
+	return function(min: number, max: number): number
+		state = (state * 48271) % 2147483647
+		return min + state % (max - min + 1)
 	end
 end
 
-local function draw(unit: Unit)
-	while #unit.hand < unit.handSize do
-		if #unit.deck == 0 then
-			if #unit.discard == 0 then
-				return
-			end
-			unit.deck, unit.discard = unit.discard, {}
-			shuffle(unit.deck)
-		end
-		table.insert(unit.hand, table.remove(unit.deck) :: string)
-	end
-end
-
-local function newUnit(
-	isEnemy: boolean,
-	health: number,
-	deckSpec: { [string]: number },
-	handSize: number,
-	scale: number
-): Unit
-	local deck = {}
-	for spellId, copies in deckSpec do
-		for _ = 1, copies * scale do
-			table.insert(deck, spellId)
-		end
-	end
-	table.sort(deck) -- stable order before the seeded shuffle
-	shuffle(deck)
-	return {
-		isEnemy = isEnemy,
-		health = health,
-		maxHealth = health,
-		shield = 0,
-		burns = {},
-		energy = 0,
-		deck = deck,
-		hand = {},
-		discard = {},
-		handSize = handSize * scale,
-		scale = scale,
-	}
-end
-
-local function alive(units: { Unit }): { Unit }
-	local result = {}
-	for _, unit in units do
-		if unit.health > 0 then
-			table.insert(result, unit)
-		end
-	end
-	return result
-end
-
-local function damage(target: Unit, amount: number)
-	local absorbed = math.min(target.shield, amount)
-	target.shield -= absorbed
-	target.health = math.max(0, target.health - (amount - absorbed))
-end
-
-local function averageDamage(spell: Spell): number
-	local total = 0
-	for _, effect in spell.effects do
-		if effect.kind == "Damage" then
-			total += (effect.min + effect.max) / 2
-		elseif effect.kind == "Burn" then
-			total += effect.damagePerTurn * effect.turns
-		end
-	end
-	return total
-end
-
--- Bot: shield up when hurt and unshielded, otherwise cast the strongest damage spell it can afford.
-local function chooseCard(unit: Unit): number?
-	local best: number?, bestValue = nil, 0
-	for index, spellId in unit.hand do
-		local spell = SpellConfig.ById[spellId]
-		if spell.cost <= unit.energy then
-			local value = averageDamage(spell)
+local function botRequest(battle: Battle, p: Participant): any
+	local hurt = p.health < p.maxHealth / 2 and p.shield == 0
+	local best, bestValue = nil, 0
+	for _, card in p.hand do
+		local spell = SpellConfig.ById[card.spellId]
+		if spell.cost <= p.energy then
+			local value = EnemyAI.averageDamage(spell)
 			if spell.targeting == "SingleAlly" then
-				value = if unit.health < unit.maxHealth * 0.5 and unit.shield == 0 then 10_000 else 0
+				value = if hurt then math.huge else 0
 			end
 			if value > bestValue then
-				best, bestValue = index, value
+				best, bestValue = card, value
 			end
 		end
 	end
-	return best
+	if not best then
+		return { kind = "Pass", battleId = battle.id, round = battle.round }
+	end
+	local spell = SpellConfig.ById[best.spellId]
+	local targetId = if spell.targeting == "SingleAlly" then p.id else Battle.living(battle, "Enemies")[1].id
+	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 
-local function cast(caster: Unit, spell: Spell, foes: { Unit })
-	local targets: { Unit }
-	if spell.targeting == "SingleAlly" then
-		targets = { caster }
-	elseif spell.targeting == "AllEnemies" then
-		targets = foes
-	else
-		targets = { foes[math.random(1, #foes)] }
-	end
-	for _, target in targets do
-		for _, effect in spell.effects do
-			if effect.kind == "Damage" then
-				damage(target, math.random(effect.min, effect.max))
-			elseif effect.kind == "Shield" then
-				target.shield = math.min(BattleRules.ShieldCap, target.shield + effect.amount)
-			elseif effect.kind == "Burn" then
-				if #target.burns >= BattleRules.MaxBurnsPerTarget then
-					table.sort(target.burns, function(a, b)
-						return a.turns < b.turns
-					end)
-					table.remove(target.burns, 1)
-				end
-				table.insert(target.burns, { damagePerTurn = effect.damagePerTurn, turns = effect.turns })
-			end
-		end
-	end
-end
-
--- Returns (playersWon, rounds).
-local function battle(playerCount: number): (boolean, number)
-	local playerDeck = {}
-	for _, spell in SpellConfig.All do
-		playerDeck[spell.id] = BattleRules.Player.CopiesPerSpell
-	end
+local function playOne(playerCount: number, rng: (number, number) -> number): (boolean, number, boolean)
+	local now = 0
 	local players = {}
-	for _ = 1, playerCount do
-		table.insert(players, newUnit(false, BattleRules.Player.MaxHealth, playerDeck, BattleRules.Player.HandSize, 1))
+	for i = 1, playerCount do
+		table.insert(players, { id = `P{i}`, displayName = `Bot {i}` })
 	end
-	local enemy = newUnit(
-		true,
-		BattleRules.enemyHealth(playerCount),
-		BattleRules.Enemy.Deck :: any,
-		BattleRules.Enemy.HandSize,
-		BattleRules.enemyActions(playerCount)
-	)
-	local everyone = table.clone(players)
-	table.insert(everyone, enemy)
-
-	for round = 1, BattleRules.MaxRounds do
-		for _, unit in everyone do
-			local gain = if round == 1 then BattleRules.Energy.Start else BattleRules.Energy.PerRound
-			unit.energy = math.min(BattleRules.Energy.Max * unit.scale, unit.energy + gain * unit.scale)
-			draw(unit)
-		end
-		-- Players in slot order, then the enemy.
-		for _, unit in everyone do
-			for _ = 1, unit.scale do
-				local foes = alive(if unit.isEnemy then players else { enemy })
-				if unit.health <= 0 or #foes == 0 then
-					break
-				end
-				local index = chooseCard(unit)
-				if index then
-					local spellId = table.remove(unit.hand, index) :: string
-					local spell = SpellConfig.ById[spellId]
-					unit.energy -= spell.cost
-					table.insert(unit.discard, spellId)
-					cast(unit, spell, foes)
-				end
+	local noop = function() end
+	local battle = Battle.new({
+		battleId = "sim",
+		players = players,
+		enemies = { { id = "E1", displayName = "Hollow Sentinel" } },
+		rules = CombatRules.new(),
+		callbacks = { snapshot = noop, hand = noop, presentation = noop } :: any,
+		clock = function()
+			return now
+		end,
+		rng = rng,
+	})
+	Battle.start(battle)
+	while battle.phase == "Planning" do
+		for _, p in battle.order do
+			if battle.phase == "Planning" and p.kind == "Player" and p.health > 0 and #p.actions == 0 then
+				now += 1
+				local reason = Battle.submit(battle, p.id, botRequest(battle, p))
+				assert(reason == nil, `bot request refused: {reason}`)
 			end
 		end
-		for _, unit in everyone do
-			for i = #unit.burns, 1, -1 do
-				local burn = unit.burns[i]
-				damage(unit, burn.damagePerTurn)
-				burn.turns -= 1
-				if burn.turns <= 0 then
-					table.remove(unit.burns, i)
-				end
-			end
-		end
-		if enemy.health <= 0 then
-			return true, round
-		end
-		if #alive(players) == 0 then
-			return false, round
-		end
 	end
-	return false, BattleRules.MaxRounds + 1
+	local won = battle.outcome == "Victory"
+	local timedOut = not won and #Battle.living(battle, "Players") > 0
+	return won, battle.round, timedOut
 end
 
 local BalanceSim = {}
 
 function BalanceSim.run(playerCount: number, battles: number, seed: number): Stats
-	math.randomseed(seed)
+	local rng = seededRng(seed)
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
 	for _ = 1, battles do
-		local won, rounds = battle(playerCount)
-		if won then
-			wins += 1
-		end
-		if rounds > BattleRules.MaxRounds then
-			timeouts += 1
-			rounds = BattleRules.MaxRounds
-		end
+		local won, rounds, timedOut = playOne(playerCount, rng)
+		wins += if won then 1 else 0
+		timeouts += if timedOut then 1 else 0
 		totalRounds += rounds
 		shortest = math.min(shortest, rounds)
 		longest = math.max(longest, rounds)

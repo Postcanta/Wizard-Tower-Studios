@@ -1,0 +1,252 @@
+--!strict
+-- Combat gameplay rules (G10). Owner: G. Implements Battle.Rules (T10) with the spell config and battle rules
+-- from G00: decks, drawing, energy, spell effects (damage, shield, burn), end-of-round burns and the enemy AI.
+-- Create one per battle: CombatRules.new().
+
+local Battle = require("../Combat/Battle")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local Deck = require("./Deck")
+local EnemyAI = require("./EnemyAI")
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+
+type Battle = Battle.Battle
+type Participant = Battle.Participant
+type PresentationEvent = CombatTypes.PresentationEvent
+type CastIntent = CombatTypes.CastIntent
+type Spell = SpellConfig.Spell
+
+-- Per-participant numbers that depend on the battle (enemies scale with the player count).
+type Scaling = { handSize: number, energyGain: number, energyStart: number, energyMax: number, actions: number }
+
+local CombatRules = {}
+
+-- Damage that hits shield first, then health. Returns (health lost, shield absorbed).
+function CombatRules.applyDamage(target: Participant, amount: number): (number, number)
+	local absorbed = math.min(target.shield, amount)
+	target.shield -= absorbed
+	local lost = math.min(target.health, amount - absorbed)
+	target.health -= lost
+	return lost, absorbed
+end
+
+-- Adds a burn, replacing the one with the fewest turns left when the target is at the limit.
+function CombatRules.addBurn(target: Participant, damagePerTurn: number, turns: number)
+	if #target.burns >= BattleRules.MaxBurnsPerTarget then
+		local shortest = 1
+		for i, burn in target.burns do
+			if burn.turnsLeft < target.burns[shortest].turnsLeft then
+				shortest = i
+			end
+		end
+		table.remove(target.burns, shortest)
+	end
+	table.insert(target.burns, { damagePerTurn = damagePerTurn, turnsLeft = turns })
+end
+
+local function isValidTarget(spell: Spell, caster: Participant, target: Participant?): boolean
+	if not target or target.health <= 0 then
+		return false
+	end
+	if spell.targeting == "SingleAlly" then
+		return target.team == caster.team
+	end
+	return target.team ~= caster.team -- SingleEnemy, and AllEnemies (any living enemy id names the group)
+end
+
+local function foesOf(battle: Battle, caster: Participant): { Participant }
+	return Battle.living(battle, if caster.team == "Players" then "Enemies" else "Players")
+end
+
+function CombatRules.new(): Battle.Rules
+	local scaling: { [string]: Scaling } = {}
+
+	local function setup(battle: Battle)
+		local playerCount = 0
+		for _, p in battle.order do
+			if p.kind == "Player" then
+				playerCount += 1
+			end
+		end
+		local playerDeck = {}
+		for _, spell in SpellConfig.All do
+			playerDeck[spell.id] = BattleRules.Player.CopiesPerSpell
+		end
+
+		for _, p in battle.order do
+			local scale = if p.kind == "Enemy" then BattleRules.enemyActions(playerCount) else 1
+			scaling[p.id] = {
+				handSize = (if p.kind == "Enemy" then BattleRules.Enemy.HandSize else BattleRules.Player.HandSize)
+					* scale,
+				energyStart = BattleRules.Energy.Start * scale,
+				energyGain = BattleRules.Energy.PerRound * scale,
+				energyMax = BattleRules.Energy.Max * scale,
+				actions = scale,
+			}
+			if p.kind == "Enemy" then
+				p.maxHealth = BattleRules.enemyHealth(playerCount)
+				local enemyDeck = {}
+				for spellId, copies in BattleRules.Enemy.Deck do
+					enemyDeck[spellId] = copies * scale
+				end
+				p.deck = Deck.build(battle, enemyDeck)
+			else
+				p.maxHealth = BattleRules.Player.MaxHealth
+				p.deck = Deck.build(battle, playerDeck)
+			end
+			p.health = p.maxHealth
+			p.energy = 0
+		end
+	end
+
+	local function startRound(battle: Battle): { PresentationEvent }
+		for _, p in battle.order do
+			local s = scaling[p.id]
+			if p.health > 0 and s then
+				local gain = if battle.round == 1 then s.energyStart else s.energyGain
+				p.energy = math.min(s.energyMax, p.energy + gain)
+				Deck.drawTo(battle, p, s.handSize)
+			end
+		end
+		return {} -- draws are private; snapshots and hands carry the new state
+	end
+
+	local function checkCast(battle: Battle, caster: Participant, intent: CastIntent): CombatTypes.RejectReason?
+		local index = Deck.findInHand(caster, intent.cardId)
+		if not index then
+			return "NotInHand"
+		end
+		local spell = SpellConfig.ById[caster.hand[index].spellId]
+		if not spell then
+			return "NotInHand"
+		end
+		if spell.cost > caster.energy then
+			return "NotEnoughEnergy"
+		end
+		if not isValidTarget(spell, caster, Battle.participant(battle, intent.targetId)) then
+			return "BadTarget"
+		end
+		return nil
+	end
+
+	local function resolveCast(battle: Battle, caster: Participant, intent: CastIntent): { PresentationEvent }
+		local index = Deck.findInHand(caster, intent.cardId)
+		if not index then
+			return {}
+		end
+		local spell = SpellConfig.ById[caster.hand[index].spellId]
+		if not spell or spell.cost > caster.energy then
+			return {} -- can't happen for checked intents; never let a cast go through unpaid
+		end
+
+		-- Targets, re-checked now: someone may have fallen earlier this round.
+		local targets: { Participant } = {}
+		if spell.targeting == "AllEnemies" then
+			targets = foesOf(battle, caster)
+		else
+			local target = Battle.participant(battle, intent.targetId)
+			if not isValidTarget(spell, caster, target) then
+				if spell.targeting == "SingleAlly" then
+					target = caster
+				else
+					local foes = foesOf(battle, caster)
+					target = if #foes > 0 then foes[Battle.randomInt(battle, 1, #foes)] else nil
+				end
+			end
+			if target then
+				table.insert(targets, target)
+			end
+		end
+		if #targets == 0 then
+			return {}
+		end
+
+		caster.energy -= spell.cost
+		Deck.discardFromHand(caster, intent.cardId)
+
+		local events: { PresentationEvent } = {
+			{ kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = targets[1].id },
+		}
+		for _, target in targets do
+			for _, effect in spell.effects do
+				if target.health <= 0 then
+					break
+				end
+				if effect.kind == "Damage" then
+					local lost, absorbed =
+						CombatRules.applyDamage(target, Battle.randomInt(battle, effect.min, effect.max))
+					table.insert(events, {
+						kind = "Damage",
+						sourceId = caster.id,
+						targetId = target.id,
+						amount = lost,
+						absorbed = absorbed,
+						spellId = spell.id,
+					})
+				elseif effect.kind == "Shield" then
+					local before = target.shield
+					target.shield = math.min(BattleRules.ShieldCap, target.shield + effect.amount)
+					table.insert(
+						events,
+						{ kind = "ShieldGained", targetId = target.id, amount = target.shield - before }
+					)
+				elseif effect.kind == "Burn" then
+					CombatRules.addBurn(target, effect.damagePerTurn, effect.turns)
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = "Burn",
+						amount = effect.damagePerTurn,
+						turns = effect.turns,
+					})
+				end
+			end
+		end
+		return events
+	end
+
+	local function endRound(battle: Battle): { PresentationEvent }
+		local events: { PresentationEvent } = {}
+		for _, p in battle.order do
+			local i = 1
+			while i <= #p.burns and p.health > 0 do
+				local burn = p.burns[i]
+				table.insert(
+					events,
+					{ kind = "StatusTick", targetId = p.id, status = "Burn", amount = burn.damagePerTurn }
+				)
+				local lost, absorbed = CombatRules.applyDamage(p, burn.damagePerTurn)
+				table.insert(events, { kind = "Damage", targetId = p.id, amount = lost, absorbed = absorbed })
+				burn.turnsLeft -= 1
+				if burn.turnsLeft <= 0 then
+					table.remove(p.burns, i)
+				else
+					i += 1
+				end
+			end
+		end
+		return events
+	end
+
+	local function chooseEnemyActions(battle: Battle, enemy: Participant)
+		local s = scaling[enemy.id]
+		return EnemyAI.plan(battle, enemy, if s then s.actions else 1)
+	end
+
+	local function cardCost(spellId: string): number
+		local spell = SpellConfig.ById[spellId]
+		return if spell then spell.cost else math.huge
+	end
+
+	return {
+		setup = setup,
+		startRound = startRound,
+		checkCast = checkCast,
+		chooseEnemyActions = chooseEnemyActions,
+		resolveCast = resolveCast,
+		endRound = endRound,
+		cardCost = cardCost,
+	}
+end
+
+return table.freeze(CombatRules)

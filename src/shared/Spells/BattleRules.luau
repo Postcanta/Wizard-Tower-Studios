@@ -40,7 +40,7 @@ BattleRules.Enemy = table.freeze({
 	Id = "hollow_sentinel",
 	DisplayName = "Hollow Sentinel",
 	BaseHealth = 850,
-	HealthPerExtraPlayer = 450,
+	HealthPerExtraPlayer = 250,
 	HandSize = 4,
 	-- Enemy deck: spell id -> copies per player in the battle.
 	Deck = table.freeze({
