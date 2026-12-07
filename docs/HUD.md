@@ -38,3 +38,20 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players |
 | H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger; hover shows card details |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; pulses and shakes are reduced |
+
+# Progress screens (U20)
+
+`src/client/UI/ProgressState.luau` holds the screen state and all the rules (pure, tested in `tests/ProgressState.spec.luau`). `src/client/UI/ProgressScreens.luau` draws it in the `ArcaneProgress` ScreenGui. `src/client/ProgressClient.client.luau` connects it to `Progress_Request` / `Progress_Update`.
+
+- **Progress badge** (top left, inside the safe area): level, Glimmer, XP bar, a Spellbook button, and a "Choose school" button while no school is picked.
+- **Toasts** (top center, 4 s): rewards ("+45 XP, +12 Glimmer, Hollow Shard"), level-ups, and the server's reason when a request is refused.
+- **School picker**: opens by itself when the player has no school, unless they chose "Decide later". Tapping a card only selects it; the choice is saved only after "Confirm", because it cannot be changed.
+- **Spellbook**: a Deck tab (unlocked spells, -/+ copies, deck size and rule check, Save) and an Items tab (equip / unequip, or why an item can't be equipped). The server checks every request again.
+- Everything hides while the battle HUD is on.
+
+## Manual test cases
+1. New save: the picker opens; "Decide later" closes it and the badge shows "Choose school".
+2. Pick a card, then Confirm: the badge shows the school and the deck is the starter deck.
+3. Spellbook: + above 3 copies or 16 cards is blocked; Save with fewer than 6 cards shows the reason.
+4. Win a battle: a reward toast appears after the battle HUD closes, and the XP bar moves.
+5. Check on the Galaxy A06 and iPhone 17 Pro in landscape: every button is at least 44 px and nothing sits under the notch.

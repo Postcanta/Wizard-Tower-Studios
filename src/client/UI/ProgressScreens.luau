@@ -1,0 +1,711 @@
+--!strict
+-- Progress screens (U20). Owner: U. Draws ProgressState: the level badge, reward messages, the school picker and
+-- the spellbook (deck and items). Holds no rules: taps go to the handlers, which ask ProgressState what to send.
+-- Rebuilt only when the state's version changes. Hidden while a battle is on screen.
+-- Sizes: every tap target is at least 44 px; text is at least 14 px. Panels shrink with the screen (Scale sizes
+-- with a max size), so the same layout works on phones and desktops.
+
+local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+local ProgressState = require("./ProgressState")
+
+type State = ProgressState.State
+
+export type Handlers = {
+	onSend: (request: any) -> (),
+	onChanged: () -> (), -- local-only change (tab, draft edit): redraw
+}
+
+export type Screens = {
+	gui: ScreenGui,
+	state: State,
+	handlers: Handlers,
+	badge: Frame,
+	toastList: Frame,
+	pickerBackdrop: Frame,
+	spellbookBackdrop: Frame,
+	drawnVersion: number,
+	toastCount: number,
+}
+
+local ProgressScreens = {}
+
+local function color(name: string): Color3
+	return Palette.color(name)
+end
+
+local function make(className: string, props: { [string]: any }, children: { Instance }?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = instance
+	end
+	instance.Parent = props.Parent
+	return instance
+end
+
+local function corner(radius: number): UICorner
+	return make("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function text(props: { [string]: any }): TextLabel
+	local base: { [string]: any } = {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextColor3 = color("Parchment"),
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	return make("TextLabel", base)
+end
+
+local function button(props: { [string]: any }, onTap: () -> ()): TextButton
+	local base: { [string]: any } = {
+		AutoButtonColor = true,
+		BackgroundColor3 = color("Gold"),
+		TextColor3 = color("Night"),
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	local b: TextButton = make("TextButton", base, { corner(8) })
+	b.Activated:Connect(onTap)
+	return b
+end
+
+local function clear(parent: Instance)
+	for _, child in parent:GetChildren() do
+		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+end
+
+local function list(parent: Instance, direction: Enum.FillDirection?, padding: number?): UIListLayout
+	return make("UIListLayout", {
+		Parent = parent,
+		FillDirection = direction or Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, padding or 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+end
+
+-- A dimmed full-screen layer that blocks taps behind it, with a centered panel.
+local function modal(gui: ScreenGui, name: string, maxW: number, maxH: number): (Frame, Frame)
+	local backdrop: Frame = make("TextButton", {
+		Parent = gui,
+		Name = name,
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = color("Night"),
+		BackgroundTransparency = 0.35,
+		Visible = false,
+		ZIndex = 10,
+	})
+	local panel: Frame = make("Frame", {
+		Parent = backdrop,
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.94, 0.94),
+		BackgroundColor3 = color("Slate"),
+		ZIndex = 11,
+	}, { corner(12) })
+	make("UISizeConstraint", { Parent = panel, MaxSize = Vector2.new(maxW, maxH) })
+	make("UIPadding", {
+		Parent = panel,
+		PaddingTop = UDim.new(0, 10),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+	})
+	return backdrop, panel
+end
+
+function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handlers): Screens
+	local gui: ScreenGui = make("ScreenGui", {
+		Name = "ArcaneProgress",
+		ResetOnSpawn = false,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = 5,
+	})
+
+	-- Badge: level, XP bar, Glimmer, and the Spellbook / Choose school buttons. Top left, under the Roblox bar.
+	local badge: Frame = make("Frame", {
+		Parent = gui,
+		Name = "Badge",
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.fromOffset(220, 112),
+		BackgroundTransparency = 1,
+	})
+	local card: Frame = make("Frame", {
+		Parent = badge,
+		Name = "Card",
+		Size = UDim2.new(1, 0, 0, 60),
+		BackgroundColor3 = color("Slate"),
+		BackgroundTransparency = 0.1,
+	}, { corner(8) })
+	text({
+		Parent = card,
+		Name = "Level",
+		Position = UDim2.fromOffset(10, 4),
+		Size = UDim2.new(0.5, -10, 0, 20),
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+	})
+	text({
+		Parent = card,
+		Name = "Currency",
+		Position = UDim2.new(0.5, 0, 0, 4),
+		Size = UDim2.new(0.5, -10, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = color("Gold"),
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+	})
+	local bar: Frame = make("Frame", {
+		Parent = card,
+		Name = "XpBar",
+		Position = UDim2.fromOffset(10, 27),
+		Size = UDim2.new(1, -20, 0, 8),
+		BackgroundColor3 = color("Night"),
+	}, { corner(4) })
+	make(
+		"Frame",
+		{ Parent = bar, Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = color("Gold") },
+		{ corner(4) }
+	)
+	text({
+		Parent = card,
+		Name = "Xp",
+		Position = UDim2.fromOffset(10, 38),
+		Size = UDim2.new(1, -20, 0, 18),
+		TextColor3 = color("Mist"),
+	})
+	local buttons: Frame = make("Frame", {
+		Parent = badge,
+		Name = "Buttons",
+		Position = UDim2.fromOffset(0, 66),
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundTransparency = 1,
+	})
+	list(buttons, Enum.FillDirection.Horizontal, 6)
+
+	local toastList: Frame = make("Frame", {
+		Parent = gui,
+		Name = "Toasts",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.new(0.5, 0, 0, 140),
+		BackgroundTransparency = 1,
+	})
+	make("UISizeConstraint", { Parent = toastList, MinSize = Vector2.new(260, 0), MaxSize = Vector2.new(460, 140) })
+	list(toastList, nil, 6)
+
+	local pickerBackdrop = modal(gui, "SchoolPicker", 760, 420)
+	local spellbookBackdrop = modal(gui, "Spellbook", 720, 520)
+
+	gui.Parent = playerGui
+	return {
+		gui = gui,
+		state = state,
+		handlers = handlers,
+		badge = badge,
+		toastList = toastList,
+		pickerBackdrop = pickerBackdrop,
+		spellbookBackdrop = spellbookBackdrop,
+		drawnVersion = -1,
+		toastCount = -1,
+	}
+end
+
+local function local_(screens: Screens, action: () -> ())
+	action()
+	screens.handlers.onChanged()
+end
+
+local function send(screens: Screens, request: any)
+	if request then
+		screens.handlers.onSend(request)
+	end
+end
+
+local function drawBadge(screens: Screens)
+	local state = screens.state
+	local info = ProgressState.badge(state)
+	screens.badge.Visible = info ~= nil
+	if not info then
+		return
+	end
+	local card = screens.badge:FindFirstChild("Card") :: Frame
+	(card:FindFirstChild("Level") :: TextLabel).Text = info.level;
+	(card:FindFirstChild("Currency") :: TextLabel).Text = info.currency;
+	(card:FindFirstChild("Xp") :: TextLabel).Text = info.xpText;
+	((card:FindFirstChild("XpBar") :: Frame):FindFirstChild("Fill") :: Frame).Size = UDim2.fromScale(info.xpFraction, 1)
+
+	local buttons = screens.badge:FindFirstChild("Buttons") :: Frame
+	clear(buttons)
+	button({
+		Parent = buttons,
+		Name = "SpellbookButton",
+		Text = "Spellbook",
+		Size = UDim2.fromOffset(110, 44),
+		LayoutOrder = 1,
+	}, function()
+		local_(screens, function()
+			ProgressState.openSpellbook(state, nil)
+		end)
+	end)
+	if state.view and state.view.school == nil then
+		button({
+			Parent = buttons,
+			Name = "ChooseSchoolButton",
+			Text = "Pick school",
+			Size = UDim2.fromOffset(104, 44),
+			LayoutOrder = 2,
+			BackgroundColor3 = color("SlateLight"),
+			TextColor3 = color("Parchment"),
+		}, function()
+			local_(screens, function()
+				ProgressState.reopenPicker(state)
+			end)
+		end)
+	end
+end
+
+local function drawToasts(screens: Screens, now: number)
+	local toasts = ProgressState.toasts(screens.state, now)
+	clear(screens.toastList)
+	for index, toast in toasts do
+		local tint = if toast.kind == "Problem" then "HealthLow" elseif toast.kind == "LevelUp" then "Gold" else "Slate"
+		local box: Frame = make("Frame", {
+			Parent = screens.toastList,
+			Name = `Toast{index}`,
+			LayoutOrder = index,
+			Size = UDim2.new(1, 0, 0, 22 * #toast.lines + 14),
+			BackgroundColor3 = color(tint),
+			BackgroundTransparency = if toast.kind == "Reward" then 0.1 else 0,
+		}, { corner(8) })
+		text({
+			Parent = box,
+			Name = "Text",
+			Position = UDim2.fromOffset(10, 7),
+			Size = UDim2.new(1, -20, 1, -14),
+			Text = table.concat(toast.lines, "\n"),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextColor3 = color(if toast.kind == "LevelUp" then "Night" else "Parchment"),
+			Font = Enum.Font.GothamBold,
+			TextSize = 15,
+		})
+	end
+end
+
+local function drawPicker(screens: Screens)
+	local state = screens.state
+	local backdrop = screens.pickerBackdrop
+	backdrop.Visible = state.picker.open
+	local panel = backdrop:FindFirstChild("Panel") :: Frame
+	clear(panel)
+	if not state.picker.open then
+		return
+	end
+	text({
+		Parent = panel,
+		Name = "Title",
+		Size = UDim2.new(1, 0, 0, 26),
+		Text = "Choose your school",
+		Font = Enum.Font.GothamBold,
+		TextSize = 22,
+		ZIndex = 12,
+	})
+	text({
+		Parent = panel,
+		Name = "Subtitle",
+		Position = UDim2.fromOffset(0, 26),
+		Size = UDim2.new(1, 0, 0, 18),
+		Text = "Your school decides your first spells. You can't change it later.",
+		TextColor3 = color("Mist"),
+		ZIndex = 12,
+	})
+	local row: Frame = make("Frame", {
+		Parent = panel,
+		Name = "Schools",
+		Position = UDim2.fromOffset(0, 50),
+		Size = UDim2.new(1, 0, 1, -104),
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+	})
+	list(row, Enum.FillDirection.Horizontal, 8)
+	for index, school in { "Ember", "Glacier", "Tempest" } do
+		local chosen = state.picker.choice == school
+		local schoolCard: TextButton = make("TextButton", {
+			Parent = row,
+			Name = school,
+			LayoutOrder = index,
+			Text = "",
+			AutoButtonColor = false,
+			Size = UDim2.new(1 / 3, -6, 1, 0),
+			BackgroundColor3 = color(if chosen then "SlateLight" else "Night"),
+			ZIndex = 12,
+		}, { corner(10) })
+		make("UIStroke", {
+			Parent = schoolCard,
+			Thickness = 3,
+			Color = color("Gold"),
+			Enabled = chosen,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		})
+		make("Frame", {
+			Parent = schoolCard,
+			Name = "Stripe",
+			Size = UDim2.new(1, 0, 0, 8),
+			BackgroundColor3 = color(school),
+			ZIndex = 13,
+		}, { corner(10) })
+		text({
+			Parent = schoolCard,
+			Name = "Name",
+			Position = UDim2.fromOffset(10, 12),
+			Size = UDim2.new(1, -20, 0, 24),
+			Text = school,
+			Font = Enum.Font.GothamBold,
+			TextSize = 20,
+			TextColor3 = color(Palette.Schools[school].glow),
+			ZIndex = 13,
+		})
+		local blurb = text({
+			Parent = schoolCard,
+			Name = "Blurb",
+			Position = UDim2.fromOffset(10, 38),
+			Size = UDim2.new(1, -20, 1, -44),
+			Text = `{ProgressState.SchoolBlurbs[school]}\n\nStarts with: {table.concat(
+				ProgressState.starterSpells(school),
+				", "
+			)}`,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextScaled = true,
+			ZIndex = 13,
+		})
+		make("UITextSizeConstraint", { Parent = blurb, MinTextSize = 14, MaxTextSize = 16 })
+		schoolCard.Activated:Connect(function()
+			local_(screens, function()
+				ProgressState.chooseSchoolCard(state, school)
+			end)
+		end)
+	end
+	local footer: Frame = make("Frame", {
+		Parent = panel,
+		Name = "Footer",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+	})
+	button({
+		Parent = footer,
+		Name = "LaterButton",
+		Text = "Decide later",
+		Size = UDim2.fromOffset(140, 44),
+		BackgroundColor3 = color("SlateLight"),
+		TextColor3 = color("Parchment"),
+		ZIndex = 13,
+	}, function()
+		local_(screens, function()
+			ProgressState.decideLater(state)
+		end)
+	end)
+	local choice = state.picker.choice
+	local confirm = button({
+		Parent = footer,
+		Name = "ConfirmButton",
+		Text = if choice then `Become a {choice} wizard` else "Pick a school",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(240, 44),
+		BackgroundTransparency = if choice then 0 else 0.5,
+		ZIndex = 13,
+	}, function()
+		send(screens, ProgressState.confirmSchool(state))
+	end)
+	confirm.Active = choice ~= nil
+end
+
+local function drawSpellbook(screens: Screens)
+	local state = screens.state
+	local backdrop = screens.spellbookBackdrop
+	backdrop.Visible = state.spellbook.open
+	local panel = backdrop:FindFirstChild("Panel") :: Frame
+	clear(panel)
+	if not state.spellbook.open then
+		return
+	end
+	local tabs: Frame = make(
+		"Frame",
+		{ Parent = panel, Name = "Tabs", Size = UDim2.new(1, -52, 0, 44), BackgroundTransparency = 1, ZIndex = 12 }
+	)
+	list(tabs, Enum.FillDirection.Horizontal, 6)
+	for index, tab in { "Deck", "Items" } do
+		local active = state.spellbook.tab == tab
+		button({
+			Parent = tabs,
+			Name = `{tab}Tab`,
+			LayoutOrder = index,
+			Text = tab,
+			Size = UDim2.fromOffset(100, 44),
+			BackgroundColor3 = color(if active then "Gold" else "SlateLight"),
+			TextColor3 = color(if active then "Night" else "Parchment"),
+			ZIndex = 13,
+		}, function()
+			local_(screens, function()
+				ProgressState.setTab(state, tab :: any)
+			end)
+		end)
+	end
+	button({
+		Parent = panel,
+		Name = "CloseButton",
+		Text = "X",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = color("SlateLight"),
+		TextColor3 = color("Parchment"),
+		ZIndex = 13,
+	}, function()
+		local_(screens, function()
+			ProgressState.closeSpellbook(state)
+		end)
+	end)
+
+	local isDeck = state.spellbook.tab == "Deck"
+	local body: ScrollingFrame = make("ScrollingFrame", {
+		Parent = panel,
+		Name = "Body",
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 1, if isDeck then -108 else -52),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ZIndex = 12,
+	})
+	list(body, nil, 6)
+
+	local function row(index: number, name: string): Frame
+		return make("Frame", {
+			Parent = body,
+			Name = name,
+			LayoutOrder = index,
+			Size = UDim2.new(1, -10, 0, 52),
+			BackgroundColor3 = color("Night"),
+			ZIndex = 12,
+		}, { corner(8) })
+	end
+
+	if isDeck then
+		for index, spell in ProgressState.spellRows(state) do
+			local r = row(index, spell.spellId)
+			make("Frame", {
+				Parent = r,
+				Name = "Stripe",
+				Size = UDim2.new(0, 6, 1, 0),
+				BackgroundColor3 = color(spell.school),
+				ZIndex = 13,
+			}, { corner(3) })
+			text({
+				Parent = r,
+				Name = "Name",
+				Position = UDim2.fromOffset(14, 4),
+				Size = UDim2.new(1, -170, 0, 22),
+				Text = spell.name,
+				Font = Enum.Font.GothamBold,
+				TextSize = 16,
+				TextColor3 = color(if spell.unlocked then "Parchment" else "Mist"),
+				ZIndex = 13,
+			})
+			text({
+				Parent = r,
+				Name = "Detail",
+				Position = UDim2.fromOffset(14, 26),
+				Size = UDim2.new(1, -170, 0, 20),
+				Text = `{spell.cost} energy  ·  {spell.school}`
+					.. (if spell.lockText then `  ·  unlocks at {spell.lockText}` else ""),
+				TextColor3 = color("Mist"),
+				ZIndex = 13,
+			})
+			local minus = button({
+				Parent = r,
+				Name = "Minus",
+				Text = "-",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -106, 0.5, 0),
+				Size = UDim2.fromOffset(44, 44),
+				BackgroundTransparency = if spell.canRemove then 0 else 0.6,
+				TextSize = 22,
+				ZIndex = 13,
+			}, function()
+				local_(screens, function()
+					ProgressState.changeCopies(state, spell.spellId, -1)
+				end)
+			end)
+			minus.Active = spell.canRemove
+			text({
+				Parent = r,
+				Name = "Copies",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -56, 0.5, 0),
+				Size = UDim2.fromOffset(46, 44),
+				Text = tostring(spell.copies),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Font = Enum.Font.GothamBold,
+				TextSize = 18,
+				ZIndex = 13,
+			})
+			local plus = button({
+				Parent = r,
+				Name = "Plus",
+				Text = "+",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -6, 0.5, 0),
+				Size = UDim2.fromOffset(44, 44),
+				BackgroundTransparency = if spell.canAdd then 0 else 0.6,
+				TextSize = 22,
+				ZIndex = 13,
+			}, function()
+				local_(screens, function()
+					ProgressState.changeCopies(state, spell.spellId, 1)
+				end)
+			end)
+			plus.Active = spell.canAdd
+		end
+		local status = ProgressState.deckStatus(state)
+		local footer: Frame = make("Frame", {
+			Parent = panel,
+			Name = "Footer",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 48),
+			BackgroundTransparency = 1,
+			ZIndex = 12,
+		})
+		text({
+			Parent = footer,
+			Name = "Status",
+			Size = UDim2.new(1, -150, 1, 0),
+			Text = status.message,
+			TextSize = 15,
+			ZIndex = 13,
+		})
+		local save = button({
+			Parent = footer,
+			Name = "SaveButton",
+			Text = "Save deck",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(140, 44),
+			BackgroundTransparency = if status.canSave then 0 else 0.5,
+			ZIndex = 13,
+		}, function()
+			send(screens, ProgressState.saveDeck(state))
+		end)
+		save.Active = status.canSave
+	else
+		local items = ProgressState.itemRows(state)
+		if #items == 0 then
+			text({
+				Parent = body,
+				Name = "Empty",
+				Size = UDim2.new(1, -10, 0, 44),
+				Text = "No items yet. Win battles and finish quests to find some.",
+				TextColor3 = color("Mist"),
+				ZIndex = 13,
+			})
+		end
+		for index, item in items do
+			local r = row(index, item.itemId)
+			text({
+				Parent = r,
+				Name = "Name",
+				Position = UDim2.fromOffset(12, 4),
+				Size = UDim2.new(1, -150, 0, 22),
+				Text = if item.count > 1 then `{item.name}  x{item.count}` else item.name,
+				Font = Enum.Font.GothamBold,
+				TextSize = 16,
+				ZIndex = 13,
+			})
+			text({
+				Parent = r,
+				Name = "Detail",
+				Position = UDim2.fromOffset(12, 26),
+				Size = UDim2.new(1, -150, 0, 22),
+				Text = item.detail,
+				TextColor3 = color("Mist"),
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 13,
+			})
+			if item.equipped or item.canEquip then
+				button({
+					Parent = r,
+					Name = "EquipButton",
+					Text = if item.equipped then "Unequip" else "Equip",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(120, 44),
+					BackgroundColor3 = color(if item.equipped then "SlateLight" else "Gold"),
+					TextColor3 = color(if item.equipped then "Parchment" else "Night"),
+					ZIndex = 13,
+				}, function()
+					send(screens, ProgressState.tapItem(state, item.itemId))
+				end)
+			elseif item.reason then
+				text({
+					Parent = r,
+					Name = "Reason",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -8, 0.5, 0),
+					Size = UDim2.fromOffset(130, 44),
+					Text = item.reason,
+					TextXAlignment = Enum.TextXAlignment.Right,
+					TextColor3 = color("Mist"),
+					ZIndex = 13,
+				})
+			end
+		end
+	end
+end
+
+-- Call every frame. Redraws only what changed. `inBattle`: the battle HUD is showing, so stay out of its way.
+function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean)
+	screens.gui.Enabled = not inBattle
+	if inBattle then
+		return
+	end
+	local state = screens.state
+	local toastCount = #ProgressState.toasts(state, now)
+	if state.version ~= screens.drawnVersion then
+		screens.drawnVersion = state.version
+		drawBadge(screens)
+		drawPicker(screens)
+		drawSpellbook(screens)
+		drawToasts(screens, now)
+		screens.toastCount = toastCount
+	elseif toastCount ~= screens.toastCount then
+		screens.toastCount = toastCount
+		drawToasts(screens, now)
+	end
+end
+
+return table.freeze(ProgressScreens)
