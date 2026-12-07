@@ -1,21 +1,21 @@
 # Battle HUD (U00)
 
-Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top), `src/client/UI/BattleState.luau` (what to show and what a tap does; tested in `tests/BattleState.spec.luau`), `src/client/UI/BattleHud.luau` (draws it), `src/client/BattleClient.client.luau` (connects it to the server). Layout math: Automated checks: `tests/HudLayout.spec.luau` (5 screen sizes: safe area, no overlaps, card and button sizes, arena visible). Colors come from `src/shared/Art/Palette.luau`.
+Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top), `src/client/UI/BattleState.luau` (what to show and what a tap does; tested in `tests/BattleState.spec.luau`), `src/client/UI/BattleHud.luau` (draws it), `src/client/BattleClient.client.luau` (connects it to the server). Automated checks: `tests/HudLayout.spec.luau` (5 screen sizes: safe area, no overlaps, card and button sizes, arena visible). Colors come from `src/shared/Art/Palette.luau`.
 
 ## Regions
 | Region | Shows | Input |
 |---|---|---|
 | Top bar | Round number, phase, countdown from `phaseDeadline` | none |
 | Party panel (left) | Each player: name, health bar, shield, burn icon, energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
-| Enemy panel (right) | Enemy name, health bar, shield, burn | tap to target |
-| Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap a participant in 3D to target (comes with the arena, A10; until then target by tapping panel rows) |
+| Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, shield, burn | tap a row to target |
+| Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | none yet (tapping figures in 3D to target is not built; target by tapping panel rows) |
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
 | Hand | Up to 5 cards: name, cost, school color, and short effect text on bigger screens. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
 | Pass | Ends your turn without casting | tap |
 
 ## Interaction rules
 - Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
-- After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes, and the hint shows the reason.
+- After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the hint shows the reason (a card shake is not built yet).
 - The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
 - Victory or Defeat: banner with **Rematch** and **Leave**. Rematch shows "Waiting for the others..." until everyone has accepted. Leave (T21) closes the battle for that player at once and puts them back where they started the fight; the others keep their rematch. With neither, the battle closes on its own after the rematch window.
 - Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
@@ -36,8 +36,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H10 | 2 players | One player acts first | Their row shows the ready tick to both players; neither sees the other's hand |
 | H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues; enemies stop attacking them |
 | H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players; Leave closes the battle for you only |
-| H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger; hover shows card details |
-| H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; pulses and shakes are reduced |
+| H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger (hover details are not built yet) |
+| H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes (reduce motion is not handled yet: the timer still pulses) |
 
 # Progress screens (U20)
 

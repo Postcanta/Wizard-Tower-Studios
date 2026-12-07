@@ -44,6 +44,7 @@ New-Item -ItemType Directory -Force build | Out-Null; rojo build default.project
 - `src/server` → ServerScriptService.Server
 - `src/client` → StarterPlayer.StarterPlayerScripts.Client
 - `tests/` → unit tests run by Lune outside Studio (pure Luau modules only)
-- `tools/studio/` → scripts that build Studio-owned parts (arena, placeholder models, effects); see `docs/ARENA.md`
+- `tools/studio/` → scripts that build Studio-owned parts (arena, world, placeholder models, effects); see `docs/ARENA.md` and `docs/WORLD.md`
+- `tests/balance/` → battle simulator and balance report; `tests/Playthrough.spec.luau` plays the whole adventure per school (see `docs/PLAYTHROUGH.md`)
 
 Server code reaches shared modules with `require("@game/ReplicatedStorage/Shared/...")`. Inside one folder, use `"./Name"`. For tests, `tests/run` builds `.lune-game/`, a stand-in for the game tree that the `.luaurc` alias `game` points to.
