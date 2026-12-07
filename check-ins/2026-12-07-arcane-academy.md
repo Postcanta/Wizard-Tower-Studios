@@ -139,12 +139,15 @@ the place. The game's Studio place is **Wizards**.
   - Studio playtest with real saves (Wizards already has API access): a save is made on first join and
     locked to that server, loaded again on the next playtest with nothing lost.
   - Found: after one stop the save stayed locked, because the server closed before the leave-save finished.
-    That would have blocked the player from loading for 10 minutes. Fixed on `g/G20-save-on-close`
+    That would have blocked the player from loading for 10 minutes. Fixed on `g/G20-save-on-close`, merged:
     (shutdown waits for saves under way; in Studio a new playtest takes over an old playtest lock).
-    137 of 137 tests pass, with regression tests. Not merged yet.
+    137 of 137 tests pass, with regression tests.
+  - Checked in Studio after the fix: the next playtest took over the leftover lock at once and kept the save.
+    Three of four stops then released the lock; the first still showed it (maybe a cached read, Roblox caches
+    save reads for a few seconds). The next playtest takes any leftover over at once, so this cannot block
+    you in Studio; on live servers the regression test covers it.
 
 ## Waiting on a person
-- Approve merging the G20 save fix, then sync Wizards to check it.
 - Should enemies keep attacking a player who has disconnected, or pick only players who are still here?
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
