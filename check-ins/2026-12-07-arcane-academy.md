@@ -11,15 +11,14 @@ The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps 
 the place. The game's Studio place is **Wizards**.
 
 ## Where it stands
-- **P0, setup: all five tasks built and merged** (T00, T01, G00, A00, U00). The P0 gate still needs a live Studio
-  sync test.
+- **P0, setup: all five tasks built and merged** (T00, T01, G00, A00, U00). Live Rojo sync into Wizards works
+  (tested today).
 - **P1, combat vertical slice: started.**
   - T10, the battle state machine: built and merged.
   - G10, spells, decks and enemy AI in code: built and merged. Whole battles now play out in tests.
-  - T11, connecting battles to players: server side built and merged. Not run in Studio yet.
-  - U10, the battle screens: built and merged. Not run in Studio yet.
-  - A10, the arena and spell effects: built and merged. The arena is
-    already in the Wizards place (not saved yet); the effects code has not run in a playtest.
+  - T11, connecting battles to players: built and merged. Works in a Studio playtest.
+  - U10, the battle screens: built and merged. Works in a Studio playtest.
+  - A10, the arena and spell effects: built and merged. Works in a Studio playtest.
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -78,15 +77,24 @@ the place. The game's Studio place is **Wizards**.
   succeeds.
 - **Checks run after merging U10:** format clean, lint 0 errors and 0 warnings, 100 of 100 tests pass, Rojo build
   succeeds.
+- **First test battle in Wizards (solo Studio playtest):**
+  - Rojo synced all 23 scripts into Wizards after Rojo was given the Script Injection permission in Studio.
+  - The server and client started cleanly. Using the Battle Gate started a battle: the camera moved behind the
+    player, the character stood on its dais, and the Hollow Sentinel appeared on its dais.
+  - Cards, targeting, the timer, health, energy, the battle log and the Defeat banner all worked. Spells hit for
+    the right amounts and the effects played (lightning and hit flashes were seen).
+  - The battle ended in a defeat in round 5, partly because the first rounds ran out of time while the test
+    clicks were being lined up. After the rematch window the camera, walking and the HUD went back to normal.
+  - No errors from the game code. Errors in the Output came from another plugin (Building Tools).
+  - Small things to fix later: on wide screens the Battle Gate shows at the right edge of the battle view; the
+    cards cover the player daises; HUD parts have no names, which makes automated testing harder.
 
 ## Waiting on a person
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
-- Rojo plugin: installed and checked (official, version 7.7.1). Next: approve a live sync into Wizards for the
-  first test battle.
-- Save the Wizards place in Studio so the new arena is kept.
+- Save the Wizards place in Studio (Ctrl+S) so the arena and synced code are kept.
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-Sync the code into Wizards with Rojo and play the first test battle (ALL11): solo,
-two players, and on a phone screen.
+More test battles (ALL11): two players, and on a phone screen. Then the P1 review with you before P2 (the
+adventure slice).
