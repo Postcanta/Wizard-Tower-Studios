@@ -3,9 +3,8 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `3f7717b`. Today's tasks were built on their own branches (`g/G00-spell-config`,
-`a/A00-art-plan`, `u/U00-hud-layout`, `t/T10-battle-state`, `g/G10-combat-rules`, `t/T11-network`, `u/U10-battle-hud`, `a/A10-arena`, `a/A10-playtest-fixes`) and merged in
-after the user approved.
+Latest commit there: `0f21191`. Each task was built on its own branch (`<role>/<task>-<name>`) and merged in
+after the user approved. Project rules and the task list are drafted on `t/T22-project-docs` (not merged yet).
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
 the place. The game's Studio place is **Wizards**.
@@ -20,8 +19,9 @@ the place. The game's Studio place is **Wizards**.
   - U10, the battle screens: built and merged. Works in a Studio playtest.
   - A10, the arena and spell effects: built and merged. Works in a Studio playtest.
   - ALL11, test battles: solo, two players, phones and a disconnect. Fixes merged.
-- **P2, adventure slice: started.** First up: G20, player progress and saves (schools, levels, spell unlocks,
-  deck rules, one currency, saving).
+- **P2, adventure slice: nearly done.** Everything is built and merged: saves, items, quests, characters, places,
+  progress screens, the academy and Hollowmere Wood, an automated playthrough, and three fixes (G21, T21, U21).
+  Left: the live playthrough in Studio and a rejoin test in the published game.
 
 ## Done today
 - **G00, spells and battle rules:**
@@ -271,10 +271,26 @@ the place. The game's Studio place is **Wizards**.
     Spellbook button gets a NEW tag and opens on the deck, and new spells are tagged NEW. A defeat suggests more
     attack spells, and Bramble's Sentinel offer says to fill your Spellbook.
 
+- **Starter deck options (balance sim; no game change yet; win rates solo / two players of the same school):**
+  Today Ember and Glacier have the same starter deck and both win 0% / 0%. Tempest wins 27% / 41%.
+  The fix that makes schools different: give each school its own spell at level 1 (Flame Serpent for Ember,
+  Frost Lance for Glacier; today they unlock at levels 3 and 2), then:
+  - Option 1, 7 cards: Ember Serpent 2, Bolt 3, Barrier 2 (58% / 49%). Glacier Lance 3, Bolt 2, Barrier 2
+    (32% / 73%). Tempest Strike 3, Bolt 3, Barrier 1 (43% / 67%).
+  - Option 2, 6 cards: each school's spell 2, Bolt 3, Barrier 1. Ember 54% / 49%, Glacier 37% / 84%,
+    Tempest 33% / 66%.
+  - Cost: Ember would get nothing new at level 3 and Glacier nothing new of its own at level 2, so those levels need
+    something else later. Two Embers do worse together than one alone: burns stop stacking at 3 per enemy.
+  - Gear (wand, hat) isn't counted, so real players do a little better.
+- **T22, project rules and task list (branch `t/T22-project-docs`, not merged yet):** `CLAUDE.md` (the game, the
+  source of truth, roles, how we work, Studio and save rules, your design decisions, check-in notes) and
+  `BACKLOG.md` (every task by milestone with its status, next tasks, and a table for assigning the four roles).
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
-- Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
+- Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
+- Pick a starter deck option (1, 2, or keep today's decks with the hint).
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21 and U21 merged; next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
