@@ -3,7 +3,7 @@
 Arcane Academy is a Roblox wizard game with turn-based spell-card combat, co-op adventures and magic schools, with
 an original world. Its code, tests and docs are on the
 [`arcane-academy`](https://github.com/Postcanta/Wizard-Tower-Studios/tree/arcane-academy) branch.
-Latest commit there: `0f21191`. Each task was built on its own branch (`<role>/<task>-<name>`) and merged in
+Latest commit there: `1c275b2`. Each task was built on its own branch (`<role>/<task>-<name>`) and merged in
 after the user approved. Project rules and the task list are drafted on `t/T22-project-docs` (not merged yet).
 
 The code is the source of truth: Rojo syncs it into Roblox Studio. Models, maps and effects built in Studio stay in
@@ -20,7 +20,7 @@ the place. The game's Studio place is **Wizards**.
   - A10, the arena and spell effects: built and merged. Works in a Studio playtest.
   - ALL11, test battles: solo, two players, phones and a disconnect. Fixes merged.
 - **P2, adventure slice: nearly done.** Everything is built and merged: saves, items, quests, characters, places,
-  progress screens, the academy and Hollowmere Wood, an automated playthrough, and three fixes (G21, T21, U21).
+  progress screens, the academy and Hollowmere Wood, an automated playthrough, and four fixes (G21, T21, U21, G22).
   Left: the live playthrough in Studio and a rejoin test in the published game.
 
 ## Done today
@@ -286,7 +286,7 @@ the place. The game's Studio place is **Wizards**.
   source of truth, roles, how we work, Studio and save rules, your design decisions, check-in notes) and
   `BACKLOG.md` (every task by milestone with its status, next tasks, and a table for assigning the four roles).
 
-- **G22, starter decks per school (you picked option 1; branch `g/G22-starter-decks`, not merged yet):**
+- **G22, starter decks per school (you picked option 1; merged and synced to Wizards, 1c275b2; not tried live yet):**
   - Each school now gets its own spell at level 1: Ember Flame Serpent (was level 3), Glacier Frost Lance (was
     level 2). Tempest already had Static Strike.
   - Starter decks (7 cards): Ember Serpent 2, Bolt 3, Barrier 2. Glacier Lance 3, Bolt 2, Barrier 2. Tempest
@@ -301,8 +301,7 @@ the place. The game's Studio place is **Wizards**.
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
-- Merge G22 (starter decks) and sync to Wizards.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21 and U21 merged; next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21 and G22 merged; next ALL20 part 2, the live run in Studio with `docs/PLAYTHROUGH.md`
 A rejoin check in the published game when two people can play together.
