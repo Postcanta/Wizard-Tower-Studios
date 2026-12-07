@@ -251,4 +251,4 @@ the place. The game's Studio place is **Wizards**.
 
 ## Next
 P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 built (waiting for a look and a merge); next ALL20 (a full playthrough)
-and A20 (academy hub and forest). A rejoin check in the published game when two people can play together.
+A rejoin check in the published game when two people can play together.
