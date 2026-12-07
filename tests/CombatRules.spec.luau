@@ -222,6 +222,29 @@ return function(T)
 		end
 	end)
 
+	T.test("G25: the burn limit counts per caster, so two Embers keep their own burns", function()
+		local h = start(2)
+		local e = get(h, "E1")
+		for i = 1, BattleRules.MaxBurnsPerTarget do
+			CombatRules.addBurn(e, 10 + i, i, "P1")
+			CombatRules.addBurn(e, 20 + i, i, "P2")
+		end
+		T.equal(#e.burns, 2 * BattleRules.MaxBurnsPerTarget, "both players' burns fit")
+		CombatRules.addBurn(e, 99, 3, "P1")
+		T.equal(#e.burns, 2 * BattleRules.MaxBurnsPerTarget, "P1 at the limit replaces one of their own")
+		local p1, p2 = 0, 0
+		for _, burn in e.burns do
+			T.truthy(burn.damagePerTurn ~= 11, "P1's shortest burn went")
+			if burn.casterId == "P1" then
+				p1 += 1
+			elseif burn.casterId == "P2" then
+				p2 += 1
+			end
+		end
+		T.equal(p1, BattleRules.MaxBurnsPerTarget)
+		T.equal(p2, BattleRules.MaxBurnsPerTarget, "P2's burns untouched")
+	end)
+
 	T.test("a spell aimed at someone who fell earlier in the round finds another target", function()
 		local h = start(2)
 		local events: { any } = {}

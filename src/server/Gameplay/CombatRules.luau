@@ -37,18 +37,23 @@ function CombatRules.applyDamage(target: Participant, amount: number): (number, 
 	return lost, absorbed
 end
 
--- Adds a burn, replacing the one with the fewest turns left when the target is at the limit.
-function CombatRules.addBurn(target: Participant, damagePerTurn: number, turns: number)
-	if #target.burns >= BattleRules.MaxBurnsPerTarget then
-		local shortest = 1
-		for i, burn in target.burns do
-			if burn.turnsLeft < target.burns[shortest].turnsLeft then
+-- Adds a burn. The limit counts per caster (G25), so two Ember players don't push each other's burns off: when this
+-- caster already has the limit on the target, their own burn with the fewest turns left is replaced.
+function CombatRules.addBurn(target: Participant, damagePerTurn: number, turns: number, casterId: string?)
+	local shortest: number? = nil
+	local count = 0
+	for i, burn in target.burns do
+		if burn.casterId == casterId then
+			count += 1
+			if not shortest or burn.turnsLeft < target.burns[shortest].turnsLeft then
 				shortest = i
 			end
 		end
+	end
+	if count >= BattleRules.MaxBurnsPerTarget and shortest then
 		table.remove(target.burns, shortest)
 	end
-	table.insert(target.burns, { damagePerTurn = damagePerTurn, turnsLeft = turns })
+	table.insert(target.burns, { damagePerTurn = damagePerTurn, turnsLeft = turns, casterId = casterId })
 end
 
 local function isValidTarget(spell: Spell, caster: Participant, target: Participant?): boolean
@@ -208,7 +213,7 @@ function CombatRules.new(): Battle.Rules
 						{ kind = "ShieldGained", targetId = target.id, amount = target.shield - before }
 					)
 				elseif effect.kind == "Burn" then
-					CombatRules.addBurn(target, effect.damagePerTurn, effect.turns)
+					CombatRules.addBurn(target, effect.damagePerTurn, effect.turns, caster.id)
 					table.insert(events, {
 						kind = "StatusApplied",
 						targetId = target.id,
