@@ -14,6 +14,7 @@ export type Entry = {
 	kind: Kind,
 	path: string?, -- e.g. "Workspace/Arena" or "ReplicatedStorage/Assets/Vfx/EmberBolt"
 	assetId: number?, -- rbxassetid number, only once uploaded
+	volume: number?, -- sounds: 0 to 1 (A21); the mix is set here so a new upload needs no code change
 	status: Status,
 	source: string?, -- who made it / license
 	note: string,
@@ -29,7 +30,13 @@ local ENTRIES: { Entry } = {
 		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Floor, daises, rune circle, Center marker",
 	},
-	{ key = "ArenaAmbience", kind = "Sound", status = "Needed", note = "Low wind and distant chimes, looping" },
+	{
+		key = "ArenaAmbience",
+		kind = "Sound",
+		status = "Needed",
+		volume = 0.25,
+		note = "Low wind and distant chimes, looping; plays during battles (A21)",
+	},
 
 	-- Enemy (A10)
 	{
@@ -100,11 +107,11 @@ local ENTRIES: { Entry } = {
 	},
 
 	-- Audio (A10)
-	{ key = "SfxCastEmber", kind = "Sound", status = "Needed", note = "Cast whoosh, warm" },
-	{ key = "SfxCastGlacier", kind = "Sound", status = "Needed", note = "Cast chime, icy" },
-	{ key = "SfxCastTempest", kind = "Sound", status = "Needed", note = "Cast crackle" },
-	{ key = "SfxImpact", kind = "Sound", status = "Needed", note = "Hit thud, pitch varied in code" },
-	{ key = "SfxShieldBreak", kind = "Sound", status = "Needed", note = "Crystal shatter" },
+	{ key = "SfxCastEmber", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast whoosh, warm" },
+	{ key = "SfxCastGlacier", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast chime, icy" },
+	{ key = "SfxCastTempest", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast crackle" },
+	{ key = "SfxImpact", kind = "Sound", status = "Needed", volume = 0.7, note = "Hit thud, pitch varied in code" },
+	{ key = "SfxShieldBreak", kind = "Sound", status = "Needed", volume = 0.7, note = "Crystal shatter" },
 
 	-- Card art (U10 uses these; A owns them)
 	{ key = "CardArtEmber", kind = "Image", status = "Needed", note = "School emblem for Ember cards" },
@@ -123,6 +130,14 @@ AssetRegistry.All = table.freeze(ENTRIES)
 
 function AssetRegistry.get(key: string): Entry?
 	return byKey[key]
+end
+
+AssetRegistry.DefaultVolume = 0.5
+
+-- A sound's volume (0 to 1), from its entry (A21).
+function AssetRegistry.volume(key: string): number
+	local entry = byKey[key]
+	return if entry and entry.volume then entry.volume else AssetRegistry.DefaultVolume
 end
 
 -- "rbxassetid://<id>" once uploaded, otherwise nil.

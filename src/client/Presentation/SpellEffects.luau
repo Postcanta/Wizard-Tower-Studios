@@ -87,6 +87,7 @@ local function playSound(cue: Cue, at: Vector3, folder: Folder)
 	local sound = Instance.new("Sound")
 	sound.SoundId = id
 	sound.PlaybackSpeed = 0.9 + math.random() * 0.2
+	sound.Volume = AssetRegistry.volume(cue.sound :: string)
 	sound.Parent = holder
 	holder.Parent = folder
 	sound:Play()

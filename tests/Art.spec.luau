@@ -2,6 +2,7 @@
 local ArenaLayout = require("../src/shared/Art/ArenaLayout")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local AssetRegistry = require("../src/shared/Art/AssetRegistry")
+local EffectPlan = require("../src/shared/Art/EffectPlan")
 local Palette = require("../src/shared/Art/Palette")
 
 local function channels(hex: string): (number, number, number)
@@ -88,5 +89,25 @@ return function(T)
 		end
 		T.equal(AssetRegistry.contentId("Arena"), nil, "no id yet")
 		T.equal(AssetRegistry.contentId("NoSuchAsset"), nil, "unknown key")
+	end)
+
+	T.test("A21: every sound has a volume, and every sound the effects ask for is in the registry", function()
+		for _, entry in AssetRegistry.All do
+			if entry.kind == "Sound" then
+				local volume = AssetRegistry.volume(entry.key)
+				T.truthy(volume > 0 and volume <= 1, `{entry.key} volume {volume}`)
+				T.truthy(entry.volume ~= nil, `{entry.key} sets its own volume`)
+			else
+				T.equal(entry.volume, nil, `{entry.key} is not a sound`)
+			end
+		end
+		local wanted = { ArenaAmbience = true, SfxImpact = true, SfxShieldBreak = true }
+		for _, visual in EffectPlan.Visuals do
+			wanted[visual.sound] = true
+		end
+		for key in wanted do
+			local entry = AssetRegistry.get(key)
+			T.truthy(entry and entry.kind == "Sound", `{key} is a Sound entry`)
+		end
 	end)
 end
