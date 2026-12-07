@@ -1,0 +1,50 @@
+--!strict
+-- Player progress rules for the adventure slice (G20). Owner: G. Tunable numbers only; the rules that use them are
+-- in Profile.luau. Shared so menus can show levels, unlocks and deck limits. The server owns every change.
+
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+
+export type School = SpellConfig.School
+
+local ProgressionConfig = {}
+
+-- The three schools in the slice. A player picks one, once.
+ProgressionConfig.Schools = table.freeze({ "Ember", "Glacier", "Tempest" } :: { School })
+
+ProgressionConfig.MaxLevel = 10
+
+-- XP needed to go from level n to level n + 1, indexed by n. Total to reach level 10: 4170.
+ProgressionConfig.XpToNext = table.freeze({ 100, 150, 220, 300, 400, 520, 660, 820, 1000 })
+
+-- The one currency.
+ProgressionConfig.Currency = table.freeze({
+	Name = "Glimmer",
+	Start = 0,
+	Max = 1000000,
+})
+
+-- Level at which each spell can go in a deck: `own` for players of that spell's school, `other` for everyone else.
+-- Every spell in SpellConfig must be listed (checked by tests).
+ProgressionConfig.Unlocks = table.freeze({
+	ember_cinder_bolt = table.freeze({ own = 1, other = 1 }),
+	glacier_crystal_barrier = table.freeze({ own = 1, other = 1 }),
+	tempest_static_strike = table.freeze({ own = 1, other = 2 }),
+	glacier_frost_lance = table.freeze({ own = 2, other = 4 }),
+	ember_flame_serpent = table.freeze({ own = 3, other = 5 }),
+	tempest_thunder_drake = table.freeze({ own = 4, other = 7 }),
+} :: { [string]: { own: number, other: number } })
+
+ProgressionConfig.Deck = table.freeze({
+	MinSize = 6, -- a starter deck is 6-8 cards; it grows as spells unlock
+	MaxSize = 16,
+	MaxCopies = 3, -- of any one spell
+})
+
+-- The deck a player gets when they pick their school: only spells unlocked at level 1 for that school.
+ProgressionConfig.StarterDecks = table.freeze({
+	Ember = table.freeze({ ember_cinder_bolt = 3, glacier_crystal_barrier = 3 }),
+	Glacier = table.freeze({ ember_cinder_bolt = 3, glacier_crystal_barrier = 3 }),
+	Tempest = table.freeze({ tempest_static_strike = 3, ember_cinder_bolt = 3, glacier_crystal_barrier = 2 }),
+} :: { [School]: { [string]: number } })
+
+return table.freeze(ProgressionConfig)

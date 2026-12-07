@@ -28,6 +28,7 @@ Folders get created when the first file needs them.
 | `src/shared/Combat*.luau` (contracts, validation, fixtures) | T |
 | `src/server/Combat/` (battle state machine, hub, lobby), `src/server/CombatServer.server.luau` (Roblox wiring) | T |
 | `src/shared/Spells/` (spell config), `src/server/Gameplay/` (deck, energy, effects, AI) | G |
+| `src/shared/Progression/` (levels, unlocks, deck rules, currency, profile format), `src/server/Data/` and `src/server/DataServer.server.luau` (saves) | G |
 | `src/client/Presentation/` (VFX/audio playback), `src/shared/Art/` (palette, layout, arena blueprint, effect plan, asset registry), `tools/studio/` (Studio build scripts) | A |
 | `src/client/UI/` (HUD, hand, targeting) | U |
 | `tests/` | whoever owns the code under test |
@@ -37,6 +38,13 @@ Folders get created when the first file needs them.
 - **Studio owns** (built and saved in the place, not in Git): `Workspace` (arena, spawn markers, battle start points: any ProximityPrompt tagged `ArcaneBattleStart`), `ReplicatedStorage.Assets` (models, VFX templates, sounds), `ServerStorage.Assets`, `Lighting`. Owner: A.
 - Code finds Studio assets by path or by asset ID through one asset registry module (A00). Asset IDs are only ever copied from Roblox, never invented.
 - The place file is saved/published from Studio, not committed.
+
+## Player saves (G20)
+- One DataStore, `ArcaneProfiles`, key `player_<UserId>`. Each record is `{ data, session }`: `data` is a versioned `ProfileData` (`src/shared/Progression/Profile.luau`), `session` is the lock of the server that has the player.
+- Only the server changes profiles, through `Profile` functions, on the session from `PlayerData.get(player)`. Saves happen every 60 seconds, when the player leaves and when the server shuts down.
+- A profile is open on one server at a time. Another server waits for the lock and only takes it over after 10 minutes without a save. A server that has lost the lock stops saving. Rewards given once (quests, first clears) are recorded with `Profile.claim`.
+- Changing the save format: bump `Profile.Version` and teach `Profile.migrate` the old shape, with a test. Saves from a newer version are never overwritten.
+- Studio: real saves need Game Settings > Security > Enable Studio Access to API Services. Without it, saves last for the playtest only.
 
 ## Branches and pull requests
 - One issue per short-lived branch: `<role>/<issue>-<short-name>`, e.g. `t/T10-battle-state`, `g/G10-deck`. Use a worktree per active issue.
