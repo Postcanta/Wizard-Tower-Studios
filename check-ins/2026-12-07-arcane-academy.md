@@ -330,12 +330,18 @@ the place. The game's Studio place is **Wizards**.
   Ember 59/46 -> 83/80 -> 91/90, Glacier 34/74 -> 42/85 -> 55/94, Tempest 43/68 -> 50/77 -> 61/84. This also fixes the
   two-Ember problem from level 5. 183 of 183 tests pass.
 
+- **G27, something new at every level (you picked option B; merged d5dd441, synced, Wizards saved as version 25;
+  not tried live yet):** five new spells, all placeholder names. Tempest Ball Lightning (level 2). Ember Kindle and
+  Glacier Hailstorm (3). Ember Inferno Wyrm and Glacier Glacial Bastion (4; a team shield, a new kind of target).
+  Adept's Robe at level 6, Scholar's Hat at 9, and a "Master of <school>" title on the badge at 10. Sim at level 4,
+  new-spell deck vs starter deck, Sentinel alone: Ember 57% (68%), Glacier 64% (40%), Tempest 57% (49%); Thornlings
+  alone: 72%, 84%, 88%. 187 of 187 tests pass. Saves already past level 6 or 9 don't get the robe or hat (G28 idea).
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Read the `CLAUDE.md` and `BACKLOG.md` drafts, merge them, and fill in who has each role.
-- Pick G27 (something new at every level): `docs/proposals/G27-level-unlocks.md`.
 
 ## Next
-P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25, ALL22 and G26 merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
+P2, the adventure slice: G20 done, T20 part 1 done, U20 part 1 done, T20 part 2 done, U20 part 2 done, A20 done (a full look in Studio still to do), ALL20 part 1 done and merged (the automated run), G21, T21, U21, G22, G24, G25, ALL22, G26 and G27 merged; next ALL20 part 2 (now with step 5b, the Thornling Thicket), the live run in Studio with `docs/PLAYTHROUGH.md`
 A rejoin check in the published game when two people can play together.
