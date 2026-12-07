@@ -34,8 +34,12 @@ HudLayout.Rules = table.freeze({
 	MinTouchTarget = 44, -- px, smallest tappable size on any side
 	MinCardWidth = 64,
 	CardAspect = 0.72, -- width / height
+	CompactCardAspect = 1, -- phones: square cards, so names get a full line under the cost badge (ALL11 phone test)
+	MinCardNameWidth = 80, -- px across the card name, enough for each word of a spell name at 14 px
+	MinPanelWidth = 180, -- party/enemy rows: room for "1100 / 1100" beside the health bar at 14 px
+	CompactRowHeight = 52, -- phone rows: name, bar and health, status, each a full 14 px line
 	MaxHandCards = 5,
-	MinBattleViewShare = 0.3, -- battle view must be at least this share of screen height
+	MinBattleViewShare = 0.3, -- battle view must be at least this share of the safe-area height (below the Roblox top bar)
 	CompactHeight = 500, -- below this screen height: phone layout
 	MinTextSize = 14,
 })
@@ -59,7 +63,7 @@ function HudLayout.compute(
 	local compact = height < rules.CompactHeight
 	local margin = if compact then 8 else 16
 	local gap = if compact then 6 else 10
-	local rowHeight = if compact then 46 else 56
+	local rowHeight = if compact then rules.CompactRowHeight else 56
 
 	local left = insets.left + margin
 	local top = insets.top + margin
@@ -79,12 +83,13 @@ function HudLayout.compute(
 
 	-- Hand: up to five cards, bottom left, shrinking to fit beside the Pass button.
 	local cardH = clamp(usableH * 0.3, 96, 200)
-	local cardW = cardH * rules.CardAspect
+	local aspect = if compact then rules.CompactCardAspect else rules.CardAspect
+	local cardW = cardH * aspect
 	local handMaxW = usableW - passW - gap * 2
 	local needed = rules.MaxHandCards * cardW + (rules.MaxHandCards - 1) * gap
 	if needed > handMaxW then
 		cardW = math.max(rules.MinCardWidth, (handMaxW - (rules.MaxHandCards - 1) * gap) / rules.MaxHandCards)
-		cardH = cardW / rules.CardAspect
+		cardH = cardW / aspect
 	end
 	-- Whole pixels before placing, so the cards line up exactly inside the hand.
 	cardW, cardH = math.floor(cardW), math.floor(cardH)
@@ -96,12 +101,13 @@ function HudLayout.compute(
 		table.insert(cards, rect(handX + (i - 1) * (cardW + gap), bottom - cardH, cardW, cardH))
 	end
 
-	-- Hint line above the hand.
-	local hintH = if compact then 24 else 32
-	local hint = rect(left + usableW * 0.2, hand.y - gap - hintH, usableW * 0.6, hintH)
-
 	-- Party (left) and enemy (right) panels under the top bar.
-	local panelW = clamp(usableW * 0.24, 150, 300)
+	local panelW = clamp(usableW * 0.24, rules.MinPanelWidth, 300)
+
+	-- Hint line above the hand, between the side panels so two party rows never run into it on short phones.
+	local hintH = if compact then 24 else 32
+	local hint = rect(left + panelW + gap, hand.y - gap - hintH, usableW - 2 * (panelW + gap), hintH)
+
 	local panelTop = top + topBarH + gap
 	local function rows(x: number, count: number): (Rect, { Rect })
 		local list = {}

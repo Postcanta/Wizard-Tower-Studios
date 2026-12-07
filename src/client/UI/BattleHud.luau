@@ -90,6 +90,8 @@ local function place(instance: GuiObject, rect: HudLayout.Rect)
 	instance.Size = UDim2.fromOffset(rect.w, rect.h)
 end
 
+-- Row parts are placed in pixels (name, then bar with health, then status), so every line is a full 14 px tall
+-- on the 52 px phone rows too (ALL11 phone test: status and health were clipped on a Galaxy A06).
 local function makeRow(hud: Hud, parent: Instance): RowUi
 	local button: TextButton = make("TextButton", {
 		Parent = parent,
@@ -108,14 +110,14 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 	local name = label({
 		Parent = button,
 		Position = UDim2.fromOffset(8, 2),
-		Size = UDim2.new(1, -16, 0.4, 0),
+		Size = UDim2.new(1, -16, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = Enum.Font.GothamBold,
 	})
 	local bar = make("Frame", {
 		Parent = button,
-		Position = UDim2.new(0, 8, 0.45, 0),
-		Size = UDim2.fromScale(0.55, 0.22),
+		Position = UDim2.fromOffset(8, 22),
+		Size = UDim2.new(0.4, 0, 0, 10),
 		BackgroundColor3 = color("Night"),
 	}, { corner(4) })
 	local fill = make("Frame", {
@@ -125,15 +127,15 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 	}, { corner(4) })
 	local health = label({
 		Parent = button,
-		Position = UDim2.new(0.6, 4, 0.4, 0),
-		Size = UDim2.new(0.4, -12, 0.32, 0),
+		Position = UDim2.new(0.45, 4, 0, 18),
+		Size = UDim2.new(0.55, -12, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextSize = 14,
 	})
 	local status = label({
 		Parent = button,
-		Position = UDim2.new(0, 8, 0.7, 0),
-		Size = UDim2.new(1, -16, 0.3, -2),
+		Position = UDim2.new(0, 8, 1, -18),
+		Size = UDim2.new(1, -16, 0, 16),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = color("Mist"),
 		TextSize = 14,
@@ -229,7 +231,12 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 			BackgroundColor3 = color("Night"),
 			Font = Enum.Font.GothamBold,
 		}),
-		hint = label({ Parent = root, TextColor3 = color("Gold"), Font = Enum.Font.GothamBold }),
+		hint = label({
+			Parent = root,
+			TextColor3 = color("Gold"),
+			Font = Enum.Font.GothamBold,
+			TextStrokeTransparency = 0.3, -- readable over the arena and the character (ALL11 phone test)
+		}),
 		log = label({
 			Parent = root,
 			TextYAlignment = Enum.TextYAlignment.Top,
@@ -266,6 +273,9 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		compact = false,
 	}
 	corner(6).Parent = hud.topBar
+	-- The hint sits between the side panels, which is narrow on phones: long hints shrink down to 14 px, never below.
+	hud.hint.TextScaled = true
+	make("UITextSizeConstraint", { Parent = hud.hint, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 })
 	root.Name = "Root"
 	hud.topBar.Name, hud.hint.Name, hud.log.Name = "TopBar", "Hint", "Log"
 	hud.pass.Name, hud.banner.Name = "PassButton", "Banner"
@@ -326,6 +336,14 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
 	for index, card in hud.cards do
 		place(card.button, layout.cards[index])
+		-- Phones: the name goes under the cost badge and gets the full card width; detail text is hidden there.
+		if layout.compact then
+			card.name.Position = UDim2.fromOffset(6, 36)
+			card.name.Size = UDim2.new(1, -12, 1, -40)
+		else
+			card.name.Position = UDim2.fromOffset(6, 12)
+			card.name.Size = UDim2.new(1, -38, 0.3, 0)
+		end
 	end
 	local function rows(list: { RowUi }, rects: { HudLayout.Rect }, prefix: string)
 		while #list < #rects do

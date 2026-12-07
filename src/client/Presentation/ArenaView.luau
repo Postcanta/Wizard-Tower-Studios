@@ -4,6 +4,7 @@
 -- dais, points the camera from ArenaLayout.Camera, and keeps shield bubbles and burn flames on whoever has them.
 -- Everything here is local presentation. The server decides the battle; nothing here is sent back.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -22,6 +23,7 @@ export type ArenaView = {
 	auras: { [string]: Instance }, -- "<participantId>:Shield" / ":Burn"
 	snapshot: BattleSnapshot?,
 	saved: { walkSpeed: number, jumpHeight: number, jumpPower: number }?,
+	touchControls: boolean?, -- GuiService.TouchControlsEnabled before the battle, put back on leave
 }
 
 local ArenaView = {}
@@ -43,7 +45,7 @@ function ArenaView.findAsset(key: string): Instance?
 end
 
 function ArenaView.new(): ArenaView
-	return { folder = nil, battleId = nil, enemies = {}, auras = {}, snapshot = nil, saved = nil }
+	return { folder = nil, battleId = nil, enemies = {}, auras = {}, snapshot = nil, saved = nil, touchControls = nil }
 end
 
 local function arena(): Instance?
@@ -149,6 +151,10 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 		humanoid.JumpHeight = 0
 		humanoid.JumpPower = 0
 	end
+	-- Phones: hide the thumbstick and jump button while the player is held on the dais (found in the ALL11 phone
+	-- test: the thumbstick stayed on screen beside the hand and did nothing).
+	view.touchControls = GuiService.TouchControlsEnabled
+	GuiService.TouchControlsEnabled = false
 
 	-- Battle camera, relative to the arena's Center.
 	local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
@@ -179,6 +185,10 @@ local function leave(view: ArenaView)
 		humanoid.JumpPower = view.saved.jumpPower
 	end
 	view.saved = nil
+	if view.touchControls ~= nil then
+		GuiService.TouchControlsEnabled = view.touchControls
+	end
+	view.touchControls = nil
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera.CameraType = Enum.CameraType.Custom
