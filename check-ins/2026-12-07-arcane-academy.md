@@ -95,13 +95,24 @@ the place. The game's Studio place is **Wizards**.
   - HUD parts have names (Card1, EnemyRow1, PassButton, ...).
   - Checked in a second playtest in Wizards: all three fixes work, no game errors. Format and lint clean,
     110 of 110 tests pass, Rojo build succeeds.
+- **Wizards saved** to Roblox (version 8) with the arena and the synced code.
+- **Second test battle, two players (Studio local server with 2 players):**
+  - Both players used the Battle Gate within 8 seconds and landed in the same battle, one on each player dais.
+    The Hollow Sentinel had 1100 health (850 + 250 for the second player) and acted twice per round.
+  - Each player saw only their own hand. The "ready" tick and "Waiting for Player2..." showed on the right screens.
+  - Player1 shielded Player2 with Crystal Barrier, and the shield blocked the next hit (0 damage, 103 blocked).
+    Player2's Frost Lance hit the Sentinel for 178. Shield bubbles, lightning, fireballs, ice shards and hit
+    flashes all played on Player2's screen.
+  - No errors from the game code on the server or either player.
+  - Needs a person to check: clicks on the middle of an enemy panel (where the health bar is) never selected it
+    in the test tool, while clicks on the panel's text did. It may be the test tool, or a real tapping problem.
 
 ## Waiting on a person
 - Try a few battles' worth of numbers in your head: are 700 player health and 2 energy per round the right feel?
-- Save the Wizards place in Studio (Ctrl+S) so the arena and synced code are kept.
+- Tap an enemy panel right on its health bar during a battle: does it select the target?
 - Pick or upload sounds for casting, hits and shield breaks (asset IDs go in `AssetRegistry`).
 - Add `CLAUDE.md` and `BACKLOG.md` to the branch, and assign the four roles.
 
 ## Next
-More test battles (ALL11): two players, and on a phone screen. Then the
+More test battles (ALL11): on a phone screen (Device Simulator), and a disconnect and rejoin. Then the
 P1 review with you before P2 (the adventure slice).
