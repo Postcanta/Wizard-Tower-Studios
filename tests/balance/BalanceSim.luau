@@ -1,10 +1,13 @@
 --!strict
 -- Balance simulator: plays whole battles through the real engine (Battle, T10 + CombatRules, G10) with simple
 -- bot players, and reports win rates and battle length. Use it after changing SpellConfig or BattleRules.
--- Bot players: shield up when below half health and unshielded, otherwise cast the strongest damage spell they
--- can afford at the enemy, otherwise pass.
+-- Bot players: shield up when below half health and unshielded; otherwise cast the strongest damage spell they
+-- can afford at the first enemy (spells that hit every enemy count once per enemy), but pass to save energy when a
+-- much stronger spell that hits every enemy is one round away.
 
 local Battle = require("@game/ServerScriptService/Server/Combat/Battle")
+local BattleHub = require("@game/ServerScriptService/Server/Combat/BattleHub")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
 local EnemyAI = require("@game/ServerScriptService/Server/Gameplay/EnemyAI")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
@@ -33,31 +36,42 @@ end
 
 local function botRequest(battle: Battle, p: Participant): any
 	local hurt = p.health < p.maxHealth / 2 and p.shield == 0
+	local foes = Battle.living(battle, "Enemies")
+	-- What a card is worth now: its damage (times every enemy for spells that hit them all), or a shield when hurt.
+	local function value(spell: SpellConfig.Spell): number
+		if spell.targeting == "SingleAlly" then
+			return if hurt then math.huge else 0
+		end
+		local damage = EnemyAI.averageDamage(spell)
+		return if spell.targeting == "AllEnemies" then damage * #foes else damage
+	end
 	local best, bestValue = nil, 0
+	local saveFor = 0 -- the best all-enemy card that is one round of energy away
 	for _, card in p.hand do
 		local spell = SpellConfig.ById[card.spellId]
+		local v = value(spell)
 		if spell.cost <= p.energy then
-			local value = EnemyAI.averageDamage(spell)
-			if spell.targeting == "SingleAlly" then
-				value = if hurt then math.huge else 0
+			if v > bestValue then
+				best, bestValue = card, v
 			end
-			if value > bestValue then
-				best, bestValue = card, value
-			end
+		elseif spell.targeting == "AllEnemies" and spell.cost <= p.energy + BattleRules.Energy.PerRound then
+			saveFor = math.max(saveFor, v)
 		end
 	end
-	if not best then
+	-- Like a player: skip a weak card this round to afford a spell that hits every enemy next round.
+	if not best or (bestValue ~= math.huge and saveFor > bestValue * 1.6) then
 		return { kind = "Pass", battleId = battle.id, round = battle.round }
 	end
 	local spell = SpellConfig.ById[best.spellId]
-	local targetId = if spell.targeting == "SingleAlly" then p.id else Battle.living(battle, "Enemies")[1].id
+	local targetId = if spell.targeting == "SingleAlly" then p.id else foes[1].id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 
 local function playOne(
 	playerCount: number,
 	rng: (number, number) -> number,
-	deck: { [string]: number }?
+	deck: { [string]: number }?,
+	encounterId: string?
 ): (boolean, number, boolean)
 	local now = 0
 	local players = {}
@@ -68,7 +82,9 @@ local function playOne(
 	local battle = Battle.new({
 		battleId = "sim",
 		players = players,
-		enemies = { { id = "E1", displayName = "Hollow Sentinel" } },
+		enemies = if encounterId
+			then BattleHub.encounterEnemies(encounterId, playerCount) :: any
+			else { { id = "E1", displayName = "Hollow Sentinel" } },
 		rules = CombatRules.new(),
 		callbacks = { snapshot = noop, hand = noop, presentation = noop } :: any,
 		clock = function()
@@ -93,12 +109,19 @@ end
 
 local BalanceSim = {}
 
--- `deck` (spell id -> copies) is every bot's deck; nil: the prototype deck (2 of each spell).
-function BalanceSim.run(playerCount: number, battles: number, seed: number, deck: { [string]: number }?): Stats
+-- `deck` (spell id -> copies) is every bot's deck; nil: the prototype deck (2 of each spell). `encounterId`: the
+-- enemies (BattleRules.Encounters); nil: the Hollow Sentinel.
+function BalanceSim.run(
+	playerCount: number,
+	battles: number,
+	seed: number,
+	deck: { [string]: number }?,
+	encounterId: string?
+): Stats
 	local rng = seededRng(seed)
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
 	for _ = 1, battles do
-		local won, rounds, timedOut = playOne(playerCount, rng, deck)
+		local won, rounds, timedOut = playOne(playerCount, rng, deck, encounterId)
 		wins += if won then 1 else 0
 		timeouts += if timedOut then 1 else 0
 		totalRounds += rounds

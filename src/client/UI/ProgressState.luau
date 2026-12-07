@@ -150,7 +150,8 @@ local function npcName(npcId: string): string
 end
 
 local function enemyName(enemyId: string): string
-	return if enemyId == BattleRules.Enemy.Id then BattleRules.Enemy.DisplayName else titleCase(enemyId)
+	local encounter = BattleRules.Encounters[enemyId]
+	return if encounter then encounter.DisplayName else titleCase(enemyId)
 end
 
 local STATUS_TEXT = table.freeze({

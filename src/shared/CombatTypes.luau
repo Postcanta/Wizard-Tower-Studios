@@ -81,6 +81,7 @@ export type ParticipantPublic = {
 	team: Team,
 	slot: number,
 	displayName: string,
+	enemyKind: string?, -- enemies: which kind (BattleRules.Enemies id), so the arena shows the right figure (G24)
 	health: number,
 	maxHealth: number,
 	energy: number,

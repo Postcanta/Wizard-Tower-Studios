@@ -40,6 +40,14 @@ local ENTRIES: { Entry } = {
 		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Stone-and-lantern guardian; placeholder block rig first",
 	},
+	{
+		key = "Thornling",
+		kind = "Model",
+		path = "ReplicatedStorage/Assets/Enemies/Thornling",
+		status = "Placeholder",
+		source = "Original, built in Studio from ArenaBlueprint by tools/studio (G24)",
+		note = "Small bramble creature that comes in packs; placeholder block rig",
+	},
 
 	-- Spell effects: one reusable template per school, tinted per spell (A10)
 	{

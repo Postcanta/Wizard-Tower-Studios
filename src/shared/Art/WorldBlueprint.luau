@@ -5,7 +5,8 @@
 -- docs/WORLD.md); the game only reads the tagged objects:
 --   * NPCs: a ProximityPrompt tagged ProgressTypes.World.NpcTag with a NpcId attribute (QuestConfig ids).
 --   * Zones: invisible parts tagged ProgressTypes.World.ZoneTag with a ZoneId attribute (QuestConfig ids).
---   * The Sentinel Stone in the wood: a battle start point (ArenaBlueprint.StartTag), like the Battle Gate.
+--   * The Sentinel Stone and the Thornling Thicket in the wood: battle start points (ArenaBlueprint.StartTag), like the
+--     Battle Gate. The thicket's prompt carries ArenaBlueprint.EncounterAttribute (G24).
 --
 -- Positions are world studs: y = 0 is the top of the baseplate, the spawn is at (0, 0, 0) and the arena is
 -- centered at (0, 0, 80) (ArenaBlueprint.Origin). Cylinders are flat discs: `radius` across, `height` up.
@@ -70,6 +71,8 @@ local NPCS: { NpcSpot } = {
 
 -- The wood's battle start point: where the path splits (QuestConfig: "where the path splits").
 WorldBlueprint.SentinelStone = table.freeze(v(112, 0, 25))
+-- The second start point (G24): Thornling packs, on a short path south of the main one.
+WorldBlueprint.ThornlingThicket = table.freeze(v(110, 0, -24))
 
 local function lantern(add: (Piece) -> (), name: string, x: number, z: number, color: string)
 	add({
@@ -428,6 +431,56 @@ local function wood(): { Piece }
 		material = "Neon",
 		collide = false,
 		light = { color = "Enemy", range = 12, brightness = 1.5 },
+	})
+	-- The Thornling Thicket (G24): south of the path, where packs of Thornlings start (EncounterId on the prompt).
+	local t = WorldBlueprint.ThornlingThicket
+	add({
+		name = "PathToThicket",
+		shape = "Block",
+		size = v(5, 0.3, 18),
+		position = v(t.x, 0.25, t.z / 2 - 1),
+		color = "Bark",
+		material = "Cobblestone",
+		collide = true,
+	})
+	add({
+		name = "ThicketStone",
+		shape = "Block",
+		size = v(4, 3, 4),
+		position = v(t.x, 1.5, t.z),
+		color = "Bark",
+		material = "Wood",
+		collide = true,
+		prompt = {
+			actionText = "Challenge",
+			objectText = "Thornling Thicket",
+			holdSeconds = 0.3,
+			distance = 10,
+			tag = ArenaBlueprint.StartTag,
+		},
+		promptAttributes = { [ArenaBlueprint.EncounterAttribute] = "thornling_thicket" },
+		billboard = "Thornling Thicket",
+	})
+	for i, offset in { { -4, -2 }, { 4, -2 }, { -3, -5 }, { 3, -5 } } do
+		add({
+			name = `ThicketBush{i}`,
+			shape = "Ball",
+			size = v(3, 3, 3),
+			position = v(t.x + offset[1], 1.5, t.z + offset[2]),
+			color = if i % 2 == 0 then "LeafLight" else "Leaf",
+			material = "LeafyGrass",
+			collide = false,
+		})
+	end
+	add({
+		name = "ThicketRune",
+		shape = "Block",
+		size = v(1, 1.8, 1),
+		position = v(t.x, 4, t.z),
+		color = "Grass",
+		material = "Neon",
+		collide = false,
+		light = { color = "Grass", range = 10, brightness = 1.2 },
 	})
 	-- The stream between the wood and the ruins, with a bridge on the path.
 	add({

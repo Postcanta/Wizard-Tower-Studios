@@ -7,11 +7,12 @@ Built by `tools/studio`, Studio-owned (not synced by Rojo), all placeholders mad
 
 | Path | What |
 |---|---|
-| `Workspace/Arena` | Stone floor (radius 30) at (0, 1, 80), ahead of the spawn. Glowing rune circle, two player daises and one enemy dais, six pillars with school-colored lanterns, and the **Battle Gate**. |
+| `Workspace/Arena` | Stone floor (radius 30) at (0, 1, 80), ahead of the spawn. Glowing rune circle, two player daises and three enemy daises (E1 in the middle; E2 and E3 for packs, G24), six pillars with school-colored lanterns, and the **Battle Gate**. |
 | `Workspace/Arena/Center` | Invisible marker. All arena positions are relative to it. |
 | `Workspace/Arena/Slot_<Team>_<n>` | Invisible markers on top of each dais. The client stands characters and enemies here and aims effects at them. |
 | `Workspace/Arena/BattleGate` | Pedestal whose ProximityPrompt is tagged `ArcaneBattleStart`. Players who use it within 8 seconds of each other fight together. |
 | `ReplicatedStorage/Assets/Enemies/HollowSentinel` | Placeholder enemy: stone block figure with a lantern, facing the players. |
+| `ReplicatedStorage/Assets/Enemies/Thornling` | Placeholder small enemy (G24): a bramble ball on stubby legs with glowing eyes. Packs of two or three use the E1 to E3 daises. |
 | `ReplicatedStorage/Assets/Vfx/*` | Six effect templates: EmberProjectile, GlacierProjectile, GlacierShield, TempestStrike, Burn, Impact. Particles use Roblox's default texture. |
 
 To rebuild after changing `ArenaBlueprint` or the palette:
@@ -23,7 +24,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
 ## During a battle (on each player's screen)
 - The camera moves behind the players (`ArenaLayout.Camera`), placed so the players stand above the hand of cards and the enemy below the top bar on every tested screen size (a test checks this). The character is placed on its dais and can't walk or jump until the battle ends.
 - The Battle Gate is hidden on the player's screen during the battle (on wide screens it showed at the edge of the view).
-- The enemy figure is placed on its dais (a local copy).
+- Each enemy figure is placed on its dais (a local copy). Which figure comes from the snapshot's `enemyKind` (`BattleRules.Enemies[kind].Model`); unknown kinds fall back to the Hollow Sentinel.
 - Each round's events play in order: Cinder Bolt and Flame Serpent fly as fireballs (the serpent is twice the size), Frost Lance as an ice shard, Static Strike and Thunder Drake as lightning from above, Crystal Barrier as a growing bubble. Every hit flashes in the school's color; burns flare.
 - Shield bubbles and burn flames stay on whoever has them, until the status runs out.
 - A defeated enemy fades.
@@ -44,4 +45,4 @@ Parts are anchored. Effects don't collide, can't be hit by raycasts or touches, 
 - **Sounds:** cast, impact and shield-break sounds are wired up but silent. Each needs a real sound chosen or uploaded in Roblox and its asset ID copied into `AssetRegistry`. IDs are never made up.
 - **Tapping targets in the arena:** targets are still picked from the HUD panel (docs/HUD.md).
 - **One arena:** two separate battles at the same time would share the same daises. Fine for the first playtests; more arenas or instancing come later.
-- Final models, card art and animations (later). The A20 world is in docs/WORLD.md; the Sentinel Stone there is a second start point, and players are put back where they started a battle when it ends.
+- Final models, card art and animations (later). The A20 world is in docs/WORLD.md; the Sentinel Stone and the Thornling Thicket there are more start points, and players are put back where they started a battle when it ends.

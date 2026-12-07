@@ -5,7 +5,7 @@
 --
 -- Top view (not to scale):
 --
---               [ E1 ]            <- enemy dais, z = +14
+--        [ E2 ] [ E1 ] [ E3 ]     <- enemy daises, z = +14 (E1) and +12 (E2, E3; G24)
 --         .------------------.
 --        /   rune circle r=10 \
 --       |          +           |  <- Center
@@ -27,6 +27,9 @@ ArenaLayout.Slots = table.freeze({
 	table.freeze({ team = "Players", slot = 1, position = table.freeze({ x = -6, y = 0, z = -14 }) }),
 	table.freeze({ team = "Players", slot = 2, position = table.freeze({ x = 6, y = 0, z = -14 }) }),
 	table.freeze({ team = "Enemies", slot = 1, position = table.freeze({ x = 0, y = 0, z = 14 }) }),
+	-- G24: packs of smaller enemies stand either side of the first.
+	table.freeze({ team = "Enemies", slot = 2, position = table.freeze({ x = -9, y = 0, z = 12 }) }),
+	table.freeze({ team = "Enemies", slot = 3, position = table.freeze({ x = 9, y = 0, z = 12 }) }),
 } :: { Slot })
 
 -- Battle camera, relative to Center: behind and above the players, looking past the rune circle. Chosen (A10 playtest

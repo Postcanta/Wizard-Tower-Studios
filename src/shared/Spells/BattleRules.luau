@@ -35,7 +35,28 @@ BattleRules.ShieldCap = 300
 BattleRules.MaxBurnsPerTarget = 3
 BattleRules.MaxPlayers = 2
 
--- The prototype's single enemy. It scales with the number of players at battle start: more health, and one
+export type EnemyKind = {
+	Id: string,
+	DisplayName: string,
+	BaseHealth: number,
+	HealthPerExtraPlayer: number,
+	HandSize: number,
+	Deck: { [string]: number }, -- spell id -> copies (times the player count when ScalesWithPlayers)
+	-- true: one action per player each round, with energy, hand and deck multiplied by the player count.
+	-- false: one action a round however many players there are (packs of small enemies).
+	ScalesWithPlayers: boolean,
+	Power: number, -- percent added to (negative: taken off) the damage of its spells
+	Model: string, -- AssetRegistry key of its figure in the arena
+}
+
+export type Encounter = {
+	Id: string, -- also the enemy kind passed to rewards and quests (ProgressionConfig.BattleRewards, Defeat steps)
+	DisplayName: string,
+	Enemies: { string }, -- EnemyKind ids, in arena slot order
+	EnemiesPerExtraPlayer: { string }?, -- added for each player after the first (up to MaxEnemies)
+}
+
+-- The Hollow Sentinel: one big enemy that scales with the number of players at battle start: more health, and one
 -- action per player each round. Its energy gain, energy cap and hand size are multiplied by the player count too.
 -- The enemy picks its targets each action, so it can spread or focus attacks (G10's AI decides).
 BattleRules.Enemy = table.freeze({
@@ -51,15 +72,64 @@ BattleRules.Enemy = table.freeze({
 		glacier_frost_lance = 2,
 		glacier_crystal_barrier = 2,
 	}),
-})
+	ScalesWithPlayers = true,
+	Power = 0,
+	Model = "HollowSentinel",
+} :: EnemyKind)
 
-function BattleRules.enemyHealth(playerCount: number): number
+-- Thornlings (G24): small bramble creatures that come in packs (two, plus one per extra player). Each acts once a
+-- round and hits a quarter softer than a player, so a pack rewards spells that strike every enemy (Thunder Drake)
+-- and shields for the team (Crystal Barrier).
+local THORNLING: EnemyKind = table.freeze({
+	Id = "thornling",
+	DisplayName = "Thornling",
+	BaseHealth = 400,
+	HealthPerExtraPlayer = 250,
+	HandSize = 3,
+	Deck = table.freeze({
+		ember_cinder_bolt = 3,
+		tempest_static_strike = 1,
+	}),
+	ScalesWithPlayers = false,
+	Power = -25,
+	Model = "Thornling",
+} :: EnemyKind)
+
+BattleRules.Enemies = table.freeze({
+	hollow_sentinel = BattleRules.Enemy,
+	thornling = THORNLING,
+} :: { [string]: EnemyKind })
+
+BattleRules.MaxEnemies = 3 -- enemy slots in the arena (ArenaLayout)
+
+-- What a battle start point can start (its prompt's EncounterId attribute; none: the Hollow Sentinel).
+BattleRules.Encounters = table.freeze({
+	hollow_sentinel = table.freeze({
+		Id = "hollow_sentinel",
+		DisplayName = "Hollow Sentinel",
+		Enemies = table.freeze({ "hollow_sentinel" }),
+	}),
+	thornling_thicket = table.freeze({
+		Id = "thornling_thicket",
+		DisplayName = "Thornling Thicket",
+		Enemies = table.freeze({ "thornling", "thornling" }),
+		EnemiesPerExtraPlayer = table.freeze({ "thornling" }),
+	}),
+} :: { [string]: Encounter })
+
+BattleRules.DefaultEncounter = "hollow_sentinel"
+
+function BattleRules.enemyHealth(playerCount: number, kind: EnemyKind?): number
+	local k = kind or BattleRules.Enemy
 	local extra = math.max(0, playerCount - 1)
-	return BattleRules.Enemy.BaseHealth + extra * BattleRules.Enemy.HealthPerExtraPlayer
+	return k.BaseHealth + extra * k.HealthPerExtraPlayer
 end
 
--- Number of spells the enemy may cast per round (and the multiplier for its energy, hand and deck).
-function BattleRules.enemyActions(playerCount: number): number
+-- Number of spells an enemy may cast per round (and the multiplier for its energy, hand and deck).
+function BattleRules.enemyActions(playerCount: number, kind: EnemyKind?): number
+	if kind and not kind.ScalesWithPlayers then
+		return 1
+	end
 	return math.max(1, playerCount)
 end
 

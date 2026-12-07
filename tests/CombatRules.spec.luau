@@ -22,7 +22,7 @@ end
 
 type Harness = { battle: Battle, batches: { any }, now: number }
 
-local function start(playerCount: number): Harness
+local function start(playerCount: number, enemies: { Battle.EnemySpec }?): Harness
 	local h: Harness = { batches = {}, now = 0 } :: any
 	local players = {}
 	for i = 1, playerCount do
@@ -32,7 +32,7 @@ local function start(playerCount: number): Harness
 	h.battle = Battle.new({
 		battleId = "b1",
 		players = players,
-		enemies = { { id = "E1", displayName = "Hollow Sentinel" } },
+		enemies = enemies or { { id = "E1", displayName = "Hollow Sentinel" } },
 		rules = CombatRules.new(),
 		callbacks = {
 			snapshot = noop,
@@ -324,6 +324,34 @@ return function(T)
 		Battle.submit(g.battle, "P1", { kind = "Pass", battleId = "b1", round = g.battle.round })
 		T.equal(g.battle.outcome, "Defeat", "no one here is standing")
 		T.equal(get(g, "P2").health, get(g, "P2").maxHealth, "the away player was never hit")
+	end)
+
+	T.test("G24: Thornlings have their own health, hand and deck, act once a round and hit softer", function()
+		local thornling = BattleRules.Enemies.thornling
+		for playerCount = 1, 2 do
+			local h = start(playerCount, {
+				{ id = "E1", displayName = "Thornling 1", kind = "thornling" },
+				{ id = "E2", displayName = "Thornling 2", kind = "thornling" },
+			})
+			for _, id in { "E1", "E2" } do
+				local e = get(h, id)
+				T.equal(e.enemyKind, "thornling")
+				T.equal(e.maxHealth, BattleRules.enemyHealth(playerCount, thornling))
+				T.equal(#e.hand, thornling.HandSize, "one action's hand, whatever the party size")
+				T.equal(e.energy, BattleRules.Energy.Start, "one action's energy")
+				local copies = 0
+				for _, n in thornling.Deck do
+					copies += n
+				end
+				T.equal(#e.hand + #e.deck, copies, "its own deck, not multiplied")
+				T.equal(CombatRules.boosted(e, 100), 75, "a quarter softer")
+				T.equal(CombatRules.boosted(e, 1), 0, "never below zero")
+			end
+		end
+		T.equal(BattleRules.enemyHealth(1, thornling), 400)
+		T.equal(BattleRules.enemyHealth(2, thornling), 650)
+		T.equal(BattleRules.enemyActions(2, thornling), 1)
+		T.equal(BattleRules.enemyActions(2), 2, "the Sentinel still acts once per player")
 	end)
 
 	T.test("full battles finish cleanly with real rules", function()

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local ArenaBlueprint = require("@game/ReplicatedStorage/Shared/Art/ArenaBlueprint")
 local ArenaLayout = require("@game/ReplicatedStorage/Shared/Art/ArenaLayout")
 local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
@@ -127,9 +128,11 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	setHidden(true)
 
 	-- Enemy figures on their daises (local copies of the Studio placeholder).
-	local template = ArenaView.findAsset("HollowSentinel")
 	for _, p in snapshot.participants do
 		local m = marker(p.team, p.slot)
+		-- Each enemy kind has its own figure (G24); the Sentinel's stands in for any that hasn't been built yet.
+		local kind = BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id]
+		local template = (kind and ArenaView.findAsset(kind.Model)) or ArenaView.findAsset("HollowSentinel")
 		if p.team == "Enemies" and m and template and template:IsA("Model") then
 			local model = template:Clone()
 			model:PivotTo(m.CFrame)

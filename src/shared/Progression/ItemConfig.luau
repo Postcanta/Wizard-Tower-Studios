@@ -94,6 +94,15 @@ local ITEMS: { Item } = {
 		stats = {},
 		maxStack = 99,
 	},
+	{
+		id = "thorn_bundle",
+		displayName = "Thorn Bundle",
+		description = "A twist of springy thorns from a Thornling. Handy, if you mind your fingers.",
+		slot = nil,
+		level = 1,
+		stats = {},
+		maxStack = 99,
+	},
 }
 
 local byId: { [string]: Item } = {}

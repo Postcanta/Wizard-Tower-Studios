@@ -3,7 +3,8 @@
 -- listens to players and battle start points, and ticks battles every heartbeat.
 --
 -- Battle start points are Studio-owned: any ProximityPrompt tagged "ArcaneBattleStart" (CollectionService),
--- placed by A10 in the arena. Players who trigger one within a few seconds of each other battle together.
+-- placed by A10 in the arena and A20 in the world. Its prompt's EncounterId attribute picks the fight (G24; none: the
+-- Hollow Sentinel). Players who trigger the same kind within a few seconds of each other battle together.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -85,21 +86,26 @@ local hub = BattleHub.new({
 	end,
 })
 
-local lobby = Lobby.new(function(group)
-	local ready = {}
-	for _, player in group do
-		local instance = player :: any
-		if instance.Parent == Players and not BattleHub.isBusy(hub, player) then
-			table.insert(ready, player)
+-- One lobby per encounter (G24): friends who use the same kind of start point within a few seconds fight together.
+local ENCOUNTER_ATTRIBUTE = "EncounterId" -- ArenaBlueprint.EncounterAttribute; none: BattleRules.DefaultEncounter
+local lobbies: { [string]: Lobby.Lobby } = {}
+for encounterId in BattleRules.Encounters do
+	lobbies[encounterId] = Lobby.new(function(group)
+		local ready = {}
+		for _, player in group do
+			local instance = player :: any
+			if instance.Parent == Players and not BattleHub.isBusy(hub, player) then
+				table.insert(ready, player)
+			end
 		end
-	end
-	if #ready > 0 then
-		local battle, err = BattleHub.startBattle(hub, ready)
-		if not battle then
-			warn(`[ArcaneAcademy] could not start battle: {err}`)
+		if #ready > 0 then
+			local battle, err = BattleHub.startBattle(hub, ready, encounterId)
+			if not battle then
+				warn(`[ArcaneAcademy] could not start battle: {err}`)
+			end
 		end
-	end
-end)
+	end)
+end
 
 remotes[CombatTypes.Remotes.Request].OnServerEvent:Connect(function(player: Player, payload: unknown)
 	BattleHub.onRequest(hub, player :: any, payload)
@@ -116,10 +122,24 @@ local function watchStartPoint(instance: Instance)
 		warn(`[ArcaneAcademy] {instance:GetFullName()} is tagged {START_TAG} but is not a ProximityPrompt`)
 		return
 	end
+	local function encounter(): string
+		local id = instance:GetAttribute(ENCOUNTER_ATTRIBUTE)
+		return if type(id) == "string" and lobbies[id] then id else BattleRules.DefaultEncounter
+	end
+	local id = instance:GetAttribute(ENCOUNTER_ATTRIBUTE)
+	if id ~= nil and not (type(id) == "string" and lobbies[id]) then
+		warn(`[ArcaneAcademy] {instance:GetFullName()} has an unknown {ENCOUNTER_ATTRIBUTE} ({tostring(id)})`)
+	end
 	instance.Triggered:Connect(function(player: Player)
 		local ref = player :: any
 		if not BattleHub.isBusy(hub, ref) then
-			Lobby.join(lobby, ref, clock())
+			local target = lobbies[encounter()]
+			for _, lobby in lobbies do
+				if lobby ~= target then
+					Lobby.leave(lobby, ref) -- waiting at one start point at a time
+				end
+			end
+			Lobby.join(target, ref, clock())
 		end
 	end)
 end
@@ -132,14 +152,18 @@ Players.PlayerAdded:Connect(function(player: Player)
 	BattleHub.onPlayerAdded(hub, player :: any)
 end)
 Players.PlayerRemoving:Connect(function(player: Player)
-	Lobby.leave(lobby, player :: any)
+	for _, lobby in lobbies do
+		Lobby.leave(lobby, player :: any)
+	end
 	BattleHub.onPlayerRemoving(hub, player :: any)
 	ProgressHub.forget(progress, player :: any)
 end)
 
 RunService.Heartbeat:Connect(function()
 	BattleHub.tick(hub)
-	Lobby.tick(lobby, clock())
+	for _, lobby in lobbies do
+		Lobby.tick(lobby, clock())
+	end
 end)
 
 game:BindToClose(function()

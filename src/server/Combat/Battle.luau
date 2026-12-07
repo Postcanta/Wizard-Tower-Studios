@@ -55,6 +55,7 @@ export type Participant = {
 	requestTimes: { number },
 	wantsRematch: boolean,
 	loadout: Loadout?, -- players: what they bring from their profile (T20)
+	enemyKind: string?, -- enemies: their BattleRules.Enemies id (nil: the Hollow Sentinel)
 }
 
 export type Rules = {
@@ -90,7 +91,7 @@ export type Loadout = {
 }
 
 export type PlayerSpec = { id: string, userId: number?, displayName: string, loadout: Loadout? }
-export type EnemySpec = { id: string, displayName: string }
+export type EnemySpec = { id: string, displayName: string, kind: string? } -- kind: a BattleRules.Enemies id (G24)
 
 export type Config = {
 	battleId: string,
@@ -163,6 +164,7 @@ local function newParticipant(
 		requestTimes = {},
 		wantsRematch = false,
 		loadout = nil,
+		enemyKind = nil,
 	}
 end
 
@@ -200,7 +202,9 @@ function Battle.new(config: Config): Battle
 		add(participant)
 	end
 	for slot, spec in config.enemies do
-		add(newParticipant(spec.id, "Enemy", "Enemies", slot, spec.displayName, nil))
+		local participant = newParticipant(spec.id, "Enemy", "Enemies", slot, spec.displayName, nil)
+		participant.enemyKind = spec.kind
+		add(participant)
 	end
 	return battle
 end
@@ -272,6 +276,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			team = p.team,
 			slot = p.slot,
 			displayName = p.displayName,
+			enemyKind = p.enemyKind,
 			health = p.health,
 			maxHealth = p.maxHealth,
 			energy = p.energy,

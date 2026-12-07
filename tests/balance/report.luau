@@ -29,3 +29,20 @@ for _, school in ProgressionConfig.Schools do
 		print(string.format("%s starter, %d player(s): win %.0f%%", school, playerCount, s.winRate * 100))
 	end
 end
+
+-- Thornling packs (G24): the starter decks against the Thornling Thicket (two, plus one per extra player).
+for _, school in ProgressionConfig.Schools do
+	for playerCount = 1, 2 do
+		local deck = ProgressionConfig.StarterDecks[school] :: any
+		local s = BalanceSim.run(playerCount, 2000, 1234, deck, "thornling_thicket")
+		print(
+			string.format(
+				"%s starter vs Thornlings, %d player(s): win %.0f%%, rounds avg %.1f",
+				school,
+				playerCount,
+				s.winRate * 100,
+				s.averageRounds
+			)
+		)
+	end
+end

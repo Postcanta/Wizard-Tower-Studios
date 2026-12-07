@@ -59,6 +59,16 @@ Positions are in studs. The courtyard is in the middle (0, 0), the library is we
       Sentinel Stone** (not at spawn), and can walk and jump normally. The stone works again straight away.
 - [ ] Hand in to Bramble. You get the Warden Cloak and a Hollow Shard. Equip the cloak. You should be level 3 or more.
 
+## 5b. The Thornling Thicket (optional, G24)
+
+- [ ] South of the main path, opposite the Sentinel Stone (about x 110, z -24), there's a bramble-covered stump with
+      a green glow and a **Thornling Thicket** prompt.
+- [ ] Use it. The arena has **two Thornlings** (three with a friend), on the middle and side daises, numbered
+      "Thornling 1", "Thornling 2" in the HUD.
+- [ ] Single-target cards ask you to tap a Thornling; Thunder Drake hits them all. Each Thornling acts once a round.
+- [ ] Win: about 40 XP, 15 Glimmer and often a Thorn Bundle. It doesn't count for the Sentinel quests.
+- [ ] Leave puts you back by the thicket.
+
 ## 6. Echoes in the Ruins
 
 - [ ] Bramble offers "Echoes in the Ruins" (needs level 3). Accept it.

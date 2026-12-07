@@ -24,7 +24,8 @@ local CombatRules = {}
 -- Spell damage after the caster's equipment power bonus (percent), rounded down.
 function CombatRules.boosted(caster: Participant, amount: number): number
 	local power = caster.loadout and caster.loadout.bonusPower or 0
-	return if power > 0 then math.floor(amount * (1 + power / 100)) else amount
+	-- Negative power (weak enemies, G24) takes damage off, never below zero.
+	return if power ~= 0 then math.max(0, math.floor(amount * (1 + power / 100))) else amount
 end
 
 -- Damage that hits shield first, then health. Returns (health lost, shield absorbed).
@@ -83,22 +84,25 @@ function CombatRules.new(): Battle.Rules
 		end
 
 		for _, p in battle.order do
-			local scale = if p.kind == "Enemy" then BattleRules.enemyActions(playerCount) else 1
+			local kind = if p.kind == "Enemy"
+				then BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id] or BattleRules.Enemy
+				else nil
+			local scale = if kind then BattleRules.enemyActions(playerCount, kind) else 1
 			scaling[p.id] = {
-				handSize = (if p.kind == "Enemy" then BattleRules.Enemy.HandSize else BattleRules.Player.HandSize)
-					* scale,
+				handSize = (if kind then kind.HandSize else BattleRules.Player.HandSize) * scale,
 				energyStart = BattleRules.Energy.Start * scale,
 				energyGain = BattleRules.Energy.PerRound * scale,
 				energyMax = BattleRules.Energy.Max * scale,
 				actions = scale,
 			}
-			if p.kind == "Enemy" then
-				p.maxHealth = BattleRules.enemyHealth(playerCount)
+			if kind then
+				p.maxHealth = BattleRules.enemyHealth(playerCount, kind)
 				local enemyDeck = {}
-				for spellId, copies in BattleRules.Enemy.Deck do
+				for spellId, copies in kind.Deck do
 					enemyDeck[spellId] = copies * scale
 				end
 				p.deck = Deck.build(battle, enemyDeck)
+				p.loadout = if kind.Power ~= 0 then { bonusPower = kind.Power } else nil
 			else
 				local loadout = p.loadout
 				local own = loadout and loadout.deck
