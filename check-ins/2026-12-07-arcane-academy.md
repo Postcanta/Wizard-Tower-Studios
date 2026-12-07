@@ -240,7 +240,7 @@ the place. The game's Studio place is **Wizards**.
   - In Wizards: `Workspace/World` is built (one undo step). A playtest found all 3 characters, all 4
     places and the Sentinel Stone tagged, with no errors from the game code. One courtyard screenshot
     looked right; the rest could not be taken because the Studio window was minimized (the game view was
-    1x1). Your save did not change.
+    1x1). Your save did not change. Wizards saved to Roblox with the world (version 18; not published).
 
 ## Waiting on a person
 - Are the quest, character and item names right for the game? (Easy to change.)
