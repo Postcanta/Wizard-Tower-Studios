@@ -1,0 +1,463 @@
+--!strict
+-- Client battle state (U10). Owner: U. Pure logic, no Instances: keeps the latest server state, handles card and
+-- target selection, and turns it all into a view model that BattleHud draws. It never decides outcomes: it only
+-- shows server messages and builds requests for the server to accept or refuse.
+
+local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+
+type BattleSnapshot = CombatTypes.BattleSnapshot
+type PrivateHandSnapshot = CombatTypes.PrivateHandSnapshot
+type PresentationBatch = CombatTypes.PresentationBatch
+type ParticipantPublic = CombatTypes.ParticipantPublic
+type ClientRequest = CombatTypes.ClientRequest
+
+export type State = {
+	snapshot: BattleSnapshot?,
+	hand: PrivateHandSnapshot?,
+	myId: string?,
+	selectedCardId: string?,
+	submitted: boolean, -- request sent this round, waiting for the server
+	rematchRequested: boolean,
+	notice: string?, -- short message for the hint line (refusals, "needs energy")
+	noticeUntil: number,
+	log: { string },
+	closed: boolean, -- battle cleaned up: hide the HUD
+}
+
+export type RowView = {
+	id: string,
+	name: string,
+	isMe: boolean,
+	health: number,
+	maxHealth: number,
+	healthFraction: number,
+	healthText: string,
+	shield: number,
+	burnTurns: number, -- most turns left on any burn, 0 = not burning
+	energy: number,
+	ready: boolean,
+	connected: boolean,
+	defeated: boolean,
+	targetable: boolean,
+}
+
+export type CardView = {
+	cardId: string,
+	name: string,
+	description: string,
+	school: string,
+	cost: number,
+	playable: boolean,
+	selected: boolean,
+}
+
+export type View = {
+	visible: boolean,
+	roundText: string,
+	phaseText: string,
+	secondsLeft: number?,
+	urgency: "Normal" | "Warning" | "Critical",
+	party: { RowView },
+	enemies: { RowView },
+	cards: { CardView },
+	cardsLocked: boolean,
+	passEnabled: boolean,
+	hint: string,
+	log: { string },
+	banner: { outcome: CombatTypes.Outcome, rematchText: string, rematchEnabled: boolean }?,
+}
+
+local BattleState = {}
+
+BattleState.LogLines = 4
+BattleState.NoticeSeconds = 3
+
+local REJECT_TEXT: { [string]: string } = {
+	NotEnoughEnergy = "Not enough energy for that spell",
+	NotInHand = "That card isn't in your hand any more",
+	BadTarget = "That target can't be chosen",
+	AlreadyActed = "You've already acted this round",
+	WrongRound = "Too late: the round moved on",
+	WrongPhase = "You can't do that right now",
+	Defeated = "You've been defeated this battle",
+	RateLimited = "Slow down a little",
+}
+
+function BattleState.new(): State
+	return {
+		snapshot = nil,
+		hand = nil,
+		myId = nil,
+		selectedCardId = nil,
+		submitted = false,
+		rematchRequested = false,
+		notice = nil,
+		noticeUntil = 0,
+		log = {},
+		closed = false,
+	}
+end
+
+local function setNotice(state: State, text: string, now: number)
+	state.notice = text
+	state.noticeUntil = now + BattleState.NoticeSeconds
+end
+
+local function participant(state: State, id: string?): ParticipantPublic?
+	local snapshot = state.snapshot
+	if not snapshot or not id then
+		return nil
+	end
+	for _, p in snapshot.participants do
+		if p.id == id then
+			return p
+		end
+	end
+	return nil
+end
+
+local function nameOf(state: State, id: string?): string
+	local p = participant(state, id)
+	if not p then
+		return "?"
+	end
+	return if p.id == state.myId then "You" else p.displayName
+end
+
+local function spellName(spellId: string?): string
+	local spell = spellId and SpellConfig.get(spellId)
+	return if spell then spell.displayName else "a spell"
+end
+
+-- Incoming messages -------------------------------------------------------------------------------------------
+
+function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot)
+	local current = state.snapshot
+	if current and current.battleId == snapshot.battleId and snapshot.seq <= current.seq then
+		return -- stale
+	end
+	if not current or current.battleId ~= snapshot.battleId then
+		-- A new battle: start clean, keeping a hand that already arrived for it.
+		local hand = state.hand
+		local keepHand = hand ~= nil and hand.battleId == snapshot.battleId
+		state.hand = if keepHand then hand else nil
+		state.myId = if keepHand and hand then hand.participantId else nil
+		state.selectedCardId = nil
+		state.submitted = false
+		state.rematchRequested = false
+		state.notice = nil
+		state.noticeUntil = 0
+		state.log = {}
+	elseif current.round ~= snapshot.round or current.phase ~= snapshot.phase then
+		state.selectedCardId = nil
+		state.submitted = false
+		if snapshot.phase ~= "Finished" then
+			state.rematchRequested = false
+		end
+	end
+	state.snapshot = snapshot
+	state.closed = snapshot.phase == "Cleanup"
+end
+
+function BattleState.applyHand(state: State, hand: PrivateHandSnapshot)
+	local current = state.hand
+	if current and current.battleId == hand.battleId and hand.seq <= current.seq then
+		return
+	end
+	state.hand = hand
+	state.myId = hand.participantId
+	if state.selectedCardId then
+		local stillHeld = false
+		for _, card in hand.cards do
+			stillHeld = stillHeld or card.cardId == state.selectedCardId
+		end
+		if not stillHeld then
+			state.selectedCardId = nil
+		end
+	end
+end
+
+-- One readable line per event worth showing; nil for events that need no text.
+function BattleState.describe(state: State, event: CombatTypes.PresentationEvent): string?
+	local e = event :: any
+	if e.kind == "SpellCast" then
+		return `{nameOf(state, e.casterId)} cast {spellName(e.spellId)}`
+	elseif e.kind == "Damage" then
+		local blocked = if e.absorbed > 0 then ` ({e.absorbed} blocked)` else ""
+		local source = if e.spellId then "" else " from burning"
+		return `{nameOf(state, e.targetId)} took {e.amount} damage{source}{blocked}`
+	elseif e.kind == "ShieldGained" then
+		return `{nameOf(state, e.targetId)} gained a {e.amount} shield`
+	elseif e.kind == "StatusApplied" then
+		return `{nameOf(state, e.targetId)} is burning`
+	elseif e.kind == "Passed" then
+		return `{nameOf(state, e.participantId)} passed`
+	elseif e.kind == "Defeated" then
+		return `{nameOf(state, e.participantId)} fell`
+	elseif e.kind == "BattleEnded" then
+		return if e.outcome == "Victory" then "Victory!" else "Defeat"
+	end
+	return nil
+end
+
+function BattleState.applyPresentation(state: State, batch: PresentationBatch)
+	for _, event in batch.events do
+		local line = BattleState.describe(state, event)
+		if line then
+			table.insert(state.log, line)
+			while #state.log > BattleState.LogLines do
+				table.remove(state.log, 1)
+			end
+		end
+	end
+end
+
+function BattleState.applyRejection(state: State, notice: CombatTypes.RejectionNotice, now: number)
+	state.submitted = false
+	state.rematchRequested = false
+	setNotice(state, REJECT_TEXT[notice.reason] or "The server refused that", now)
+end
+
+-- Player input --------------------------------------------------------------------------------------------------
+
+local function me(state: State): ParticipantPublic?
+	return participant(state, state.myId)
+end
+
+function BattleState.canAct(state: State): boolean
+	local snapshot, mine = state.snapshot, me(state)
+	return snapshot ~= nil
+		and snapshot.phase == "Planning"
+		and mine ~= nil
+		and mine.health > 0
+		and not mine.hasActed
+		and not state.submitted
+end
+
+local function selectedSpell(state: State): SpellConfig.Spell?
+	local hand = state.hand
+	if not hand or not state.selectedCardId then
+		return nil
+	end
+	for _, card in hand.cards do
+		if card.cardId == state.selectedCardId then
+			return SpellConfig.get(card.spellId)
+		end
+	end
+	return nil
+end
+
+-- Ids of everyone the selected card may target.
+function BattleState.validTargets(state: State): { [string]: boolean }
+	local result = {}
+	local spell, mine, snapshot = selectedSpell(state), me(state), state.snapshot
+	if not spell or not mine or not snapshot then
+		return result
+	end
+	for _, p in snapshot.participants do
+		if p.health > 0 then
+			local ally = p.team == mine.team
+			if (spell.targeting == "SingleAlly") == ally then
+				result[p.id] = true
+			end
+		end
+	end
+	return result
+end
+
+local function castRequest(state: State, targetId: string): ClientRequest?
+	local snapshot = state.snapshot
+	local cardId = state.selectedCardId
+	if not snapshot or not cardId then
+		return nil
+	end
+	state.submitted = true
+	return { kind = "Cast", battleId = snapshot.battleId, round = snapshot.round, cardId = cardId, targetId = targetId }
+end
+
+-- Tap a card: select it, deselect it, or (for all-enemy spells) cast it on a second tap.
+function BattleState.tapCard(state: State, cardId: string, now: number): ClientRequest?
+	if not BattleState.canAct(state) then
+		return nil
+	end
+	local hand = state.hand :: PrivateHandSnapshot
+	local card
+	for _, c in hand.cards do
+		if c.cardId == cardId then
+			card = c
+		end
+	end
+	if not card then
+		return nil
+	end
+	if not card.playable then
+		setNotice(state, `Needs {card.energyCost} energy`, now)
+		return nil
+	end
+	if state.selectedCardId ~= cardId then
+		state.selectedCardId = cardId
+		return nil
+	end
+	local spell = SpellConfig.get(card.spellId)
+	if spell and spell.targeting == "AllEnemies" then
+		for id in BattleState.validTargets(state) do
+			return castRequest(state, id)
+		end
+	end
+	state.selectedCardId = nil -- second tap on a single-target card: deselect
+	return nil
+end
+
+function BattleState.tapTarget(state: State, participantId: string): ClientRequest?
+	if not BattleState.canAct(state) or not BattleState.validTargets(state)[participantId] then
+		return nil
+	end
+	return castRequest(state, participantId)
+end
+
+function BattleState.pass(state: State): ClientRequest?
+	local snapshot = state.snapshot
+	if not snapshot or not BattleState.canAct(state) then
+		return nil
+	end
+	state.submitted = true
+	state.selectedCardId = nil
+	return { kind = "Pass", battleId = snapshot.battleId, round = snapshot.round }
+end
+
+function BattleState.rematch(state: State): ClientRequest?
+	local snapshot = state.snapshot
+	if not snapshot or snapshot.phase ~= "Finished" or state.rematchRequested then
+		return nil
+	end
+	state.rematchRequested = true
+	return { kind = "Rematch", battleId = snapshot.battleId }
+end
+
+-- View --------------------------------------------------------------------------------------------------------------
+
+local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
+	local shield, burnTurns = 0, 0
+	for _, status in p.statuses do
+		if status.kind == "Shield" then
+			shield += status.amount
+		elseif status.kind == "Burn" then
+			burnTurns = math.max(burnTurns, status.turnsLeft or 1)
+		end
+	end
+	return {
+		id = p.id,
+		name = if p.id == state.myId then `{p.displayName} (you)` else p.displayName,
+		isMe = p.id == state.myId,
+		health = p.health,
+		maxHealth = p.maxHealth,
+		healthFraction = if p.maxHealth > 0 then math.clamp(p.health / p.maxHealth, 0, 1) else 0,
+		healthText = `{p.health} / {p.maxHealth}`,
+		shield = shield,
+		burnTurns = burnTurns,
+		energy = p.energy,
+		ready = p.hasActed,
+		connected = p.connected,
+		defeated = p.health <= 0,
+		targetable = targets[p.id] == true,
+	}
+end
+
+local function waitingFor(state: State): string
+	local snapshot = state.snapshot :: BattleSnapshot
+	local names = {}
+	for _, p in snapshot.participants do
+		if p.kind == "Player" and p.health > 0 and p.connected and not p.hasActed and p.id ~= state.myId then
+			table.insert(names, p.displayName)
+		end
+	end
+	return if #names > 0 then `Waiting for {table.concat(names, ", ")}...` else "Waiting for the round to resolve..."
+end
+
+function BattleState.view(state: State, now: number): View
+	local snapshot = state.snapshot
+	local targets = BattleState.validTargets(state)
+	local view: View = {
+		visible = snapshot ~= nil and not state.closed,
+		roundText = "",
+		phaseText = "",
+		secondsLeft = nil,
+		urgency = "Normal",
+		party = {},
+		enemies = {},
+		cards = {},
+		cardsLocked = not BattleState.canAct(state),
+		passEnabled = BattleState.canAct(state),
+		hint = "",
+		log = table.clone(state.log),
+		banner = nil,
+	}
+	if not snapshot then
+		return view
+	end
+
+	view.roundText = `Round {snapshot.round}`
+	view.phaseText = if snapshot.phase == "Planning"
+		then "Choose your spell"
+		elseif snapshot.phase == "Finished" then "Battle over"
+		else "Resolving"
+	local deadline = snapshot.phaseDeadline
+	if deadline and snapshot.phase == "Planning" then
+		local left = math.max(0, math.ceil(deadline - now))
+		view.secondsLeft = left
+		view.urgency = if left <= 5 then "Critical" elseif left <= 10 then "Warning" else "Normal"
+	end
+
+	for _, p in snapshot.participants do
+		table.insert(if p.team == "Players" then view.party else view.enemies, rowView(state, p, targets))
+	end
+
+	local hand = state.hand
+	if hand and hand.battleId == snapshot.battleId then
+		for _, card in hand.cards do
+			local spell = SpellConfig.get(card.spellId)
+			table.insert(view.cards, {
+				cardId = card.cardId,
+				name = if spell then spell.displayName else card.spellId,
+				description = if spell then spell.description else "",
+				school = if spell then spell.school else "",
+				cost = card.energyCost,
+				playable = card.playable,
+				selected = card.cardId == state.selectedCardId,
+			})
+		end
+	end
+
+	if snapshot.phase == "Finished" and snapshot.outcome then
+		view.banner = {
+			outcome = snapshot.outcome,
+			rematchText = if state.rematchRequested then "Waiting for the others..." else "Rematch",
+			rematchEnabled = not state.rematchRequested,
+		}
+	end
+
+	-- Hint line, most important first.
+	local mine = me(state)
+	local spell = selectedSpell(state)
+	if state.notice and now < state.noticeUntil then
+		view.hint = state.notice
+	elseif snapshot.phase == "Finished" then
+		view.hint = if snapshot.outcome == "Victory" then "Victory!" else "Defeat..."
+	elseif snapshot.phase ~= "Planning" then
+		view.hint = "Spells are resolving..."
+	elseif mine and mine.health <= 0 then
+		view.hint = "You were defeated. Your team fights on."
+	elseif state.submitted or (mine and mine.hasActed) then
+		view.hint = waitingFor(state)
+	elseif spell and spell.targeting == "AllEnemies" then
+		view.hint = `Tap {spell.displayName} again to cast it at every enemy`
+	elseif spell then
+		view.hint = `Choose a target for {spell.displayName}`
+	else
+		view.hint = "Pick a card, or Pass"
+	end
+	return view
+end
+
+return table.freeze(BattleState)

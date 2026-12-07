@@ -1,0 +1,207 @@
+--!strict
+-- Client battle state, driven by the contract fixtures. Test ids (H3...) match docs/HUD.md.
+local BattleState = require("../src/client/UI/BattleState")
+local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
+
+local DEADLINE = CombatFixtures.planningSnapshot().phaseDeadline :: number
+local NOW = DEADLINE - 24
+
+local function ready(): BattleState.State
+	local state = BattleState.new()
+	BattleState.applySnapshot(state, CombatFixtures.planningSnapshot())
+	BattleState.applyHand(state, CombatFixtures.privateHand())
+	return state
+end
+
+local function cardId(spellId: string): string
+	for _, card in CombatFixtures.privateHand().cards do
+		if card.spellId == spellId then
+			return card.cardId
+		end
+	end
+	error(spellId)
+end
+
+return function(T)
+	T.test("hidden until the first snapshot; then shows party, enemy, hand and timer", function()
+		local state = BattleState.new()
+		T.equal(BattleState.view(state, NOW).visible, false)
+		state = ready()
+		local view = BattleState.view(state, NOW)
+		T.equal(view.visible, true)
+		T.equal(view.roundText, "Round 2")
+		T.equal(#view.party, 2)
+		T.equal(#view.enemies, 1)
+		T.equal(view.party[1].name, "Player One (you)")
+		T.equal(view.party[1].shield, 60)
+		T.equal(view.enemies[1].burnTurns, 2)
+		T.equal(#view.cards, 5)
+		T.equal(view.secondsLeft, 24)
+		T.equal(view.urgency, "Normal")
+		T.equal(view.passEnabled, true)
+		T.equal(view.hint, "Pick a card, or Pass")
+	end)
+
+	T.test("H7: the timer turns Warning at 10 s and Critical at 5 s, and never goes below 0", function()
+		local state = ready()
+		T.equal(BattleState.view(state, DEADLINE - 8).urgency, "Warning")
+		T.equal(BattleState.view(state, DEADLINE - 3).urgency, "Critical")
+		T.equal(BattleState.view(state, DEADLINE + 5).secondsLeft, 0)
+	end)
+
+	T.test("H3: unplayable cards explain why; playable cards select and deselect", function()
+		local state = ready()
+		T.equal(BattleState.tapCard(state, cardId("ember_flame_serpent"), NOW), nil)
+		T.equal(BattleState.view(state, NOW).hint, "Needs 3 energy")
+		T.equal(state.selectedCardId, nil)
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW + 4)
+		local view = BattleState.view(state, NOW + 4)
+		T.equal(state.selectedCardId, cardId("ember_cinder_bolt"))
+		T.equal(view.hint, "Choose a target for Cinder Bolt", "notice has worn off")
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW + 4)
+		T.equal(state.selectedCardId, nil, "second tap deselects")
+	end)
+
+	T.test("H4: a damage spell targets only living enemies, and sends one Cast", function()
+		local state = ready()
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
+		local view = BattleState.view(state, NOW)
+		T.equal(view.enemies[1].targetable, true)
+		T.equal(view.party[2].targetable, false)
+		T.equal(BattleState.tapTarget(state, "P2"), nil, "can't hit an ally")
+		local request = BattleState.tapTarget(state, "E1") :: any
+		T.equal(request.kind, "Cast")
+		T.equal(request.cardId, cardId("ember_cinder_bolt"))
+		T.equal(request.targetId, "E1")
+		T.equal(request.round, 2)
+		T.equal(request.participantId, nil, "never says who is acting")
+		local after = BattleState.view(state, NOW)
+		T.equal(after.cardsLocked, true)
+		T.equal(after.passEnabled, false)
+		T.equal(BattleState.tapTarget(state, "E1"), nil, "no second action")
+	end)
+
+	T.test("H5: a shield targets yourself or an ally, not the enemy", function()
+		local state = ready()
+		BattleState.tapCard(state, cardId("glacier_crystal_barrier"), NOW)
+		local targets = BattleState.validTargets(state)
+		T.truthy(targets.P1 and targets.P2, "both players")
+		T.equal(targets.E1, nil)
+	end)
+
+	T.test("H6: an all-enemy spell casts on a second tap", function()
+		local state = ready()
+		local hand = CombatFixtures.privateHand()
+		for _, card in hand.cards do
+			card.playable = true
+		end
+		hand.seq += 1
+		BattleState.applyHand(state, hand)
+		local drake = cardId("tempest_thunder_drake")
+		T.equal(BattleState.tapCard(state, drake, NOW), nil)
+		T.equal(BattleState.view(state, NOW).hint, "Tap Thunder Drake again to cast it at every enemy")
+		local request = BattleState.tapCard(state, drake, NOW) :: any
+		T.equal(request.kind, "Cast")
+		T.equal(request.targetId, "E1")
+	end)
+
+	T.test("H8: Pass sends once, then waits", function()
+		local state = ready()
+		local request = BattleState.pass(state) :: any
+		T.equal(request.kind, "Pass")
+		T.equal(BattleState.pass(state), nil)
+		T.equal(BattleState.view(state, NOW).hint, "Waiting for the round to resolve...", "P2 already acted")
+	end)
+
+	T.test("H9: a refusal unlocks the hand and says why, for a few seconds", function()
+		local state = ready()
+		BattleState.pass(state)
+		BattleState.applyRejection(
+			state,
+			{ protocolVersion = 1, battleId = CombatFixtures.BattleId, reason = "WrongRound" },
+			NOW
+		)
+		local view = BattleState.view(state, NOW)
+		T.equal(view.hint, "Too late: the round moved on")
+		T.equal(view.passEnabled, true)
+		T.equal(BattleState.view(state, NOW + BattleState.NoticeSeconds).hint, "Pick a card, or Pass")
+	end)
+
+	T.test("H10: who is still choosing is shown by name; old snapshots are ignored", function()
+		local state = ready()
+		local waiting = CombatFixtures.planningSnapshot()
+		waiting.seq += 1
+		waiting.participants[2].hasActed = false
+		BattleState.applySnapshot(state, waiting)
+		BattleState.pass(state)
+		T.equal(BattleState.view(state, NOW).hint, "Waiting for Player Two...")
+		local stale = CombatFixtures.planningSnapshot()
+		stale.seq = 1
+		stale.round = 1
+		BattleState.applySnapshot(state, stale)
+		T.equal((state.snapshot :: any).round, 2, "stale snapshot ignored")
+	end)
+
+	T.test("a new round clears the selection and the waiting state", function()
+		local state = ready()
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
+		BattleState.tapTarget(state, "E1")
+		local nextRound = CombatFixtures.planningSnapshot()
+		nextRound.seq += 5
+		nextRound.round = 3
+		BattleState.applySnapshot(state, nextRound)
+		T.equal(state.submitted, false)
+		T.equal(state.selectedCardId, nil)
+		T.equal(BattleState.view(state, NOW).passEnabled, true)
+	end)
+
+	T.test("the battle log reads the resolve events in plain words, newest last", function()
+		local state = ready()
+		BattleState.applyPresentation(state, CombatFixtures.resolveBatch())
+		local log = BattleState.view(state, NOW).log
+		T.equal(#log, BattleState.LogLines, "only the last few lines")
+		T.equal(log[#log], "Hollow Sentinel took 40 damage from burning")
+		T.truthy(string.find(table.concat(log, "\n"), "You took 30 damage (60 blocked)", 1, true), "you, with shield")
+	end)
+
+	T.test("H12: result banner and rematch", function()
+		local state = ready()
+		BattleState.applySnapshot(state, CombatFixtures.finishedSnapshot("Victory"))
+		local view = BattleState.view(state, NOW)
+		T.truthy(view.banner, "banner shown")
+		T.equal((view.banner :: any).outcome, "Victory")
+		T.equal(view.passEnabled, false)
+		local request = BattleState.rematch(state) :: any
+		T.equal(request.kind, "Rematch")
+		T.equal(BattleState.rematch(state), nil, "only once")
+		T.equal((BattleState.view(state, NOW).banner :: any).rematchText, "Waiting for the others...")
+	end)
+
+	T.test("defeated players can't act and are told the team fights on", function()
+		local state = ready()
+		local snapshot = CombatFixtures.planningSnapshot()
+		snapshot.seq += 1
+		snapshot.participants[1].health = 0
+		BattleState.applySnapshot(state, snapshot)
+		T.equal(BattleState.pass(state), nil)
+		T.equal(BattleState.view(state, NOW).hint, "You were defeated. Your team fights on.")
+		T.equal(BattleState.view(state, NOW).party[1].defeated, true)
+	end)
+
+	T.test("cleanup hides the HUD; a new battle starts fresh", function()
+		local state = ready()
+		BattleState.applyPresentation(state, CombatFixtures.resolveBatch())
+		local cleanup = CombatFixtures.finishedSnapshot("Defeat")
+		cleanup.seq += 10
+		cleanup.phase = "Cleanup"
+		BattleState.applySnapshot(state, cleanup)
+		T.equal(BattleState.view(state, NOW).visible, false)
+		local other = CombatFixtures.planningSnapshot()
+		other.battleId = "another-battle"
+		other.seq = 1
+		BattleState.applySnapshot(state, other)
+		T.equal(BattleState.view(state, NOW).visible, true)
+		T.equal(#state.log, 0, "old log cleared")
+		T.equal(state.hand, nil, "old hand dropped")
+	end)
+end

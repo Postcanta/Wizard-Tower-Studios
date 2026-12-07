@@ -1,0 +1,428 @@
+--!strict
+-- Battle HUD drawing (U10). Owner: U. Turns a BattleState view into GUI objects, laid out by HudLayout and
+-- colored by the A00 palette. Holds no game logic: taps go straight to the handlers.
+-- Built once, then updated in place every frame; re-laid out when the screen size or party size changes.
+
+local HudLayout = require("./HudLayout")
+local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+
+type View = any -- BattleState.View (kept loose to avoid a require cycle through types)
+
+export type Handlers = {
+	onCard: (cardId: string) -> (),
+	onTarget: (participantId: string) -> (),
+	onPass: () -> (),
+	onRematch: () -> (),
+}
+
+type RowUi =
+	{ button: TextButton, name: TextLabel, fill: Frame, health: TextLabel, status: TextLabel, stroke: UIStroke }
+type CardUi = {
+	button: TextButton,
+	name: TextLabel,
+	cost: TextLabel,
+	text: TextLabel,
+	stripe: Frame,
+	stroke: UIStroke,
+}
+
+export type Hud = {
+	gui: ScreenGui,
+	root: Frame,
+	handlers: Handlers,
+	topBar: TextLabel,
+	hint: TextLabel,
+	log: TextLabel,
+	pass: TextButton,
+	banner: Frame,
+	bannerText: TextLabel,
+	rematch: TextButton,
+	party: { RowUi },
+	enemies: { RowUi },
+	cards: { CardUi },
+	cardIds: { string },
+	rowIds: { [TextButton]: string },
+	layoutKey: string,
+	layout: HudLayout.Layout?,
+	compact: boolean,
+}
+
+local BattleHud = {}
+
+local function color(name: string): Color3
+	return Palette.color(name)
+end
+
+local function make(className: string, props: { [string]: any }, children: { Instance }?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = instance
+	end
+	instance.Parent = props.Parent
+	return instance
+end
+
+local function label(props: { [string]: any }): TextLabel
+	local base = {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextColor3 = color("Parchment"),
+		TextSize = 16,
+		TextWrapped = true,
+	}
+	for key, value in props do
+		base[key] = value
+	end
+	return make("TextLabel", base)
+end
+
+local function corner(radius: number): UICorner
+	return make("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function place(instance: GuiObject, rect: HudLayout.Rect)
+	instance.Position = UDim2.fromOffset(rect.x, rect.y)
+	instance.Size = UDim2.fromOffset(rect.w, rect.h)
+end
+
+local function makeRow(hud: Hud, parent: Instance): RowUi
+	local button: TextButton = make("TextButton", {
+		Parent = parent,
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = color("Slate"),
+		BackgroundTransparency = 0.1,
+	}, { corner(8) })
+	local stroke: UIStroke = make("UIStroke", {
+		Parent = button,
+		Thickness = 2,
+		Color = color("Gold"),
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Enabled = false,
+	})
+	local name = label({
+		Parent = button,
+		Position = UDim2.fromOffset(8, 2),
+		Size = UDim2.new(1, -16, 0.4, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.GothamBold,
+	})
+	local bar = make("Frame", {
+		Parent = button,
+		Position = UDim2.new(0, 8, 0.45, 0),
+		Size = UDim2.fromScale(0.55, 0.22),
+		BackgroundColor3 = color("Night"),
+	}, { corner(4) })
+	local fill = make("Frame", {
+		Parent = bar,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = color("Health"),
+	}, { corner(4) })
+	local health = label({
+		Parent = button,
+		Position = UDim2.new(0.6, 4, 0.4, 0),
+		Size = UDim2.new(0.4, -12, 0.32, 0),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = 14,
+	})
+	local status = label({
+		Parent = button,
+		Position = UDim2.new(0, 8, 0.7, 0),
+		Size = UDim2.new(1, -16, 0.3, -2),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = color("Mist"),
+		TextSize = 14,
+	})
+	button.Activated:Connect(function()
+		local id = hud.rowIds[button]
+		if id then
+			hud.handlers.onTarget(id)
+		end
+	end)
+	return { button = button, name = name, fill = fill, health = health, status = status, stroke = stroke }
+end
+
+local function makeCard(hud: Hud, index: number): CardUi
+	local button: TextButton = make("TextButton", {
+		Parent = hud.root,
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = color("Parchment"),
+	}, { corner(10) })
+	local stroke: UIStroke = make("UIStroke", {
+		Parent = button,
+		Thickness = 3,
+		Color = color("Gold"),
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Enabled = false,
+	})
+	local stripe = make("Frame", {
+		Parent = button,
+		Size = UDim2.new(1, 0, 0, 8),
+		BorderSizePixel = 0,
+	}, { corner(10) })
+	local cost = label({
+		Parent = button,
+		Position = UDim2.new(1, -30, 0, 10),
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = color("Gold"),
+		TextColor3 = color("Night"),
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+	})
+	corner(12).Parent = cost
+	local name = label({
+		Parent = button,
+		Position = UDim2.fromOffset(6, 12),
+		Size = UDim2.new(1, -38, 0.3, 0),
+		TextColor3 = color("Night"),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextSize = 14,
+	})
+	local text = label({
+		Parent = button,
+		Position = UDim2.new(0, 6, 0.42, 0),
+		Size = UDim2.new(1, -12, 0.56, 0),
+		TextColor3 = color("Slate"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextSize = 12, -- card detail text, shown on bigger screens only
+	})
+	button.Activated:Connect(function()
+		local id = hud.cardIds[index]
+		if id then
+			hud.handlers.onCard(id)
+		end
+	end)
+	return { button = button, name = name, cost = cost, text = text, stripe = stripe, stroke = stroke }
+end
+
+function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
+	local gui: ScreenGui = make("ScreenGui", {
+		Name = "ArcaneBattleHud",
+		ResetOnSpawn = false,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Enabled = false,
+	})
+	local root: Frame = make("Frame", { Parent = gui, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+
+	local hud: Hud = {
+		gui = gui,
+		root = root,
+		handlers = handlers,
+		topBar = label({
+			Parent = root,
+			BackgroundTransparency = 0.15,
+			BackgroundColor3 = color("Night"),
+			Font = Enum.Font.GothamBold,
+		}),
+		hint = label({ Parent = root, TextColor3 = color("Gold"), Font = Enum.Font.GothamBold }),
+		log = label({
+			Parent = root,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextSize = 14,
+			TextStrokeTransparency = 0.4,
+		}),
+		pass = make("TextButton", {
+			Parent = root,
+			Text = "PASS",
+			Font = Enum.Font.GothamBold,
+			TextSize = 18,
+			TextColor3 = color("Night"),
+			BackgroundColor3 = color("Gold"),
+		}, { corner(10) }),
+		banner = make("Frame", {
+			Parent = root,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.45),
+			Size = UDim2.fromOffset(320, 160),
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = 0.05,
+			Visible = false,
+			ZIndex = 5,
+		}, { corner(14) }),
+		bannerText = nil :: any,
+		rematch = nil :: any,
+		party = {},
+		enemies = {},
+		cards = {},
+		cardIds = {},
+		rowIds = {},
+		layoutKey = "",
+		layout = nil,
+		compact = false,
+	}
+	corner(6).Parent = hud.topBar
+	hud.bannerText = label({
+		Parent = hud.banner,
+		Position = UDim2.fromOffset(0, 16),
+		Size = UDim2.new(1, 0, 0, 56),
+		TextSize = 40,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = color("Gold"),
+		ZIndex = 6,
+	})
+	hud.rematch = make("TextButton", {
+		Parent = hud.banner,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 88),
+		Size = UDim2.fromOffset(220, 52),
+		Text = "Rematch",
+		Font = Enum.Font.GothamBold,
+		TextSize = 18,
+		TextColor3 = color("Night"),
+		BackgroundColor3 = color("Gold"),
+		ZIndex = 6,
+	}, { corner(10) })
+
+	hud.pass.Activated:Connect(function()
+		handlers.onPass()
+	end)
+	hud.rematch.Activated:Connect(function()
+		handlers.onRematch()
+	end)
+	for index = 1, HudLayout.Rules.MaxHandCards do
+		hud.cards[index] = makeCard(hud, index)
+	end
+
+	gui.Parent = playerGui
+	return hud
+end
+
+local function relayout(hud: Hud, partyCount: number, enemyCount: number)
+	local size = hud.root.AbsoluteSize
+	local key = `{size.X}x{size.Y}:{partyCount}:{enemyCount}`
+	if key == hud.layoutKey or size.X < 1 then
+		return
+	end
+	hud.layoutKey = key
+	local layout =
+		HudLayout.compute(size.X, size.Y, { left = 0, top = 0, right = 0, bottom = 0 }, partyCount, enemyCount)
+	hud.compact = layout.compact
+	hud.layout = layout
+
+	place(hud.topBar, layout.topBar)
+	place(hud.hint, layout.hint)
+	place(hud.pass, layout.pass)
+	local view = layout.battleView
+	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
+	for index, card in hud.cards do
+		place(card.button, layout.cards[index])
+	end
+	local function rows(list: { RowUi }, rects: { HudLayout.Rect })
+		while #list < #rects do
+			table.insert(list, makeRow(hud, hud.root))
+		end
+		for index, row in list do
+			local rect = rects[index]
+			row.button.Visible = rect ~= nil
+			if rect then
+				place(row.button, rect)
+			end
+		end
+	end
+	rows(hud.party, layout.partyRows)
+	rows(hud.enemies, layout.enemyRows)
+end
+
+local function drawRow(hud: Hud, row: RowUi, data: any)
+	hud.rowIds[row.button] = data.id
+	row.name.Text = data.name .. (if data.ready then "  ✓" else "") .. (if data.connected then "" else "  (away)")
+	row.health.Text = data.healthText
+	row.fill.Size = UDim2.fromScale(data.healthFraction, 1)
+	row.fill.BackgroundColor3 = color(if data.healthFraction < 0.3 then "HealthLow" else "Health")
+	local parts = { `Energy {data.energy}` }
+	if data.shield > 0 then
+		table.insert(parts, `Shield {data.shield}`)
+	end
+	if data.burnTurns > 0 then
+		table.insert(parts, `Burning ({data.burnTurns})`)
+	end
+	row.status.Text = table.concat(parts, "  ·  ")
+	row.stroke.Enabled = data.targetable
+	row.button.BackgroundTransparency = if data.defeated then 0.6 else 0.1
+	row.button.Active = data.targetable
+end
+
+function BattleHud.render(hud: Hud, view: View)
+	hud.gui.Enabled = view.visible
+	if not view.visible then
+		return
+	end
+	relayout(hud, math.max(1, #view.party), math.max(1, #view.enemies))
+
+	local timer = if view.secondsLeft then `  ·  {view.secondsLeft}s` else ""
+	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}`
+	hud.topBar.TextColor3 = color(if view.urgency == "Normal" then "Parchment" else "Gold")
+	hud.topBar.TextTransparency = if view.urgency == "Critical" and os.clock() % 1 < 0.5 then 0.35 else 0
+	hud.hint.Text = view.hint
+	hud.log.Text = table.concat(view.log, "\n")
+
+	table.clear(hud.rowIds)
+	for index, row in hud.party do
+		if view.party[index] then
+			drawRow(hud, row, view.party[index])
+		end
+	end
+	for index, row in hud.enemies do
+		if view.enemies[index] then
+			row.name.TextColor3 = color("Enemy")
+			drawRow(hud, row, view.enemies[index])
+		end
+	end
+
+	for index, ui in hud.cards do
+		local card = view.cards[index]
+		ui.button.Visible = card ~= nil
+		hud.cardIds[index] = if card then card.cardId else nil :: any
+		if card then
+			local school = Palette.Schools[card.school]
+			ui.stripe.BackgroundColor3 = color(if school then school.main else "Mist")
+			ui.name.Text = card.name
+			ui.cost.Text = tostring(card.cost)
+			ui.text.Text = card.description
+			ui.text.Visible = not hud.compact -- phones: name and cost only, keeping all phone text 14 px or larger
+			ui.stroke.Enabled = card.selected
+			local dim = not card.playable or view.cardsLocked
+			ui.button.BackgroundTransparency = if dim then 0.45 else 0
+		end
+	end
+	-- Lift the selected card a little.
+	local layout = hud.layout
+	if layout then
+		for index, ui in hud.cards do
+			local card = view.cards[index]
+			local rect = layout.cards[index]
+			if rect then
+				ui.button.Position = UDim2.fromOffset(rect.x, rect.y - (if card and card.selected then 12 else 0))
+			end
+		end
+	end
+
+	hud.pass.Active = view.passEnabled
+	hud.pass.BackgroundTransparency = if view.passEnabled then 0 else 0.5
+
+	local banner = view.banner
+	hud.banner.Visible = banner ~= nil
+	if banner then
+		hud.bannerText.Text = if banner.outcome == "Victory" then "Victory!" else "Defeat"
+		hud.rematch.Text = banner.rematchText
+		hud.rematch.Active = banner.rematchEnabled
+		hud.rematch.BackgroundTransparency = if banner.rematchEnabled then 0 else 0.5
+	end
+end
+
+function BattleHud.destroy(hud: Hud)
+	hud.gui:Destroy()
+end
+
+return table.freeze(BattleHud)
