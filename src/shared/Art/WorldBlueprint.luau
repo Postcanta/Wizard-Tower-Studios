@@ -440,12 +440,20 @@ local function wood(): { Piece }
 	return pieces
 end
 
+-- The ruins' center and its broken pillars (angle around the center, height); none on the way in (west).
+local RUINS_X = 185
+local RUIN_PILLARS = { { 30, 9 }, { 80, 4 }, { 130, 7 }, { 230, 3 }, { 280, 8 }, { 330, 5 } }
+local function ruinPillarAt(angle: number): Vec
+	local a = math.rad(angle)
+	return v(RUINS_X + math.cos(a) * 12, 0, math.sin(a) * 12)
+end
+
 local function ruins(): { Piece }
 	local pieces: { Piece } = {}
 	local function add(p: Piece)
 		table.insert(pieces, p)
 	end
-	local cx = 185
+	local cx = RUINS_X
 	add({
 		name = "Floor",
 		shape = "Cylinder",
@@ -457,15 +465,14 @@ local function ruins(): { Piece }
 		collide = true,
 	})
 	-- Broken pillars around the edge, none on the way in (west).
-	local heights = { 9, 4, 7, 3, 8, 5 }
-	for i, angle in { 30, 80, 130, 230, 280, 330 } do
-		local a = math.rad(angle)
-		local h = heights[i]
+	for i, pillar in RUIN_PILLARS do
+		local h = pillar[2]
+		local at = ruinPillarAt(pillar[1])
 		add({
 			name = `Pillar{i}`,
 			shape = "Block",
 			size = v(2.4, h, 2.4),
-			position = v(cx + math.cos(a) * 12, h / 2, math.sin(a) * 12),
+			position = v(at.x, h / 2, at.z),
 			color = "Stone",
 			material = "Rock",
 			collide = true,
@@ -718,6 +725,7 @@ export type ArtSpot = {
 	area: string,
 	position: Vec,
 	rotationY: number?,
+	scale: number?, -- uniform scale of the template (1 when left out)
 	replaces: { string }?,
 }
 
@@ -793,6 +801,84 @@ local function artSpots(): { ArtSpot }
 			})
 		end
 	end
+
+	-- Stage 3: Hollowmere Wood and the Sunken Ruins.
+	-- Trees: two kinds, alternating, each turned a different way. Templates are 20 tall (a canopy of 10); scaled to the
+	-- blueprint's canopy size.
+	for i, tree in TREES do
+		table.insert(spots, {
+			art = if i % 2 == 1 then "TreeOak" else "TreeBirch",
+			area = "HollowmereWood",
+			position = v(tree[1], 0, tree[2]),
+			rotationY = (i * 47) % 360,
+			scale = tree[3] / 10,
+			replaces = { `Trunk{i}`, `Canopy{i}` },
+		})
+	end
+	-- The Sentinel Stone faces the path that leads to it (south); its glowing rune still floats above it.
+	local s = WorldBlueprint.SentinelStone
+	table.insert(spots, {
+		art = "SentinelStone",
+		area = "HollowmereWood",
+		position = v(s.x, 0, s.z),
+		replaces = { "SentinelStone" },
+	})
+	-- The Thornling Thicket: a bramble-wrapped stump facing its path (north) and four bramble bushes.
+	local t = WorldBlueprint.ThornlingThicket
+	table.insert(spots, {
+		art = "ThicketStump",
+		area = "HollowmereWood",
+		position = v(t.x, 0, t.z),
+		rotationY = 180,
+		replaces = { "ThicketStone" },
+	})
+	for i, offset in { { -4, -2 }, { 4, -2 }, { -3, -5 }, { 3, -5 } } do
+		table.insert(spots, {
+			art = "BrambleBush",
+			area = "HollowmereWood",
+			position = v(t.x + offset[1], 0, t.z + offset[2]),
+			rotationY = i * 90,
+			replaces = { `ThicketBush{i}` },
+		})
+	end
+	-- Glowing mushrooms dotted around the wood (decoration only, off the paths).
+	for i, spot in { { 86, -9 }, { 102, 20 }, { 120, -22 }, { 132, 6 }, { 96, 26 }, { 140, -30 } } do
+		table.insert(spots, {
+			art = "Mushrooms",
+			area = "HollowmereWood",
+			position = v(spot[1], 0, spot[2]),
+			rotationY = i * 61,
+			scale = 1 + (i % 3) * 0.2,
+		})
+	end
+	-- Ruins: tall broken columns (9 tall) and short stumps (4 tall), scaled to each pillar's height.
+	for i, pillar in RUIN_PILLARS do
+		local h = pillar[2]
+		local tall = h >= 7
+		table.insert(spots, {
+			art = if tall then "RuinColumn" else "RuinStump",
+			area = "SunkenRuins",
+			position = ruinPillarAt(pillar[1]),
+			rotationY = pillar[1],
+			scale = h / (if tall then 9 else 4),
+			replaces = { `Pillar{i}` },
+		})
+	end
+	table.insert(spots, {
+		art = "FallenColumn",
+		area = "SunkenRuins",
+		position = v(RUINS_X + 4, 0, -7),
+		rotationY = 30,
+		replaces = { "FallenPillar" },
+	})
+	-- The carved slab, turned so its runes face the way in (west); the glowing strip and its light stay.
+	table.insert(spots, {
+		art = "CarvedSlab",
+		area = "SunkenRuins",
+		position = v(RUINS_X + 6, 0, 4),
+		rotationY = 120,
+		replaces = { "CarvingSlab" },
+	})
 	return spots
 end
 

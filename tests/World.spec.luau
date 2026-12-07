@@ -347,6 +347,7 @@ return function(T)
 			T.equal(entry and entry.path, `ServerStorage/WorldArt/{spot.art}`, `{label} template path`)
 			T.truthy(areas[spot.area] ~= nil, `{label} area exists`)
 			T.truthy(spot.position.y >= 0, `{label} is not below the ground`)
+			T.truthy(spot.scale == nil or (spot.scale > 0.2 and spot.scale < 5), `{label} scale is sensible`)
 			local dx, dz = spot.position.x - o.x, spot.position.z - o.z
 			T.truthy(math.sqrt(dx * dx + dz * dz) > r, `{label} stays off the arena`)
 			for _, name in spot.replaces or {} do
