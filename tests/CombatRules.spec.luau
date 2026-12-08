@@ -1637,4 +1637,138 @@ return function(T)
 		thornling.actions = { { kind = "Cast", battleId = "b1", round = 1, cardId = "s", targetId = "P1" } }
 		T.equal(Initiative.order(h.battle)[1].actor.id, "E1", "the quick strike beats a slow summon")
 	end)
+
+	-- P6: has the enemy cast `spellId` at `targetId` this round (planned, paid for).
+	local function enemyCasts(h: Harness, enemyId: string, spellId: string, targetId: string)
+		local e = get(h, enemyId)
+		e.energy = 10
+		e.hand = { { cardId = `ec-{spellId}`, spellId = spellId } }
+		e.actions = {
+			{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = `ec-{spellId}`, targetId = targetId },
+		}
+	end
+
+	T.test("P6: Wind Veil makes the next single-target enemy spell miss; it builds Momentum", function()
+		local h = start(1)
+		local p1 = get(h, "P1")
+		p1.energy = 5
+		enemyCasts(h, "E1", "enemy_frost_lance", "P1")
+		T.equal(castSpell(h, "P1", "zephyr_wind_veil", "P1"), nil)
+		local events = resolveEvents(h)
+		T.truthy(find(events, "StatusTick", "P1") and find(events, "StatusTick", "P1").status == "Evade", "missed")
+		T.equal(find(events, "Damage", "P1"), nil, "no damage")
+		T.equal(p1.health, p1.maxHealth)
+		T.equal(p1.evadeRound, nil, "used up")
+		T.equal(p1.momentum, 1, "Momentum +1")
+		local applied = find(events, "StatusApplied", "P1")
+		T.truthy(applied and applied.status == "Evade" and applied.turns == 1, "this round")
+		-- It rests: a veil next round is shrugged off, so one card can't cancel every enemy turn.
+		T.equal(p1.wardRestRound, h.battle.round, "resting through the next round")
+		p1.energy = 5
+		enemyCasts(h, "E1", "enemy_frost_lance", "P1")
+		T.equal(castSpell(h, "P1", "zephyr_wind_veil", "P1"), nil)
+		local again = resolveEvents(h)
+		local shrug = find(again, "StatusApplied", "P1")
+		T.truthy(shrug and shrug.status == "Evade" and shrug.turns == 0, "shrugged off")
+		T.truthy(find(again, "Damage", "P1"), "the lance lands")
+	end)
+
+	T.test("P6: Wind Veil and Deflection don't stop charged attacks or spells at everyone", function()
+		local h = start(1)
+		local p1 = get(h, "P1")
+		p1.evadeRound = 5
+		enemyCasts(h, "E1", "enemy_hollow_slam", "P1")
+		pass(h, "P1")
+		T.truthy(get(h, "E1").charging, "winding up")
+		pass(h, "P1")
+		T.truthy(find(resolveEvents(h), "Damage", "P1"), "the slam lands through the veil")
+		T.truthy(p1.evadeRound ~= nil, "the veil is still there")
+	end)
+
+	T.test("P6: Deflection throws the hit onto another enemy (or back at a lone attacker)", function()
+		local h = start(1, {
+			{ id = "E1", displayName = "Thornling 1", kind = "thornling" },
+			{ id = "E2", displayName = "Thornling 2", kind = "thornling" },
+		})
+		local p1, e1, e2 = get(h, "P1"), get(h, "E1"), get(h, "E2")
+		p1.deflectRound = h.battle.round
+		enemyCasts(h, "E1", "enemy_cinder_bolt", "P1")
+		e2.actions = {}
+		e2.energy = 0
+		local before = e2.health
+		pass(h, "P1")
+		local events = resolveEvents(h)
+		local tick = find(events, "StatusTick", "P1")
+		T.truthy(tick and tick.status == "Deflect", "deflected")
+		T.equal(find(events, "Damage", "P1"), nil)
+		T.truthy(e2.health < before, "the other thornling takes it")
+		T.equal(p1.deflectRound, nil)
+		-- Alone, the attacker hits itself.
+		local solo = start(1)
+		local q1, se = get(solo, "P1"), get(solo, "E1")
+		q1.deflectRound = solo.battle.round
+		enemyCasts(solo, "E1", "enemy_frost_lance", "P1")
+		local full = se.health
+		pass(solo, "P1")
+		T.truthy(se.health < full, "the Sentinel's own lance hits it")
+		T.equal(q1.health, q1.maxHealth)
+	end)
+
+	T.test("P6: Momentum caps at 3, Sky Sovereign spends it all for 20% more each", function()
+		local h = start(1)
+		quietEnemy(h)
+		local p1 = get(h, "P1")
+		p1.momentum = 3
+		p1.energy = 10
+		T.equal(castSpell(h, "P1", "zephyr_wind_blade", "E1"), nil)
+		T.equal(p1.momentum, 3, "already full: no more")
+		quietEnemy(h)
+		p1.energy = 10
+		T.equal(castSpell(h, "P1", "zephyr_sky_sovereign", "E1"), nil)
+		local events = resolveEvents(h)
+		local spent = find(events, "StatusTick", "P1")
+		T.truthy(spent and spent.status == "Momentum" and spent.amount == 3, "all three spent")
+		local hit = find(events, "Damage", "E1")
+		T.truthy(hit and hit.amount + hit.absorbed >= math.floor(280 * 1.6), "+60%")
+		T.equal(p1.momentum, 0)
+	end)
+
+	T.test(
+		"P6: Tailwind boosts and hastens an ally; Headwind weakens and delays; Momentum quickens a Zephyr",
+		function()
+			local Initiative = require("@game/ServerScriptService/Server/Gameplay/Initiative")
+			local h = start(2)
+			quietEnemy(h)
+			local p1, p2, e = get(h, "P1"), get(h, "P2"), get(h, "E1")
+			p1.energy, p2.energy = 5, 5
+			T.equal(castSpell(h, "P1", "zephyr_tailwind", "P2"), nil)
+			T.equal(castSpell(h, "P2", "zephyr_headwind", "E1"), nil)
+			T.equal(p2.charm, 20, "boosted")
+			T.truthy(p2.haste and p2.haste.amount == 2, "hastened")
+			T.equal(e.weakness, 20, "weakened")
+			T.truthy(e.delay and e.delay.amount == 2, "delayed")
+			-- Next round (initiative on): the ally gets +2, the enemy -2.
+			T.equal(Initiative.statusModifier(h.battle, p2), 2)
+			T.equal(Initiative.statusModifier(h.battle, e), -2)
+			T.equal(p1.momentum, 1)
+			p1.momentum = 2
+			T.equal(Initiative.statusModifier(h.battle, p1), 1, "Momentum 2+: a step quicker")
+		end
+	)
+
+	T.test("P6: enemies aim around a veiled player while someone else can be hit", function()
+		local EnemyAI = require("@game/ServerScriptService/Server/Gameplay/EnemyAI")
+		local h = start(2)
+		local p1 = get(h, "P1")
+		p1.evadeRound = h.battle.round + 1
+		p1.health = 50 -- would be the lethal pick
+		local e = get(h, "E1")
+		e.energy = 10
+		e.hand = { { cardId = "l", spellId = "enemy_frost_lance" } }
+		for _, action in EnemyAI.plan(h.battle, e, 1) do
+			if action.kind == "Cast" then
+				T.equal((action :: any).targetId, "P2", "not the veiled one")
+			end
+		end
+	end)
 end

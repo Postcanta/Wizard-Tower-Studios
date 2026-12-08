@@ -22,9 +22,9 @@ end
 
 return function(T)
 	T.test(
-		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one, G44 one, P3 two, P5 seven, P9 three",
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one, G44 one, P3 two, P5 seven, P9 three, P6 eight",
 		function()
-			T.equal(#SpellConfig.All, 35, "spell count")
+			T.equal(#SpellConfig.All, 43, "spell count")
 			T.equal(
 				table.concat(BattleRules.Player.PrototypeSpells, ","),
 				table.concat(CombatFixtures.SpellIds, ","),

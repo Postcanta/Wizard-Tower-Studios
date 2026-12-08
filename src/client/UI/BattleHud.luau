@@ -421,6 +421,12 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.vitality and data.vitality > 0 then
 		table.insert(parts, `Vitality {data.vitality}`) -- P5
 	end
+	if data.momentum and data.momentum > 0 then
+		table.insert(parts, `Momentum {data.momentum}`) -- P6
+	end
+	if data.ward then
+		table.insert(parts, data.ward) -- P6
+	end
 	if data.frozen then
 		table.insert(parts, "Frozen")
 	end

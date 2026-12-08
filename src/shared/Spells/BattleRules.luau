@@ -100,6 +100,13 @@ BattleRules.ThermalShatterPercent = ReactionConfig.ById.ThermalShatter.percent -
 -- P5: Verdant charges. A Verdant spell's healing gives one charge per HealPerCharge it actually restores (overhealing
 -- gives none), up to Max. Spells with `empower` spend them all.
 BattleRules.Vitality = table.freeze({ Max = 3, HealPerCharge = 60 })
+-- P6: Zephyr charges. A Zephyr spell with `momentum` gives that many when it lands, up to Max; spells with `empower`
+-- spend them all. While held, each charge takes Guard percent off enemy spell damage to the Zephyr (riding the wind),
+-- and PriorityAt or more adds Priority to its initiative (initiative battles only).
+BattleRules.Momentum = table.freeze({ Max = 3, Guard = 5, PriorityAt = 2, Priority = 1 })
+-- P6: after a Wind Veil or Deflection takes a hit, that participant can't be warded again for this many rounds after
+-- (a new ward cast then is shrugged off), so one card can't cancel every enemy turn.
+BattleRules.WardRestRounds = 1
 
 -- P9: telegraphs and charged attacks.
 --   Telegraphs: enemies choose this round's actions when planning starts, and the snapshot shows them (spell and

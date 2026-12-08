@@ -16,7 +16,7 @@ local SpellConfig = require("./SpellConfig")
 
 export type School = SpellConfig.School
 
--- A school's own resource (a charge meter), for schools that need one: so far Verdant's Vitality (P5). The battle rules
+-- A school's own resource (a charge meter), for schools that need one: Verdant's Vitality (P5), Zephyr's Momentum (P6). The battle rules
 -- read it by id, so a school that adds one also adds the rule that uses it.
 export type Resource = { id: string, displayName: string, max: number }
 
@@ -88,6 +88,20 @@ local ALL: { Entry } = {
 		sound = "SfxCastVerdant",
 		attack = { effect = "Projectile", template = "VfxEmberProjectile" }, -- tinted emerald
 		resource = { id = "Vitality", displayName = "Vitality", max = 3 },
+	},
+	-- P6: initiative, disruption and tactical control; fragile. Its resource, Momentum, is in BattleRules.Momentum.
+	{
+		id = "Zephyr",
+		displayName = "Zephyr",
+		description = "Air magic. Speed your friends, slow your foes, and turn their attacks aside.",
+		role = "initiative, disruption and tactical control; fragile and timing-dependent",
+		color = "#4FD8C8", -- turquoise
+		glow = "#EEF3F7", -- white and silver
+		title = "Master of Zephyr",
+		starterDeck = { zephyr_wind_blade = 3, zephyr_wind_veil = 2, ember_cinder_bolt = 2 },
+		sound = "SfxCastZephyr",
+		attack = { effect = "Projectile", template = "VfxEmberProjectile" }, -- tinted turquoise
+		resource = { id = "Momentum", displayName = "Momentum", max = 3 },
 	},
 }
 

@@ -319,6 +319,63 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.5,
 		sound = "SfxCastVerdant",
 	}),
+	-- P6 Zephyr: borrowed templates (tinted turquoise by school) until its own art (an A item); wards use the shield.
+	zephyr_wind_blade = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.7,
+		travel = 0.4,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_tailwind = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.5,
+		travel = 0.5,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_headwind = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.6,
+		travel = 0.45,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_wind_veil = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 0.9,
+		travel = 0,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_cyclone = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 1.1,
+		travel = 0,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_deflection = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 1,
+		travel = 0,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_gale_force = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.9,
+		travel = 0.35,
+		sound = "SfxCastZephyr",
+	}),
+	zephyr_sky_sovereign = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 2,
+		travel = 0.6,
+		sound = "SfxCastZephyr",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -359,6 +416,9 @@ EffectPlan.StatusColors = table.freeze({
 	Interrupt = "Tempest", -- G43
 	Bond = "Verdant", -- P5
 	Vitality = "Verdant", -- P5
+	Momentum = "Zephyr", -- P6
+	Evade = "Zephyr", -- P6
+	Deflect = "Zephyr", -- P6
 } :: { [string]: string })
 
 -- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
@@ -570,6 +630,23 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = "Reflect",
+				pulse = true,
+			})
+			landed = t
+			t += T.AfterBurnFlare
+		elseif
+			event.kind == "StatusTick"
+			and (event.status == "Momentum" or event.status == "Evade" or event.status == "Deflect")
+		then
+			-- P6: Momentum spent as the spell goes, or a ward takes the hit (a miss, or the throw onto another enemy).
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Zephyr",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = event.status,
 				pulse = true,
 			})
 			landed = t

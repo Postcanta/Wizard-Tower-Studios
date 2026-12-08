@@ -73,6 +73,10 @@ export type Participant = {
 	vitality: number, -- P5: Verdant charges (BattleRules.Vitality), 0 to Max
 	haste: Tempo?, -- G42: acts earlier (initiative); nil: none
 	delay: Tempo?, -- G42: acts later (initiative); nil: none
+	momentum: number, -- P6: Zephyr charges (BattleRules.Momentum), 0 to Max
+	evadeRound: number?, -- P6: Wind Veil: the last round the next eligible enemy spell at it misses; nil: none
+	deflectRound: number?, -- P6: Deflection: the last round the next eligible enemy spell at it is thrown aside
+	wardRestRound: number?, -- P6: the last round a new ward on it is shrugged off (BattleRules.WardRestRounds)
 	-- G43: the round an interrupt cost it an action (counts with freezes for the rest rule), and the round it was used.
 	interruptRound: number?,
 	interruptShown: number?,
@@ -214,6 +218,7 @@ local function newParticipant(
 		mark = 0,
 		reflect = 0,
 		vitality = 0,
+		momentum = 0,
 		deck = {},
 		hand = {},
 		discard = {},
@@ -461,6 +466,15 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		end
 		if p.regen then
 			table.insert(statuses, { kind = "Regen", amount = p.regen.healPerTurn, turnsLeft = p.regen.turnsLeft }) -- G41
+		end
+		if p.momentum > 0 then
+			table.insert(statuses, { kind = "Momentum", amount = p.momentum }) -- P6
+		end
+		if p.evadeRound and p.evadeRound >= battle.round then
+			table.insert(statuses, { kind = "Evade", amount = 0, turnsLeft = p.evadeRound - battle.round + 1 }) -- P6
+		end
+		if p.deflectRound and p.deflectRound >= battle.round then
+			table.insert(statuses, { kind = "Deflect", amount = 0, turnsLeft = p.deflectRound - battle.round + 1 }) -- P6
 		end
 		table.insert(participants, {
 			id = p.id,
@@ -758,6 +772,7 @@ local function restart(battle: Battle)
 		p.vitality = 0
 		p.charging = nil -- P9
 		p.haste, p.delay = nil, nil -- G42
+		p.momentum, p.evadeRound, p.deflectRound, p.wardRestRound = 0, nil, nil, nil -- P6
 		p.interruptRound = nil
 		p.interruptShown = nil
 		p.frozenRound = nil

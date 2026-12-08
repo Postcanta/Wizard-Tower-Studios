@@ -49,7 +49,8 @@ local function pickTarget(
 	if #taunting > 0 then
 		return taunting[1]
 	end
-	-- P9: players this plan hasn't already finished, and among them, not reflecting ones while there's anyone else.
+	-- P9: players this plan hasn't already finished, and among them, not reflecting (or P6: veiled or deflecting) ones
+	-- while there's anyone else.
 	local candidates: { Participant } = {}
 	for _, p in players do
 		if left(p, planned) > 0 then
@@ -61,7 +62,8 @@ local function pickTarget(
 	end
 	local open: { Participant } = {}
 	for _, p in candidates do
-		if p.reflect <= 0 then
+		local warded = (p.evadeRound or 0) >= battle.round or (p.deflectRound or 0) >= battle.round -- P6
+		if p.reflect <= 0 and not warded then
 			table.insert(open, p)
 		end
 	end

@@ -7,7 +7,7 @@
 --   - Casting priority: the enemy kind's own priority for that spell (EnemyKind.Priorities), else SpellSpeed.of:
 --     the spell's `priority`, else defensive spells and interrupts are quick, heavy summons and charged attacks slow.
 --   - Combatant modifier: `initiative` on the participant (an enemy kind's `Initiative`; gear later).
---   - Status modifiers: Haste adds, Delay takes away (Zephyr, P6).
+--   - Status modifiers: Haste adds, Delay takes away, and Momentum (PriorityAt or more) adds (Zephyr, P6).
 --   - PlayerBonus keeps most of the player advantage the legacy order gave.
 -- Higher scores go first. Ties keep the legacy order (players first, then turn order, then each one's action order),
 -- so the order is always deterministic and needs no roll: no action is ever duplicated, dropped or pushed past the
@@ -36,6 +36,11 @@ function Initiative.statusModifier(battle: Battle, actor: Participant): number
 	end
 	if delay and delay.fromRound <= battle.round and battle.round <= delay.untilRound then
 		total -= delay.amount
+	end
+	-- P6: a Zephyr riding its Momentum.
+	local momentum = BattleRules.Momentum
+	if actor.momentum >= momentum.PriorityAt then
+		total += momentum.Priority
 	end
 	return total
 end

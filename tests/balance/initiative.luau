@@ -17,6 +17,9 @@ local parties = {
 	{ "Glacier", "Glacier" },
 	{ "Tempest", "Tempest" },
 	{ "Tempest", "Verdant" },
+	{ "Zephyr" }, -- P6
+	{ "Tempest", "Zephyr" },
+	{ "Glacier", "Zephyr" },
 }
 local fights = {
 	{ level = 1, id = nil :: string?, name = "Sentinel" },

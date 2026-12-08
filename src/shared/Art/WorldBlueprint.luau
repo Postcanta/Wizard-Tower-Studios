@@ -1234,6 +1234,8 @@ for _, h in SCHOOL_HALLS do
 end
 
 WorldBlueprint.SchoolHalls = deepFreeze(SCHOOL_HALLS)
+-- P6: schools whose hall waits for world work (combat-only phase); they can still be chosen on the school screen.
+WorldBlueprint.HallsPending = table.freeze({ "Zephyr" })
 WorldBlueprint.Zones = deepFreeze(ZONES)
 WorldBlueprint.Npcs = deepFreeze(NPCS)
 WorldBlueprint.Areas = deepFreeze(areas)
