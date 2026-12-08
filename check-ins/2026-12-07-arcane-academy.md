@@ -444,6 +444,7 @@ the place. The game's Studio place is **Wizards**.
   - **T30, round flow** (branch t/T30-round-flow): an automated test plays seeded battles from server to screen. It checks that the effects add up to the server's numbers, that timers wait, that freezes don't chain, and that cards lock during playback.
   - **G33 (merged bfbedc1, Wizards v49):** enemies now cast their own copies of the four shared spells (no change by itself). Player Static Strike 75-255 (was 60-260): Tempest solo 62% -> 66%. Level 10 waits for enemies that grow with level (P9).
   - **G35 (merged 89c6a8b, Wizards v50):** new Dispel effect and Spellbreaker (Tempest, 2 energy: breaks shield and boost, then 80-100). Level 1 unchanged; level 10 Tempest 84% / 90%. G34 cleanse waits for P9 (no enemy debuffs yet).
+  - **G36 (merged bb87842, Wizards v51):** new trap effect (Mark) and Wildfire Mark (Ember, 1 energy: 30-40, then the next spell damage to the target is 50% bigger). Level 1 and the matrix unchanged (the level-10 Ember deck is full); swapped in for Kindle, solo Ember 80% -> 85% vs the Sentinel.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
