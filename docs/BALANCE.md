@@ -576,3 +576,54 @@ Comparison, same seeds (legacy -> initiative):
   Sentinel 90->85. Pairs with Ember or Glacier gain a little on the Sentinel boss (+2 to +4).
 Without the player bonus (G42) the average was -6.3; the bonus keeps the old advantage while leaving room for
 Zephyr to move actions (Haste/Delay of 2 overtake the bonus; 1 only ties it).
+
+## P6: Zephyr (Air)
+
+Role: initiative, disruption and tactical control; fragile and timing-dependent. Colors turquoise / white-silver.
+Resource: Momentum (`BattleRules.Momentum`, max 3): each Zephyr spell with `momentum` gives 1 when it lands; while held,
+each charge takes 5% off enemy spell damage to the Zephyr (Guard), and 2+ adds 1 initiative (initiative battles only);
+Sky Sovereign spends them all for 20% more damage each. So Momentum is a choice: hold it to stay safe and quick, or
+cash it in for a big hit.
+
+| Spell | Cost | Effect | Unlock (own / other) |
+|---|---|---|---|
+| Wind Blade | 2 | 140-160 | starter (1 / 5) |
+| Wind Veil | 1 | ally: the next single-target enemy spell at them this round misses | starter (1 / 4) |
+| Tailwind | 1 | ally: next spell +20%, Haste 2 for 2 rounds | 2 / 6 |
+| Headwind | 1 | enemy: next spell -20%, Delay 2 for 2 rounds | 3 / 6 |
+| Gale Force | 2 | 50-70 + interrupt (breaks a charge) | 4 / 8 |
+| Cyclone | 3 | 160-200 to every enemy | 5 / 8 |
+| Deflection | 2 | ally: the next single-target enemy spell at them this round lands on another enemy instead (alone: the attacker) | 6 / 9 |
+| Sky Sovereign | 4 | 280-320, +20% per Momentum spent | 7 / 10 |
+
+Starter deck: Wind Blade 3, Wind Veil 2, Cinder Bolt 2. Rules decided while tuning:
+- Wards (Evade, Deflect) only take single-target, uncharged enemy spells: charged attacks need a shield, interrupt or
+  freeze; spells at everyone go through. After a ward takes a hit, that player rests a round (`WardRestRounds` 1): a
+  new ward then is shrugged off. Without the rest a telegraph-reading player could cancel a lone enemy's every turn
+  (solo Zephyr vs the Sentinel was 98-100%).
+- Tailwind and Headwind carry a boost and a weaken, so they do something in the legacy order too; their Haste/Delay
+  (2) beats the player bonus (1) once initiative is on. Wards are quick (+1), Sky Sovereign slow (-1).
+- Wind Blade went from 1 energy / 80-100 to 2 / 140-160: players cast one spell a round, so a 1-cost basic is half a
+  turn (level-1 solo was 0%).
+- Momentum Guard: 0 left level-1 solo at 60% vs the Sentinel and 10% vs Thornlings; 8 made it the strongest solo
+  school; 5 sits it mid-pack.
+- The bot reads telegraphs for wards (the biggest single-target hit coming at a player who has no ward), wards only a
+  hurt player against a big hit (like shields), and never doubles a teammate's ward.
+
+Results (seed 1234; matrix 1000 battles, boss 400):
+
+| Fight | Zephyr solo | Other solos | Zephyr pairs | Other pairs |
+|---|---|---|---|---|
+| L1 Sentinel | 85% | 63-84% | 81-88% | 83-94% |
+| L1 Thornlings | 79% | 60-87% | 69-91% | 83-100% |
+| L10 Sentinel | 83% | 78-89% | 86-97% | 90-98% |
+| L10 Thornlings | 89% | 61-94% | 94-100% | 96-100% |
+| L10 Sentinel boss | 24% | 13-59% | 71-79% (Glacier+, Tempest+) | 70-86% |
+| L10 Colossus | 39% | 38-70% | 61-69% (Glacier+, Tempest+) | 71-77% |
+
+The existing 60 matrix rows are unchanged. With initiative on, the 80-row matrix moves +0.40 on average (-3 to +9);
+Zephyr rows +1.2 (Haste and Delay start to matter; the bot doesn't plan around them yet). Zephyr pairs against packs
+at level 1 and the Colossus sit a little low: Zephyr brings single-target damage until Cyclone (level 5).
+Not done in P6: the three Zephyr reactions (Wildfire, Thunderstorm, Second Wind, P7 list), Zephyr's own art and cast
+sound (AssetRegistry SfxCastZephyr is Needed), and a Zephyr hall (WorldBlueprint.HallsPending: world work is frozen;
+Zephyr is chosen on the school screen like every school).

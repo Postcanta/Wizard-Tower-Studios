@@ -183,6 +183,7 @@ local ENTRIES: { Entry } = {
 	{ key = "SfxCastGlacier", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast chime, icy" },
 	{ key = "SfxCastTempest", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast crackle" },
 	{ key = "SfxCastVerdant", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast rustle and chime, P5" },
+	{ key = "SfxCastZephyr", kind = "Sound", status = "Needed", volume = 0.6, note = "Cast gust and whistle, P6" },
 	{ key = "SfxImpact", kind = "Sound", status = "Needed", volume = 0.7, note = "Hit thud, pitch varied in code" },
 	{ key = "SfxShieldBreak", kind = "Sound", status = "Needed", volume = 0.7, note = "Crystal shatter" },
 

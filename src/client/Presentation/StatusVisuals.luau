@@ -753,6 +753,32 @@ function StatusVisuals.burst(
 		end
 		local l = light(holder, color, 2.5, 10 * f)
 		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Momentum" or kind == "Evade" or kind == "Deflect" then
+		-- P6 Zephyr (until its own art): a ring of wind closes round the target (Momentum gained, a ward placed);
+		-- pulse (spent, or the ward takes a hit): the ring bursts outward with a gust of white motes.
+		local gust = newPart(model, "Ring", if kind == "Momentum" then "ZephyrGlow" else "Zephyr")
+		gust.Shape = Enum.PartType.Cylinder
+		gust.Transparency = 0.45
+		local chest = CFrame.new(ground + Vector3.new(0, height * 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		gust.CFrame = chest
+		if pulse then
+			gust.Size = Vector3.new(0.1, 1.5 * f, 1.5 * f)
+			tween(gust, seconds * 0.6, { Size = Vector3.new(0.1, 5 * f, 5 * f), Transparency = 1 })
+		else
+			gust.Size = Vector3.new(0.1, 5 * f, 5 * f)
+			tween(gust, seconds * 0.7, { Size = Vector3.new(0.1, 2 * f, 2 * f), Transparency = 0.8 })
+		end
+		emitter(gust, {
+			from = "ZephyrGlow",
+			to = "Zephyr",
+			rate = 0,
+			life = NumberRange.new(0.4, 0.8),
+			speed = NumberRange.new(3, 5),
+			size = 0.25,
+			spread = 180,
+		}):Emit(if pulse then 16 else 8)
+		local l = light(holder, "Zephyr", 2, 9 * f)
+		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Interrupt" then
 		-- G43 Thunderclap. Placed: violet sparks circle the enemy's head (grey and brief when it shrugs the stun off).
 		-- Its spell fizzling (pulse): a puff of violet smoke and a few dying sparks.

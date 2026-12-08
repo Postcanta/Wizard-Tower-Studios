@@ -25,6 +25,9 @@ export type StatusKind =
 	| "Vulnerable" -- P9: takes amount percent more damage (and can't act)
 	| "Hasted" -- G42: acts `amount` initiative earlier (turnsLeft rounds)
 	| "Delayed" -- G42: acts `amount` initiative later (turnsLeft rounds)
+	| "Momentum" -- P6: Zephyr charges (amount: charges now; StatusTick amount: charges spent)
+	| "Evade" -- P6: Wind Veil (amount 0, turnsLeft; StatusTick: an attack missed)
+	| "Deflect" -- P6: Deflection (amount 0, turnsLeft; StatusTick: an attack was thrown aside)
 export type ReactionKind = "ThermalShatter" | "Overcharge" | "Stormguard" | "LivingBastion" -- G40, P7 (ReactionConfig)
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.

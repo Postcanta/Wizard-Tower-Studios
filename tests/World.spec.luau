@@ -434,7 +434,8 @@ return function(T)
 			T.truthy(outside.x ^ 2 + outside.z ^ 2 < middle.x ^ 2 + middle.z ^ 2, `{h.name}'s door faces the courtyard`)
 		end
 		for school in Palette.Schools do
-			T.truthy(seen[school], `{school} has a hall`)
+			-- P6: Zephyr's hall waits for world work (combat-only phase); WorldBlueprint.HallsPending lists it.
+			T.truthy(seen[school] or table.find(WorldBlueprint.HallsPending, school) ~= nil, `{school} has a hall`)
 		end
 	end)
 

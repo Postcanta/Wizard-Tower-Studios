@@ -94,6 +94,15 @@ ProgressionConfig.Unlocks = table.freeze({
 	verdant_sanctuary = table.freeze({ own = 4, other = 8 }),
 	verdant_ancient_guardian = table.freeze({ own = 5, other = 9 }),
 	verdant_rebirth = table.freeze({ own = 7, other = 10 }),
+	-- P6: Zephyr.
+	zephyr_wind_blade = table.freeze({ own = 1, other = 5 }),
+	zephyr_wind_veil = table.freeze({ own = 1, other = 4 }),
+	zephyr_tailwind = table.freeze({ own = 2, other = 6 }),
+	zephyr_headwind = table.freeze({ own = 3, other = 6 }),
+	zephyr_gale_force = table.freeze({ own = 4, other = 8 }),
+	zephyr_cyclone = table.freeze({ own = 5, other = 8 }),
+	zephyr_deflection = table.freeze({ own = 6, other = 9 }),
+	zephyr_sky_sovereign = table.freeze({ own = 7, other = 10 }),
 	-- P9: cleanses (G34).
 	verdant_purify = table.freeze({ own = 6, other = 9 }),
 	ember_purifying_flame = table.freeze({ own = 7, other = 9 }),

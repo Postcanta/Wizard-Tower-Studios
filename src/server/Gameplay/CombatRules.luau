@@ -128,6 +128,14 @@ function CombatRules.afflicted(battle: Battle, target: Participant): boolean
 		or target.weakness > 0
 end
 
+-- P6: percent less spell damage a Zephyr takes from foes while it holds Momentum (BattleRules.Momentum.Guard each).
+function CombatRules.momentumGuard(caster: Participant, target: Participant): number
+	if caster.team == target.team then
+		return 0
+	end
+	return target.momentum * BattleRules.Momentum.Guard
+end
+
 -- G43: the target's next action this round fizzles, unless it is resting from a freeze or interrupt. Returns whether
 -- it took.
 function CombatRules.interrupt(battle: Battle, target: Participant): boolean
@@ -473,9 +481,42 @@ function CombatRules.new(): Battle.Rules
 			pay()
 		end
 
-		local events: { PresentationEvent } = {
-			{ kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = targets[1].id },
-		}
+		-- P6: Wind Veil and Deflection take the next enemy spell aimed only at that player (not charged attacks).
+		local warded: PresentationEvent? = nil
+		local ward = targets[1]
+		if
+			spell.targeting == "SingleEnemy"
+			and not spell.charge
+			and caster.team ~= ward.team
+			and dealsDamage(spell)
+		then
+			if ward.evadeRound and ward.evadeRound >= battle.round then
+				ward.evadeRound = nil
+				ward.wardRestRound = battle.round + BattleRules.WardRestRounds
+				caster.charm, caster.weakness = 0, 0
+				return {
+					{ kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = ward.id },
+					{ kind = "StatusTick", targetId = ward.id, status = "Evade", amount = 0 },
+				}
+			elseif ward.deflectRound and ward.deflectRound >= battle.round then
+				ward.deflectRound = nil
+				ward.wardRestRound = battle.round + BattleRules.WardRestRounds
+				local onto = caster
+				for _, p in battle.order do
+					if onto == caster and p.team == caster.team and p ~= caster and p.health > 0 then
+						onto = p
+					end
+				end
+				targets = { onto }
+				warded = { kind = "StatusTick", targetId = ward.id, status = "Deflect", amount = 0 }
+			end
+		end
+
+		local events: { PresentationEvent } = {}
+		if warded then
+			table.insert(events, warded)
+		end
+		table.insert(events, { kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = targets[1].id })
 		-- G29: the caster's charm and weakness apply to this whole spell, then are used up.
 		local modifier = 0
 		if dealsDamage(spell) then
@@ -483,15 +524,26 @@ function CombatRules.new(): Battle.Rules
 			caster.charm = 0
 			caster.weakness = 0
 		end
-		-- P5: an empowered spell spends all the caster's Vitality charges for more damage and healing.
+		-- P5: an empowered spell spends all the caster's school charges (Vitality; P6: Momentum) for more damage and
+		-- healing.
 		local empowered = 0
-		if spell.empower and caster.vitality > 0 then
-			empowered = spell.empower * caster.vitality
-			table.insert(
-				events,
-				{ kind = "StatusTick", targetId = caster.id, status = "Vitality", amount = caster.vitality }
-			)
-			caster.vitality = 0
+		if spell.empower then
+			local zephyr = spell.school == "Zephyr"
+			local charges = if zephyr then caster.momentum else caster.vitality
+			if charges > 0 then
+				empowered = spell.empower * charges
+				table.insert(events, {
+					kind = "StatusTick",
+					targetId = caster.id,
+					status = if zephyr then "Momentum" else "Vitality",
+					amount = charges,
+				})
+				if zephyr then
+					caster.momentum = 0
+				else
+					caster.vitality = 0
+				end
+			end
 		end
 		-- P7 Stormguard: a Tempest player holding a Glacier ally's shield hits harder with this whole spell.
 		if
@@ -527,6 +579,7 @@ function CombatRules.new(): Battle.Rules
 						target.regen, target.tauntRound, target.frozenRound, target.interruptRound = nil, nil, nil, nil
 						target.bond, target.vitality = nil, 0 -- P5
 						target.haste, target.delay = nil, nil -- G42
+						target.momentum, target.evadeRound, target.deflectRound, target.wardRestRound = 0, nil, nil, nil -- P6
 						table.insert(events, {
 							kind = "Revived",
 							sourceId = caster.id,
@@ -553,7 +606,15 @@ function CombatRules.new(): Battle.Rules
 					amount = BattleRules.schoolDamage(
 						kind,
 						spell.school,
-						scaled(amount, modifier + mark + bonus + empowered + CombatRules.stanceTaken(battle, target))
+						scaled(
+							amount,
+							modifier
+								+ mark
+								+ bonus
+								+ empowered
+								+ CombatRules.stanceTaken(battle, target)
+								- CombatRules.momentumGuard(caster, target)
+						)
 					)
 					-- P5: a Life Bond on the target sends part of an enemy's hit to the ally who cast it.
 					local partner: Participant? = nil
@@ -762,6 +823,25 @@ function CombatRules.new(): Battle.Rules
 						freeze = freeze,
 						delay = if delay > 0 then delay else nil,
 					})
+				elseif effect.kind == "Evade" or effect.kind == "Deflect" then
+					-- P6: holds this round and `rounds` more; a new one only extends it. Shrugged off (turns 0) while the
+					-- target rests from its last ward.
+					local resting = (target.wardRestRound or 0) >= battle.round
+					if not resting then
+						local untilRound = battle.round + effect.rounds
+						if effect.kind == "Evade" then
+							target.evadeRound = math.max(target.evadeRound or 0, untilRound)
+						else
+							target.deflectRound = math.max(target.deflectRound or 0, untilRound)
+						end
+					end
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = effect.kind,
+						amount = 0,
+						turns = if resting then 0 else effect.rounds + 1,
+					})
 				elseif effect.kind == "Haste" or effect.kind == "Delay" then
 					-- G42: from next round (this round's order is already set); the newest of each kind replaces the last.
 					local tempo = {
@@ -864,6 +944,14 @@ function CombatRules.new(): Battle.Rules
 					)
 				end
 			end
+		end
+		-- P6: a Zephyr spell that landed builds Momentum, up to the cap.
+		if spell.momentum and caster.kind == "Player" and caster.momentum < BattleRules.Momentum.Max then
+			caster.momentum = math.min(BattleRules.Momentum.Max, caster.momentum + spell.momentum)
+			table.insert(
+				events,
+				{ kind = "StatusApplied", targetId = caster.id, status = "Momentum", amount = caster.momentum }
+			)
 		end
 		-- P5: Verdant healing that actually restored health gives Vitality charges, up to the cap.
 		local school = SchoolConfig.ById[spell.school]

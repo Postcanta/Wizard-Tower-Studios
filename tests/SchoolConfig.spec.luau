@@ -51,10 +51,10 @@ return function(T)
 			T.truthy(sound and sound.kind == "Sound", `{id} cast sound {school.sound}`)
 			local template = AssetRegistry.get(school.attack.template)
 			T.truthy(template and template.kind == "VfxTemplate", `{id} attack template {school.attack.template}`)
-			-- A school resource needs its own battle rule (P5: Vitality is the only one so far).
+			-- A school resource needs its own battle rule (P5: Vitality, P6: Momentum).
+			local rules = school.resource and (BattleRules :: any)[school.resource.id]
 			T.truthy(
-				school.resource == nil
-					or (school.resource.id == "Vitality" and BattleRules.Vitality.Max == school.resource.max),
+				school.resource == nil or (rules ~= nil and rules.Max == school.resource.max),
 				`{id}: resource {school.resource and school.resource.id} has a rule`
 			)
 

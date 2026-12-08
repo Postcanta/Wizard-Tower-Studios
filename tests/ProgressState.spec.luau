@@ -312,7 +312,7 @@ return function(T)
 		ProgressState.applyUpdate(s, update(4, data), 20)
 		T.equal(
 			s.toasts[#s.toasts].lines[1],
-			"New spells: Frost Lance, Kindle, Inferno Wyrm, Hearthfire, Bloom", -- Hearthfire: G29. Bloom: P5
+			"New spells: Frost Lance, Kindle, Inferno Wyrm, Hearthfire, Bloom, Wind Veil", -- Hearthfire: G29. Bloom: P5. Wind Veil: P6
 			"unlocks without a reward still get a message"
 		)
 	end)

@@ -97,9 +97,54 @@ local function botRequest(battle: Battle, p: Participant): any
 			sick = ally
 		end
 	end
-	-- P5: Vitality charges make an empowered spell this much bigger.
+	-- P5: Vitality charges (P6: Momentum for Zephyr) make an empowered spell this much bigger.
 	local function boost(spell: SpellConfig.Spell): number
-		return if spell.empower then 1 + spell.empower * p.vitality / 100 else 1
+		local charges = if spell.school == "Zephyr" then p.momentum else p.vitality
+		return if spell.empower then 1 + spell.empower * charges / 100 else 1
+	end
+	-- P6: a ward goes where the enemies' telegraphs say a single-target hit is coming (the biggest one), like a
+	-- player reading the HUD.
+	local incoming: { [Participant]: number } = {}
+	for _, foe in foes do
+		for _, action in foe.actions do
+			if action.kind == "Cast" then
+				for _, card in foe.hand do
+					local s = SpellConfig.ById[card.spellId]
+					if card.cardId == action.cardId and s.targeting == "SingleEnemy" and not s.charge then
+						local aimed = Battle.participant(battle, action.targetId)
+						if aimed then
+							incoming[aimed] = (incoming[aimed] or 0) + EnemyAI.averageDamage(s)
+						end
+					end
+				end
+			end
+		end
+	end
+	-- Not an ally a teammate is already warding this round.
+	for _, ally in allies do
+		for _, action in ally.actions do
+			if action.kind == "Cast" then
+				for _, card in ally.hand do
+					local s = SpellConfig.ById[card.spellId]
+					if card.cardId == action.cardId and (effectOf(s, "Evade") or effectOf(s, "Deflect")) then
+						local covered = Battle.participant(battle, action.targetId)
+						if covered then
+							incoming[covered] = nil
+						end
+					end
+				end
+			end
+		end
+	end
+	local wardee: Participant = p
+	local threat = 0
+	for ally, amount in incoming do
+		local ready = (ally.evadeRound or 0) >= battle.round
+			or (ally.deflectRound or 0) >= battle.round
+			or (ally.wardRestRound or 0) >= battle.round -- resting: a ward would be shrugged off
+		if not ready and amount > threat then
+			wardee, threat = ally, amount
+		end
 	end
 	local function value(spell: SpellConfig.Spell): number
 		if spell.targeting == "FallenAlly" then
@@ -132,6 +177,20 @@ local function botRequest(battle: Battle, p: Participant): any
 				if removed > 0 then
 					return (removed + extra) / spell.cost
 				end -- nothing to cleanse: valued like any shield, heal or boost below
+			end
+			if effectOf(spell, "Evade") or effectOf(spell, "Deflect") then
+				-- P6: one enemy hit taken away (enemies pick other targets in a team, so it is worth less there);
+				-- a deflected hit also lands on an enemy.
+				-- The telegraphed hit it takes away (and, deflected, lands on an enemy). First if that ally is hurt.
+				if threat <= 0 then
+					return 0
+				end
+				local worth = threat + (if effectOf(spell, "Deflect") then threat * 0.8 else 0)
+				-- Like a shield: only when the ally it covers is hurt, and only against a big hit (not a pack's).
+				if wardee ~= hurt or threat < ENEMY_TURN then
+					return 0
+				end
+				return SHIELD_FIRST + worth / spell.cost
 			end
 			local charge = effectOf(spell, "Energy")
 			if charge then
@@ -226,6 +285,7 @@ local function botRequest(battle: Battle, p: Participant): any
 		then fallen.id -- G44
 		elseif effectOf(spell, "Bond") and partner then partner.id -- P5
 		elseif effectOf(spell, "Cleanse") and sick then sick.id -- P9
+		elseif effectOf(spell, "Evade") or effectOf(spell, "Deflect") then wardee.id -- P6
 		elseif ally then (if toHurt then (hurt :: Participant).id else p.id)
 		else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }

@@ -69,6 +69,8 @@ export type RowView = {
 	regenTurns: number, -- G41: rounds of healing left, 0 = none
 	bondTurns: number, -- P5: rounds a Life Bond holds on it, 0 = none
 	vitality: number, -- P5: Verdant charges, 0 = none
+	momentum: number, -- P6: Zephyr charges, 0 = none
+	ward: string?, -- P6: "Veiled" or "Deflecting" (and rounds), e.g. "Veiled (2)"
 	guard: number, -- P9: a Colossus guarding: percent less damage this round, 0 = not guarding
 	storm: string?, -- P9: its storm, e.g. "4/6"
 	vulnerable: number, -- P9: percent more damage it takes (and it can't act), 0 = none
@@ -346,6 +348,20 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} life is bound to an ally: {e.amount}% of the spell damage on it is shared for {e.turns} rounds` -- P5
 		elseif e.status == "Vitality" then
 			return `{who} {if who == "You" then "have" else "has"} {e.amount} Vitality` -- P5
+		elseif e.status == "Momentum" then
+			return `{who} {if who == "You" then "have" else "has"} {e.amount} Momentum` -- P6
+		elseif (e.status == "Evade" or e.status == "Deflect") and e.turns == 0 then
+			return `The wind around {if who == "You" then "you" else who} is still gathering: no ward this round` -- P6
+		elseif e.status == "Evade" then
+			return `{who} {if who == "You" then "are" else "is"} veiled in wind: the next spell aimed only at {if who
+					== "You"
+				then "you"
+				else "them"} misses` -- P6
+		elseif e.status == "Deflect" then
+			return `A turning wind guards {if who == "You" then "you" else who}: the next spell aimed only at {if who
+					== "You"
+				then "you"
+				else "them"} is thrown aside` -- P6
 		elseif e.status == "Reflect" then
 			return `{who} {if who == "You" then "are" else "is"} warded by mirror ice (reflects up to {e.amount})`
 		end
@@ -360,6 +376,13 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `Life Bond shares {e.amount} of {possessive(nameOf(state, e.targetId))} damage` -- P5
 	elseif e.kind == "StatusTick" and e.status == "Storm" then
 		return `{possessive(nameOf(state, e.targetId))} storm is full: it gathers Stormbreak` -- P9
+	elseif e.kind == "StatusTick" and e.status == "Momentum" then
+		local who = nameOf(state, e.targetId)
+		return `{who} {if who == "You" then "spend" else "spends"} {e.amount} Momentum` -- P6
+	elseif e.kind == "StatusTick" and e.status == "Evade" then
+		return `The attack on {nameOf(state, e.targetId)} misses: blown aside by Wind Veil` -- P6
+	elseif e.kind == "StatusTick" and e.status == "Deflect" then
+		return `Deflection! The attack on {nameOf(state, e.targetId)} is thrown onto another enemy` -- P6
 	elseif e.kind == "StatusTick" and e.status == "Vitality" then
 		local who = nameOf(state, e.targetId)
 		return `{who} {if who == "You" then "spend" else "spends"} {e.amount} Vitality` -- P5
@@ -516,6 +539,10 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			setStatus(p, "Bond", event.amount, event.turns) -- P5
 		elseif event.status == "Vitality" then
 			setStatus(p, "Vitality", event.amount) -- P5: the charges it has now
+		elseif event.status == "Momentum" then
+			setStatus(p, "Momentum", event.amount) -- P6
+		elseif (event.status == "Evade" or event.status == "Deflect") and (event.turns or 0) > 0 then
+			setStatus(p, event.status, 0, event.turns) -- P6
 		elseif event.status == "Hasted" or event.status == "Delayed" then
 			setStatus(p, event.status, event.amount, event.turns) -- G42
 		elseif event.status == "Vulnerable" then
@@ -551,6 +578,18 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		setStatus(p, "Reflect", math.max(0, statusAmount(p, "Reflect") - event.amount)) -- G38
 	elseif event.kind == "StatusTick" and event.status == "Vitality" and event.targetId == p.id then
 		setStatus(p, "Vitality", 0) -- P5: all spent
+	elseif event.kind == "StatusTick" and event.status == "Momentum" and event.targetId == p.id then
+		setStatus(p, "Momentum", 0) -- P6: all spent
+	elseif
+		event.kind == "StatusTick"
+		and (event.status == "Evade" or event.status == "Deflect")
+		and event.targetId == p.id
+	then
+		for i = #p.statuses, 1, -1 do -- P6: used up
+			if p.statuses[i].kind == event.status then
+				table.remove(p.statuses, i)
+			end
+		end
 	elseif event.kind == "StatusTick" and event.status == "Mark" and event.targetId == p.id then
 		setStatus(p, "Mark", 0) -- G36: used up
 	elseif event.kind == "Reaction" and event.reaction == "ThermalShatter" and event.targetId == p.id then
@@ -776,6 +815,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local reflect = 0
 	local regenTurns = 0
 	local bondTurns, vitality = 0, 0
+	local momentum, ward = 0, nil :: string? -- P6
 	local guard, storm, vulnerable = 0, nil :: string?, 0
 	local tempo = {} -- G42
 	for _, status in p.statuses do
@@ -801,6 +841,12 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			bondTurns = math.max(bondTurns, status.turnsLeft or 1) -- P5
 		elseif status.kind == "Vitality" then
 			vitality = status.amount -- P5
+		elseif status.kind == "Momentum" then
+			momentum = status.amount -- P6
+		elseif status.kind == "Evade" then
+			ward = `Veiled ({status.turnsLeft or 1})` -- P6
+		elseif status.kind == "Deflect" then
+			ward = `Deflecting ({status.turnsLeft or 1})` -- P6
 		elseif status.kind == "Guarded" then
 			guard = status.amount -- P9
 		elseif status.kind == "Storm" then
@@ -868,6 +914,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		regenTurns = regenTurns,
 		bondTurns = bondTurns,
 		vitality = vitality,
+		momentum = momentum,
+		ward = ward,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		guard = guard,
 		storm = storm,

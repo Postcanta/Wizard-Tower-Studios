@@ -2,7 +2,7 @@
 -- The spells (G00, more in G27). Owner: G. All tunable numbers live here, never in combat logic.
 -- Shared so the HUD can show names, costs and descriptions. The server still owns every outcome.
 
-export type School = "Ember" | "Glacier" | "Tempest" | "Verdant" -- P5: Verdant (and SchoolConfig)
+export type School = "Ember" | "Glacier" | "Tempest" | "Verdant" | "Zephyr" -- P5: Verdant, P6: Zephyr (and SchoolConfig)
 export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "AllAllies" | "FallenAlly" -- AllAllies: G27. FallenAlly: G44
 
 export type Effect =
@@ -28,6 +28,11 @@ export type Effect =
 	-- rounds. Only matters in battles that order by initiative (BattleRules.Initiative).
 	| { kind: "Haste", amount: number, rounds: number }
 	| { kind: "Delay", amount: number, rounds: number }
+	-- P6: the next enemy spell aimed only at the target (single-target, not charged), this round or the next `rounds`,
+	-- misses it (Evade) or is thrown onto another of the attacker's side (Deflect). One hit, then it rests
+	-- (BattleRules.WardRestRounds).
+	| { kind: "Evade", rounds: number }
+	| { kind: "Deflect", rounds: number }
 	| { kind: "Bond", percent: number, rounds: number } -- P5: `percent` of the spell damage an ally takes goes to the caster
 -- instead, this round and `rounds` more (never on the caster)
 
@@ -40,8 +45,10 @@ export type Spell = {
 	targeting: Targeting,
 	effects: { Effect },
 	looksLike: string?, -- G33: enemy spells: the player spell whose effects and sound they use
-	-- P5: percent more damage and healing per Vitality charge the caster has; casting it spends them all
+	-- P5: percent more damage and healing per charge of the caster's school resource (Vitality, P6: Momentum); casting
+	-- it spends them all
 	empower: number?,
+	momentum: number?, -- P6: Zephyr: Momentum charges the caster gains when it lands (BattleRules.Momentum)
 	-- P9: enemy spells: paid and telegraphed this round, it lands `charge` rounds later (BattleRules: Charged attacks)
 	charge: number?,
 	-- P9: initiative priority (BattleRules.Initiative; only used once initiative is switched on). nil: by its effects.
@@ -386,6 +393,88 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "SingleAlly",
 		effects = { { kind = "Cleanse" }, { kind = "Shield", amount = 100 } },
+	},
+	-- P6 Zephyr (Air): initiative, disruption and tactical control; fragile, and best when it times things well.
+	-- Its spells build Momentum (BattleRules.Momentum). Names are placeholders.
+	{
+		id = "zephyr_wind_blade",
+		school = "Zephyr",
+		displayName = "Wind Blade",
+		description = "A blade of wind cuts an enemy for 140-160 damage. Builds Momentum.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 140, max = 160 } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_tailwind",
+		school = "Zephyr",
+		displayName = "Tailwind",
+		description = "Wind at an ally's back: their next spell deals 20% more, and they act sooner for 2 rounds. Builds Momentum.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Charm", percent = 20 }, { kind = "Haste", amount = 2, rounds = 2 } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_headwind",
+		school = "Zephyr",
+		displayName = "Headwind",
+		description = "Wind in an enemy's face: its next spell deals 20% less, and it acts later for 2 rounds. Builds Momentum.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Weaken", percent = 20 }, { kind = "Delay", amount = 2, rounds = 2 } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_wind_veil",
+		school = "Zephyr",
+		displayName = "Wind Veil",
+		description = "Veil an ally in wind: the next enemy spell aimed only at them this round misses. Not charged attacks.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Evade", rounds = 0 } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_cyclone",
+		school = "Zephyr",
+		displayName = "Cyclone",
+		description = "A cyclone tears through every enemy for 160-200 damage. Builds Momentum.",
+		cost = 3,
+		targeting = "AllEnemies",
+		effects = { { kind = "Damage", min = 160, max = 200 } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_deflection",
+		school = "Zephyr",
+		displayName = "Deflection",
+		description = "Guard an ally with a turning wind: the next enemy spell aimed only at them this round is thrown onto another enemy. Not charged attacks.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Deflect", rounds = 0 } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_gale_force",
+		school = "Zephyr",
+		displayName = "Gale Force",
+		description = "A sudden gale hits an enemy for 50-70 and stops its next spell this round (a charged attack breaks). Builds Momentum.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 50, max = 70 }, { kind = "Interrupt" } },
+		momentum = 1,
+	},
+	{
+		id = "zephyr_sky_sovereign",
+		school = "Zephyr",
+		displayName = "Sky Sovereign",
+		description = "A great wind elemental strikes an enemy for 280-320 damage. Spends all Momentum: 20% more for each.",
+		cost = 4,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 280, max = 320 } },
+		empower = 20,
 	},
 }
 
