@@ -104,8 +104,8 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 
 | ID | Task | Role | Status |
 |---|---|---|---|
-| G34 | Cleanse (first spell: Purifying Flame). Nothing to cleanse yet: enemies never put negative effects on players | G | Waiting (your pick: give an enemy a debuff first) |
-| G35 | Dispel with Spellbreaker (Tempest, 2 energy: breaks shield and boost, then 80-100) | G | Done (branch g/G35-dispel) |
+| G34 | Cleanse (first spell: Purifying Flame). Nothing to cleanse yet: enemies never put negative effects on players | G | Waiting for P9 (enemy debuffs come first) |
+| G35 | Dispel with Spellbreaker (Tempest, 2 energy: breaks shield and boost, then 80-100) | G | Merged (89c6a8b, Wizards v50) |
 | G36-G44 | Trap, taunt, reflect, energy generation, cross-school reactions, regeneration, initiative, evasion/interrupt/redirect, resurrection; each with its first spell | G | Planned |
 | P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
