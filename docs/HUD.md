@@ -12,6 +12,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
 | Hand | Up to 5 cards: name, cost, school color, and short effect text on bigger screens. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
 | Pass | Ends your turn without casting | tap |
+| Card details (P8a) | The inspected card: name (school glow color), "School · cost · targets" (and Fast / Slow in initiative battles), one line per effect with its numbers and rounds, charge and school-resource lines (Momentum, Vitality), then the team-ups it can set off or set up (`SpellDetails`). Bigger screens: a panel above the hint, for the hovered card, else the selected one. Phones: covers everything above the hand, only while a card is held down | desktop: hover a card; touch: hold a card (0.35 s), let go to close; a hold doesn't select |
 
 ## Interaction rules
 - Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
@@ -42,7 +43,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H10 | 2 players | One player acts first | Their row shows the ready tick to both players; neither sees the other's hand |
 | H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues; enemies stop attacking them |
 | H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players; Leave closes the battle for you only |
-| H13 | Desktop 1920x1080 | Same as H1, with mouse | Same layout, larger (hover details are not built yet) |
+| H13 | Desktop 1920x1080 | Same as H1, with mouse; hover each card, then select one and move off it | Same layout, larger. Hovering shows that card's details above the hint (unaffordable cards too); off the cards, the selected card's details stay; none after the battle ends (P8a) |
+| H15 | Phone | Hold a card for half a second, then let go; then tap it | Held: its details cover the screen above the hand and nothing is selected; let go: they close; a tap selects as before and shows no panel, so targets stay visible (P8a) |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 
 # Progress screens (U20)

@@ -1,5 +1,7 @@
 --!strict
 local HudLayout = require("../src/client/UI/HudLayout")
+local SpellConfig = require("../src/shared/Spells/SpellConfig")
+local SpellDetails = require("../src/shared/Spells/SpellDetails")
 
 type Rect = HudLayout.Rect
 
@@ -57,6 +59,33 @@ return function(T)
 					if nameA < nameB then
 						T.truthy(not overlaps(a, b), `{nameA} / {nameB}`)
 					end
+				end
+			end
+		end)
+
+		T.test(`{screen.name}: the card details panel has room and leaves the cards free`, function()
+			local inspect = layout.inspect
+			T.truthy(inside(inspect, safe), "inside")
+			T.truthy(inspect.w >= rules.MinPanelWidth, `wide enough ({inspect.w})`)
+			-- Bigger screens keep it clear of everything; phones show it over the top while a card is held.
+			for name, r in regions do
+				if not layout.compact or name == "hand" or name == "pass" then
+					T.truthy(not overlaps(inspect, r), name)
+				end
+			end
+			-- Every player spell's details fit (estimated: Gotham 14 px is about 7.2 px a character, 15 px a line).
+			local perLine = math.floor((inspect.w - 20) / 7.2)
+			local capacity = math.floor((inspect.h - 12 - 40) / 15)
+			for _, spell in SpellConfig.All do
+				if not spell.id:match("^enemy_") then
+					local details = SpellDetails.describe(spell, { initiative = true })
+					local needed = 0
+					for _, list in { details.lines, details.teamUps } do
+						for _, line in list do
+							needed += math.ceil(utf8.len(line) :: number / perLine)
+						end
+					end
+					T.truthy(needed <= capacity, `{spell.id}: {needed} of {capacity} lines`)
 				end
 			end
 		end)

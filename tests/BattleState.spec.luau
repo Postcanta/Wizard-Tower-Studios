@@ -541,4 +541,32 @@ return function(T)
 			T.equal(line, "Turn order: You ▸ Hollow Sentinel")
 		end
 	)
+
+	T.test("P8a: hovering or selecting a card shows its details; a tap drops a stale hover", function()
+		local state = ready()
+		T.equal(BattleState.view(state, NOW).inspect, nil, "nothing to inspect")
+		BattleState.hoverCard(state, cardId("ember_flame_serpent"))
+		local inspect = BattleState.view(state, NOW).inspect
+		T.truthy(inspect and inspect.title == "Flame Serpent", "hovered (even when it can't be afforded)")
+		BattleState.hoverCard(state, nil)
+		T.equal(BattleState.view(state, NOW).inspect, nil)
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
+		T.equal((BattleState.view(state, NOW).inspect :: any).title, "Cinder Bolt", "selected")
+		BattleState.hoverCard(state, cardId("ember_flame_serpent"))
+		T.equal((BattleState.view(state, NOW).inspect :: any).title, "Flame Serpent", "hover wins")
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW) -- deselects, and drops the hover
+		T.equal(BattleState.view(state, NOW).inspect, nil)
+		BattleState.hoverCard(state, "gone")
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
+		local view = BattleState.view(state, NOW)
+		T.equal((view.inspect :: any).title, "Cinder Bolt")
+		T.equal(view.inspectHeld, false)
+		-- A held card (touch) wins and says so; letting go goes back to the selection.
+		BattleState.holdCard(state, cardId("tempest_thunder_drake"))
+		view = BattleState.view(state, NOW)
+		T.equal((view.inspect :: any).title, "Thunder Drake")
+		T.equal(view.inspectHeld, true)
+		BattleState.holdCard(state, nil)
+		T.equal((BattleState.view(state, NOW).inspect :: any).title, "Cinder Bolt")
+	end)
 end
