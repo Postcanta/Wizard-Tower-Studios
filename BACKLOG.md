@@ -118,7 +118,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | In progress: Chain Surge + Conductive Mark merged (cc52fd7, saved v59); Purifying Flame and Winter's Grace wait for P9 cleanse |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Done: SchoolConfig registry merged (6d28674, saved v60) |
 | P5-P6 | Verdant (Life) and Zephyr (Air) schools | G, A, U | P5 Verdant merged (aa3d4a9, saved v62; 7 of 8 spells, Purify waits for P9; hall built in Studio, no signature art; cast sound still needed). P6 planned |
-| P7 | Cooperative reactions (Overcharge, Thermal Shatter, ...) | G | Planned |
+| P7 | Cooperative reactions (Overcharge, Thermal Shatter, ...) | G | Overcharge, Stormguard, Living Bastion + registry merged (c42c5f1, saved v63); Thermal Shatter kept. Wildfire, Thunderstorm, Second Wind wait for Zephyr. Own reaction art is P8 |
 | P8 | Presentation: card inspection, status/trap/resource display, telegraphs, art, audio | U, A | Planned (art/audio wait on assets) |
 | P9 | Enemy AI, Hollow Sentinel phases, Stormbound Colossus | G | Planned |
 | P10 | Combat alpha: audit, balance matrix, onboarding, external playtest | ALL | Planned |
