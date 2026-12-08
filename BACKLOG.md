@@ -86,19 +86,19 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 
 | ID | Task | Role | Status |
 |---|---|---|---|
-| T30 | Verify sequencing, impact timing, targeting, timers, status expiry, disconnects, rematches (automated round-flow test, then live) | T | In progress |
+| T30 | Verify sequencing, impact timing, targeting, timers, status expiry, disconnects, rematches (automated round-flow test, then live) | T | Automated part done (branch t/T30-round-flow, `tests/RoundFlow.spec.luau`); live check waiting (a person at Studio) |
 | T31 | Published multiplayer rejoin and state recovery (same as ALL21) | T | Waiting (two players, published game) |
 | U30 | Desktop/mobile HUD and reduced motion (layout tests exist; device emulator and phone checks by a person) | U | Waiting (a person at Studio) |
 | A32 | Verify casting runes, enemy orientation and animation sync in real fights | A | Waiting (a person at Studio) |
-| G30 | Reproducible balance baselines: seeded matrix with win rate, rounds and damage per energy | G | In progress |
+| G30 | Reproducible balance baselines: seeded matrix with win rate, rounds and damage per energy | G | Done (branch g/G30-balance-baseline; `docs/BALANCE.md`, `tests/balance/matrix`) |
 
 ### P1: school balance
 
 | ID | Task | Role | Status |
 |---|---|---|---|
-| G31 | Two Embers underperform: faster burn payoff or stronger first Flame Serpent hit (replaces G25's open pick) | G | Ready |
-| G32 | Matrix: every solo school and the six two-player pairs against both enemies (built with G30) | G | In progress |
-| G33 | Tune energy efficiency, damage, survivability and fight length; keep identities (Ember sustained/burn, Glacier defense/control, Tempest burst/disruption) | G | Ready (after G30) |
+| G31 | Two Embers underperform: faster burn payoff or stronger first Flame Serpent hit (replaces G25's open pick) | G | Done (branch g/G31-ember-pairs: Flame Serpent 120-140 + 70 burn x2; Ember solo 58->70%, Ember pair 72->83%) |
+| G32 | Matrix: every solo school and the six two-player pairs against both enemies (built with G30) | G | Done (with G30) |
+| G33 | Tune energy efficiency, damage, survivability and fight length; keep identities (Ember sustained/burn, Glacier defense/control, Tempest burst/disruption) | G | Waiting (your pick: give enemies their own spells first, since they share Cinder Bolt, Static Strike, Frost Lance and Crystal Barrier) |
 
 ### P2-P11 (planned, in order; details in the plan)
 
