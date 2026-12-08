@@ -4,6 +4,8 @@
 -- strong signature color per school. Colors are hex strings so the module also loads outside Roblox (tests);
 -- call Palette.color(name) in game code to get a Color3.
 
+local SchoolConfig = require("../Spells/SchoolConfig")
+
 local HEX = {
 	-- Surfaces
 	Night = "#141626", -- sky, deepest background
@@ -13,13 +15,7 @@ local HEX = {
 	Parchment = "#F2E8D5", -- primary text, card faces
 	Gold = "#E3B341", -- highlights, selected card, energy
 
-	-- Schools
-	Ember = "#F2643A", -- warm orange-red
-	EmberGlow = "#FFB070",
-	Glacier = "#5EC8E8", -- cold cyan
-	GlacierGlow = "#C8F1FF",
-	Tempest = "#9A6CF0", -- electric violet
-	TempestGlow = "#E0CCFF",
+	-- School colors are added from SchoolConfig below (P4): <id> and <id>Glow.
 
 	-- Feedback
 	Health = "#4CC26B",
@@ -43,16 +39,19 @@ local HEX = {
 	Storm = "#3A3352", -- Tempest Hall walls
 }
 
+local schools = {}
+for _, school in SchoolConfig.All do
+	HEX[school.id] = school.color
+	HEX[school.id .. "Glow"] = school.glow
+	schools[school.id] = table.freeze({ main = school.id, glow = school.id .. "Glow" })
+end
+
 local Palette = {}
 
 Palette.Hex = table.freeze(HEX)
 
 -- School name -> { main, glow } color names, for spell cards and VFX.
-Palette.Schools = table.freeze({
-	Ember = table.freeze({ main = "Ember", glow = "EmberGlow" }),
-	Glacier = table.freeze({ main = "Glacier", glow = "GlacierGlow" }),
-	Tempest = table.freeze({ main = "Tempest", glow = "TempestGlow" }),
-})
+Palette.Schools = table.freeze(schools)
 
 -- Roblox only: returns the Color3 for a palette name.
 function Palette.color(name: string): Color3

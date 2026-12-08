@@ -3,13 +3,14 @@
 -- in Profile.luau. Shared so menus can show levels, unlocks and deck limits. The server owns every change.
 
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
 
 export type School = SpellConfig.School
 
 local ProgressionConfig = {}
 
--- The three schools in the slice. A player picks one, once.
-ProgressionConfig.Schools = table.freeze({ "Ember", "Glacier", "Tempest" } :: { School })
+-- The schools, in picker order (SchoolConfig, P4). A player picks one, once.
+ProgressionConfig.Schools = SchoolConfig.Ids
 
 ProgressionConfig.MaxLevel = 10
 
@@ -95,11 +96,13 @@ ProgressionConfig.LevelRewards = table.freeze({
 } :: { [number]: { items: { [string]: number } } })
 
 -- The title shown next to the level once a player reaches MaxLevel (G27). Placeholder names.
-ProgressionConfig.Titles = table.freeze({
-	Ember = "Master of Ember",
-	Glacier = "Master of Glacier",
-	Tempest = "Master of Tempest",
-} :: { [School]: string })
+local titles: { [School]: string } = {}
+local starterDecks: { [School]: { [string]: number } } = {}
+for _, school in SchoolConfig.All do
+	titles[school.id] = school.title
+	starterDecks[school.id] = school.starterDeck
+end
+ProgressionConfig.Titles = table.freeze(titles)
 
 ProgressionConfig.Deck = table.freeze({
 	MinSize = 6, -- a starter deck is 6-8 cards; it grows as spells unlock
@@ -108,11 +111,7 @@ ProgressionConfig.Deck = table.freeze({
 })
 
 -- The deck a player gets when they pick their school: only spells unlocked at level 1 for that school.
-ProgressionConfig.StarterDecks = table.freeze({
-	Ember = table.freeze({ ember_flame_serpent = 2, ember_cinder_bolt = 3, glacier_crystal_barrier = 2 }),
-	Glacier = table.freeze({ glacier_frost_lance = 3, ember_cinder_bolt = 2, glacier_crystal_barrier = 2 }),
-	Tempest = table.freeze({ tempest_static_strike = 3, ember_cinder_bolt = 3, glacier_crystal_barrier = 1 }),
-} :: { [School]: { [string]: number } })
+ProgressionConfig.StarterDecks = table.freeze(starterDecks) -- SchoolConfig (P4)
 
 -- What each player in a won battle gets, by encounter id (BattleRules.Encounters). Losing gives nothing. Each drop rolls
 -- once per player with the server RNG.

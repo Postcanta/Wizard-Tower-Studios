@@ -6,6 +6,7 @@
 -- with a max size), so the same layout works on phones and desktops.
 
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
 local ProgressState = require("./ProgressState")
 
 type State = ProgressState.State
@@ -406,7 +407,8 @@ local function drawPicker(screens: Screens)
 		ZIndex = 12,
 	})
 	list(row, Enum.FillDirection.Horizontal, 8)
-	for index, school in { "Ember", "Glacier", "Tempest" } do
+	local schools = SchoolConfig.Ids -- P4: as many cards as there are schools
+	for index, school in schools do
 		local chosen = state.picker.choice == school
 		local schoolCard: TextButton = make("TextButton", {
 			Parent = row,
@@ -414,7 +416,7 @@ local function drawPicker(screens: Screens)
 			LayoutOrder = index,
 			Text = "",
 			AutoButtonColor = false,
-			Size = UDim2.new(1 / 3, -6, 1, 0),
+			Size = UDim2.new(1 / #schools, -6, 1, 0),
 			BackgroundColor3 = color(if chosen then "SlateLight" else "Night"),
 			ZIndex = 12,
 		}, { corner(10) })
@@ -437,7 +439,7 @@ local function drawPicker(screens: Screens)
 			Name = "Name",
 			Position = UDim2.fromOffset(10, 12),
 			Size = UDim2.new(1, -20, 0, 24),
-			Text = school,
+			Text = SchoolConfig.ById[school].displayName,
 			Font = Enum.Font.GothamBold,
 			TextSize = 20,
 			TextColor3 = color(Palette.Schools[school].glow),

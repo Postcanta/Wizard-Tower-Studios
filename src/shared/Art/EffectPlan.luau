@@ -5,6 +5,7 @@
 
 local CombatTypes = require("../CombatTypes")
 local SpellConfig = require("../Spells/SpellConfig")
+local SchoolConfig = require("../Spells/SchoolConfig")
 
 type PresentationEvent = CombatTypes.PresentationEvent
 
@@ -311,14 +312,28 @@ end
 
 EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
 
--- A spell's visual; enemy spells (G33) borrow the one of the player spell they look like.
+-- A spell's visual; enemy spells (G33) borrow the one of the player spell they look like. A spell with neither
+-- falls back to its school's attack look (P4), so a new school's spells show something before they get their own.
 function EffectPlan.visualOf(spellId: string): Visual?
 	local visual = EffectPlan.Visuals[spellId]
 	if visual then
 		return visual
 	end
 	local spell = SpellConfig.ById[spellId]
-	return if spell and spell.looksLike then EffectPlan.Visuals[spell.looksLike] else nil
+	if spell and spell.looksLike then
+		return EffectPlan.Visuals[spell.looksLike]
+	end
+	local school = if spell then SchoolConfig.ById[spell.school] else nil
+	if not school then
+		return nil
+	end
+	return {
+		effect = school.attack.effect,
+		template = school.attack.template,
+		scale = 1,
+		travel = if school.attack.effect == "Projectile" then 0.5 else 0,
+		sound = school.sound,
+	}
 end
 
 local function schoolColor(spellId: string?): string

@@ -356,3 +356,6 @@ The first version of Chain Surge was 80-100, doubled. It made solo Tempest worse
 Conductive Mark doesn't make the level-8 deck by unlock order. With it in place of Static Hex, compared with Spellbreaker in the same slot, it is even against packs (Thornlings: T+E 100%, solo 91% vs 93%, T+T 100%). It runs behind against the shielded Sentinel solo (82% vs 88%), where a dispel shines. It stays at 40%.
 
 The level-10 Tempest deck in the matrix now carries Chain Surge, so Tempest rows moved a little. Sentinel: Tempest 84% → 85%, Ember + Tempest 97% → 98%. Thornlings: Tempest 90% → 93%. Other rows are within a point or a tenth of a round. The T30 round-flow test runs 16 seeds instead of 12, so that a two-player run still sees a revive with 25 spells in the deck.
+
+## P4: School registry
+Schools now live in one registry, `src/shared/Spells/SchoolConfig.luau`, which says how to add one. The progression lists, palette, school picker and default spell look all read from it. No numbers changed, and the seeded matrix is identical. `SchoolConfig.spec` checks that every school has its colors, rune, sound, default look, spells with unlocks and a valid starter deck. It also checks that the balance bot can play the school's deck at levels 1, 5 and 10, and the matrix picks up a new school by itself.

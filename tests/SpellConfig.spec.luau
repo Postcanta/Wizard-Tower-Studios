@@ -6,7 +6,7 @@ local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local BalanceSim = require("./balance/BalanceSim")
 
 local TARGETING = { SingleEnemy = true, AllEnemies = true, SingleAlly = true, AllAllies = true, FallenAlly = true }
-local SCHOOLS = { Ember = true, Glacier = true, Tempest = true }
+local SCHOOLS = require("../src/shared/Spells/SchoolConfig").ById -- P4
 
 local function averageDamage(spell: SpellConfig.Spell): number
 	local total = 0
