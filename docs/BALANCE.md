@@ -1,0 +1,87 @@
+# Balance baseline (G30, G32)
+
+Reproducible numbers to compare every balance change against. Regenerate with:
+
+```powershell
+lune run tests/balance/matrix 1000
+```
+
+It plays seeded bot battles through the real engine (`tests/balance/BalanceSim.luau`). The same code always gives the same numbers, so any change in a row comes from a code or config change. Paste the output below when a balance change merges, and say what moved in the PR.
+
+**Columns:**
+- **Win:** share of battles won.
+- **Rounds:** average fight length.
+- **Damage/energy:** damage dealt to enemies, burns and shield hits included, per energy the players spent.
+- **Health left:** the party's remaining health share in won battles (survivability).
+
+**Decks:**
+- **Level 1:** each school's starter deck.
+- **Level 10:** the starter deck plus two copies of every own-school spell unlocked by level 10, with level-10 health and energy growth. No gear.
+
+**Bots:** see the comment at the top of `BalanceSim.luau`. They play simply and never time their spells well, so real players do better. Compare rows with each other, not with live win rates.
+
+## Baseline: v47 (before G31)
+
+Seed 1234, 1000 battles per row. Win %, average rounds, damage to enemies per energy spent, party
+health left in won battles.
+
+### Level 1 (starter decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 58% | 9.1 | 59 | 14% |
+| Glacier | 69% | 9.0 | 72 | 21% |
+| Tempest | 62% | 7.2 | 74 | 22% |
+| Ember + Ember | 72% | 7.2 | 57 | 27% |
+| Ember + Glacier | 85% | 6.4 | 63 | 35% |
+| Ember + Tempest | 78% | 6.3 | 64 | 31% |
+| Glacier + Glacier | 86% | 6.1 | 69 | 38% |
+| Glacier + Tempest | 84% | 5.9 | 70 | 37% |
+| Tempest + Tempest | 80% | 5.7 | 71 | 37% |
+
+### Level 1 (starter decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 56% | 7.5 | 51 | 14% |
+| Glacier | 63% | 8.6 | 51 | 21% |
+| Tempest | 59% | 6.7 | 58 | 25% |
+| Ember + Ember | 91% | 11.0 | 51 | 27% |
+| Ember + Glacier | 93% | 10.8 | 56 | 31% |
+| Ember + Tempest | 84% | 10.7 | 55 | 29% |
+| Glacier + Glacier | 100% | 8.7 | 67 | 46% |
+| Glacier + Tempest | 87% | 10.3 | 59 | 36% |
+| Tempest + Tempest | 80% | 10.2 | 60 | 30% |
+
+### Level 10 (full school decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 74% | 10.2 | 55 | 21% |
+| Glacier | 93% | 10.3 | 51 | 24% |
+| Tempest | 83% | 6.4 | 78 | 24% |
+| Ember + Ember | 89% | 7.1 | 51 | 40% |
+| Ember + Glacier | 97% | 6.5 | 53 | 50% |
+| Ember + Tempest | 96% | 5.5 | 64 | 42% |
+| Glacier + Glacier | 99% | 5.9 | 54 | 55% |
+| Glacier + Tempest | 99% | 5.1 | 63 | 52% |
+| Tempest + Tempest | 97% | 4.6 | 77 | 45% |
+
+### Level 10 (full school decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 93% | 6.5 | 63 | 32% |
+| Glacier | 93% | 7.0 | 55 | 32% |
+| Tempest | 95% | 5.0 | 84 | 34% |
+| Ember + Ember | 100% | 5.6 | 94 | 58% |
+| Ember + Glacier | 100% | 6.1 | 85 | 61% |
+| Ember + Tempest | 100% | 4.9 | 109 | 57% |
+| Glacier + Glacier | 100% | 6.6 | 76 | 59% |
+| Glacier + Tempest | 100% | 5.1 | 103 | 61% |
+| Tempest + Tempest | 100% | 4.1 | 137 | 63% |
+
+## Reading it
+- **Ember is the weakest school** (G31): the lowest damage per energy at level 1 (59 vs 72-74) and the weakest pair (Ember + Ember 72% vs 78-86% for the other pairs). Its damage comes as burns over three rounds, so much of it lands late or after the fight is decided.
+- **Level 10 is easy against both enemies** (most parties win 93-100%). The enemies don't grow with player levels yet. That's for P9 (enemy AI and bosses), not a school balance problem.
+- **Glacier + Glacier against Thornlings wins 100% at level 1.** Hailstorm isn't in the starter deck, so this comes from Frost Lance's high damage per energy against small enemies. Watch it in G33.

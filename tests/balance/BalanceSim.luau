@@ -1,9 +1,13 @@
 --!strict
 -- Balance simulator: plays whole battles through the real engine (Battle, T10 + CombatRules, G10) with simple
--- bot players, and reports win rates and battle length. Use it after changing SpellConfig or BattleRules.
--- Bot players: shield up when below half health and unshielded; otherwise cast the strongest damage spell they
--- can afford at the first enemy (spells that hit every enemy count once per enemy), but pass to save energy when a
--- much stronger spell that hits every enemy is one round away.
+-- bot players, and reports win rates, battle length, damage per energy and health left. Use it after changing
+-- SpellConfig or BattleRules. Results depend only on the seed (G30: reproducible baselines, see docs/BALANCE.md).
+-- Bot players, each turn, cast the card worth most now:
+--   * shields and heals when they (or an ally) are below half health, on the most hurt ally;
+--   * otherwise damage (spells that hit every enemy count once per enemy), plus the value of a freeze on an enemy
+--     that isn't frozen, a boost (Stoke) when they have damage cards to follow it, or a weaken (Static Hex) on an
+--     enemy that isn't weakened;
+--   * pass to save energy when a much stronger spell that hits every enemy is one round away.
 
 local Battle = require("@game/ServerScriptService/Server/Combat/Battle")
 local BattleHub = require("@game/ServerScriptService/Server/Combat/BattleHub")
@@ -15,6 +19,7 @@ local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
 type Participant = Battle.Participant
+export type Deck = { [string]: number }
 
 export type Stats = {
 	battles: number,
@@ -24,6 +29,8 @@ export type Stats = {
 	shortest: number,
 	longest: number,
 	timeouts: number, -- lost because the round limit ran out
+	damagePerEnergy: number, -- G30: damage dealt to enemies (burns included) per energy the players spent
+	healthLeft: number, -- G30: in won battles, the party's health left as a share of its maximum
 }
 
 -- Park-Miller generator so results depend only on the seed.
@@ -35,29 +42,61 @@ local function seededRng(seed: number): (number, number) -> number
 	end
 end
 
-local SHIELD_FIRST = 1e6 -- a shield's value when hurt starts here, above any damage
+local SHIELD_FIRST = 1e6 -- a shield or heal's value when someone is hurt starts here, above any damage
+local ENEMY_TURN = 100 -- G30: what an enemy's lost turn (freeze) or a weakened hit is worth, in damage
+
+local function effectOf(spell: SpellConfig.Spell, kind: string): any
+	for _, effect in spell.effects do
+		if effect.kind == kind then
+			return effect
+		end
+	end
+	return nil
+end
 
 local function botRequest(battle: Battle, p: Participant): any
-	local hurt = p.health < p.maxHealth / 2 and p.shield == 0
 	local foes = Battle.living(battle, "Enemies")
 	local allies = Battle.living(battle, "Players")
-	-- What a card is worth now: its damage (times every enemy for spells that hit them all), or a shield when hurt
-	-- (a team shield counts once per ally, G27). Shields when hurt always beat damage.
+	-- The most hurt ally below half health with no shield (shields and heals go there).
+	local hurt: Participant? = nil
+	for _, ally in allies do
+		if ally.health < ally.maxHealth / 2 and ally.shield == 0 and (not hurt or ally.health < hurt.health) then
+			hurt = ally
+		end
+	end
+	local target = foes[1]
+	local bestDamage = 0
+	for _, card in p.hand do
+		bestDamage = math.max(bestDamage, EnemyAI.averageDamage(SpellConfig.ById[card.spellId]))
+	end
 	local function value(spell: SpellConfig.Spell): number
 		if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
+			local charm = effectOf(spell, "Charm")
+			if charm then
+				-- Boost: worth part of the next damage spell, if not already boosted and not needed for healing.
+				return if p.charm == 0 and not hurt then bestDamage * charm.percent / 100 * 0.8 else 0
+			end
 			if not hurt then
 				return 0
 			end
 			local amount = 0
 			for _, effect in spell.effects do
-				if effect.kind == "Shield" or effect.kind == "Heal" then -- heals (G29) count like shields
+				if effect.kind == "Shield" or effect.kind == "Heal" then
 					amount += effect.amount
 				end
 			end
 			return SHIELD_FIRST + amount * (if spell.targeting == "AllAllies" then #allies else 1) / spell.cost
 		end
 		local damage = EnemyAI.averageDamage(spell)
-		return if spell.targeting == "AllEnemies" then damage * #foes else damage
+		local total = if spell.targeting == "AllEnemies" then damage * #foes else damage
+		if effectOf(spell, "Freeze") and not (target.frozenRound and target.frozenRound >= battle.round) then
+			total += ENEMY_TURN
+		end
+		local weaken = effectOf(spell, "Weaken")
+		if weaken and target.weakness == 0 then
+			total += ENEMY_TURN * weaken.percent / 100
+		end
+		return total
 	end
 	local best, bestValue = nil, 0
 	local saveFor = 0 -- the best all-enemy card that is one round of energy away
@@ -78,40 +117,51 @@ local function botRequest(battle: Battle, p: Participant): any
 	end
 	local spell = SpellConfig.ById[best.spellId]
 	local ally = spell.targeting == "SingleAlly" or spell.targeting == "AllAllies"
-	local targetId = if ally then p.id else foes[1].id
+	local targetId = if ally then (if hurt and not effectOf(spell, "Charm") then hurt.id else p.id) else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 
+type Result = { won: boolean, rounds: number, timedOut: boolean, damage: number, energy: number, healthLeft: number }
+
 local function playOne(
-	playerCount: number,
+	decks: { Deck | false },
 	rng: (number, number) -> number,
-	deck: { [string]: number }?,
 	encounterId: string?,
 	level: number?
-): (boolean, number, boolean)
+): Result
 	local now = 0
 	local players = {}
-	for i = 1, playerCount do
+	for i, deck in decks do
 		local growth = level or 1 -- G26: level growth, as ProgressHub.loadout gives it (no equipment)
 		table.insert(players, {
 			id = `P{i}`,
 			displayName = `Bot {i}`,
 			loadout = {
-				deck = deck,
+				deck = if deck then deck else nil,
 				bonusHealth = ProgressionConfig.levelHealth(growth),
 				bonusEnergy = ProgressionConfig.levelEnergy(growth),
 			},
 		})
+	end
+	local damage, energy = 0, 0
+	local function presentation(batch: any)
+		for _, event in batch.events do
+			if event.kind == "Damage" and string.sub(event.targetId, 1, 1) == "E" then
+				damage += event.amount + event.absorbed
+			elseif event.kind == "SpellCast" and string.sub(event.casterId, 1, 1) == "P" then
+				energy += SpellConfig.ById[event.spellId].cost
+			end
+		end
 	end
 	local noop = function() end
 	local battle = Battle.new({
 		battleId = "sim",
 		players = players,
 		enemies = if encounterId
-			then BattleHub.encounterEnemies(encounterId, playerCount) :: any
+			then BattleHub.encounterEnemies(encounterId, #decks) :: any
 			else { { id = "E1", displayName = "Hollow Sentinel" } },
 		rules = CombatRules.new(),
-		callbacks = { snapshot = noop, hand = noop, presentation = noop } :: any,
+		callbacks = { snapshot = noop, hand = noop, presentation = presentation } :: any,
 		clock = function()
 			return now
 		end,
@@ -128,31 +178,47 @@ local function playOne(
 		end
 	end
 	local won = battle.outcome == "Victory"
-	local timedOut = not won and #Battle.living(battle, "Players") > 0
-	return won, battle.round, timedOut
+	local health, maxHealth = 0, 0
+	for _, p in battle.order do
+		if p.kind == "Player" then
+			health += math.max(0, p.health)
+			maxHealth += p.maxHealth
+		end
+	end
+	return {
+		won = won,
+		rounds = battle.round,
+		timedOut = not won and #Battle.living(battle, "Players") > 0,
+		damage = damage,
+		energy = energy,
+		healthLeft = if maxHealth > 0 then health / maxHealth else 0,
+	}
 end
 
 local BalanceSim = {}
 
--- `deck` (spell id -> copies) is every bot's deck; nil: the prototype deck (2 of each spell). `encounterId`: the
--- enemies (BattleRules.Encounters); nil: the Hollow Sentinel. `level`: the bots' level for growth (G26); nil: 1.
-function BalanceSim.run(
-	playerCount: number,
+-- One deck per player (false: the prototype deck, 2 of each spell). `encounterId`: the enemies
+-- (BattleRules.Encounters); nil: the Hollow Sentinel. `level`: the bots' level for growth (G26); nil: 1.
+function BalanceSim.runParty(
+	decks: { Deck | false },
 	battles: number,
 	seed: number,
-	deck: { [string]: number }?,
 	encounterId: string?,
 	level: number?
 ): Stats
 	local rng = seededRng(seed)
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
+	local damage, energy, healthLeft = 0, 0, 0
 	for _ = 1, battles do
-		local won, rounds, timedOut = playOne(playerCount, rng, deck, encounterId, level)
-		wins += if won then 1 else 0
-		timeouts += if timedOut then 1 else 0
-		totalRounds += rounds
-		shortest = math.min(shortest, rounds)
-		longest = math.max(longest, rounds)
+		local r = playOne(decks, rng, encounterId, level)
+		wins += if r.won then 1 else 0
+		timeouts += if r.timedOut then 1 else 0
+		totalRounds += r.rounds
+		shortest = math.min(shortest, r.rounds)
+		longest = math.max(longest, r.rounds)
+		damage += r.damage
+		energy += r.energy
+		healthLeft += if r.won then r.healthLeft else 0
 	end
 	return {
 		battles = battles,
@@ -162,7 +228,52 @@ function BalanceSim.run(
 		shortest = shortest,
 		longest = longest,
 		timeouts = timeouts,
+		damagePerEnergy = if energy > 0 then damage / energy else 0,
+		healthLeft = if wins > 0 then healthLeft / wins else 0,
 	}
+end
+
+-- Every player uses the same `deck` (see runParty).
+function BalanceSim.run(
+	playerCount: number,
+	battles: number,
+	seed: number,
+	deck: Deck?,
+	encounterId: string?,
+	level: number?
+): Stats
+	local decks: { Deck | false } = {}
+	for i = 1, playerCount do
+		decks[i] = deck or false
+	end
+	return BalanceSim.runParty(decks, battles, seed, encounterId, level)
+end
+
+-- G30: the deck a player of `school` has at `level` with no other changes: the starter deck plus two copies of every
+-- spell of their own school unlocked by then (ProgressionConfig.Unlocks), up to the deck size limit.
+function BalanceSim.schoolDeck(school: string, level: number): Deck
+	local deck: Deck = table.clone(ProgressionConfig.StarterDecks[school :: any] :: any)
+	local size = 0
+	for _, copies in deck do
+		size += copies
+	end
+	local own = {}
+	for spellId, unlock in ProgressionConfig.Unlocks do
+		local spell = SpellConfig.ById[spellId]
+		if spell and spell.school == school and unlock.own <= level and not deck[spellId] then
+			table.insert(own, { id = spellId, at = unlock.own })
+		end
+	end
+	table.sort(own, function(a, b)
+		return if a.at ~= b.at then a.at < b.at else a.id < b.id
+	end)
+	for _, entry in own do
+		if size + 2 <= ProgressionConfig.Deck.MaxSize then
+			deck[entry.id] = 2
+			size += 2
+		end
+	end
+	return deck
 end
 
 return BalanceSim
