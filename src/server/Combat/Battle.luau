@@ -41,6 +41,8 @@ export type Burn = { damagePerTurn: number, turnsLeft: number, casterId: string?
 export type Regen = { healPerTurn: number, turnsLeft: number } -- G41
 -- P5: Life Bond: `percent` of the spell damage this participant takes goes to `casterId` instead, through `untilRound`.
 export type Bond = { casterId: string, percent: number, untilRound: number }
+-- G42: a Haste or Delay: `amount` initiative from round `fromRound` through `untilRound`.
+export type Tempo = { amount: number, fromRound: number, untilRound: number }
 
 -- Server-side participant state. Only Battle.snapshot / Battle.privateHand decide what leaves the server.
 export type Participant = {
@@ -69,6 +71,8 @@ export type Participant = {
 	regen: Regen?, -- G41: healing at the end of each round (one at a time); nil: none
 	bond: Bond?, -- P5: Life Bond on it (one at a time); nil: none
 	vitality: number, -- P5: Verdant charges (BattleRules.Vitality), 0 to Max
+	haste: Tempo?, -- G42: acts earlier (initiative); nil: none
+	delay: Tempo?, -- G42: acts later (initiative); nil: none
 	-- G43: the round an interrupt cost it an action (counts with freezes for the rest rule), and the round it was used.
 	interruptRound: number?,
 	interruptShown: number?,
@@ -84,7 +88,7 @@ export type Participant = {
 	storm: number?, -- P9: the Colossus's storm charge (BattleRules.Storm)
 	vulnerableRound: number?, -- P9: Vulnerable through this round (nil: never)
 	bossPhase: number?, -- P9: bosses: the last phase started (nil: the opening)
-	initiative: number?, -- P9: character initiative modifier (Initiative; unused while initiative is off)
+	initiative: number?, -- P9: character initiative modifier (Initiative; G42: from its enemy kind)
 	requestTimes: { number },
 	wantsRematch: boolean,
 	loadout: Loadout?, -- players: what they bring from their profile (T20)
@@ -105,6 +109,8 @@ export type Rules = {
 	-- P9: the order actions resolve in this round. Optional: without it, each participant in turn order (players
 	-- first), each one's actions in order. Must be deterministic.
 	orderActions: ((battle: Battle) -> { { actor: Participant, action: ServerAction } })?,
+	-- G42: an action's initiative score when this battle orders by initiative (shown on telegraphs); nil: not ordered.
+	actionSpeed: ((battle: Battle, actor: Participant, action: ServerAction) -> number?)?,
 	-- Apply one cast (pay energy, move the card, apply effects). Must cope with a target defeated earlier this
 	-- round (retarget or skip).
 	resolveCast: (battle: Battle, caster: Participant, intent: CastIntent) -> { PresentationEvent },
@@ -145,6 +151,7 @@ export type Config = {
 	maxRounds: number?,
 	rateLimitCount: number?, -- requests allowed per player per rateLimitWindow seconds
 	rateLimitWindow: number?,
+	initiative: boolean?, -- G42: opt this battle in to (or out of) initiative order
 	-- U23: how long clients take to play these events (spell effects). Added to the next deadline, so the planning
 	-- timer and the rematch window only start once the round has been shown. Defaults to 0.
 	playbackSeconds: ((events: { PresentationEvent }) -> number)?,
@@ -171,6 +178,7 @@ export type Battle = {
 	rateLimitWindow: number,
 	playbackSeconds: (events: { PresentationEvent }) -> number,
 	usedCardIds: { [string]: boolean },
+	initiative: boolean?, -- G42: this battle orders actions by initiative (nil: BattleRules.Initiative.Enabled)
 }
 
 local Battle = {}
@@ -243,6 +251,7 @@ function Battle.new(config: Config): Battle
 			return 0
 		end,
 		usedCardIds = {},
+		initiative = config.initiative,
 	}
 	local function add(participant: Participant)
 		assert(not battle.byId[participant.id], `duplicate participant id {participant.id}`)
@@ -349,17 +358,22 @@ local function nextSeq(battle: Battle): number
 end
 
 -- P9: an enemy's planned actions as the players see them (passes are left out).
-local function telegraphs(p: Participant): { CombatTypes.Telegraph }
+local function telegraphs(battle: Battle, p: Participant): { CombatTypes.Telegraph }
 	local result: { CombatTypes.Telegraph } = {}
+	local speedOf = battle.rules.actionSpeed
 	for _, action in p.actions do
+		local speed = if speedOf then speedOf(battle, p, action) else nil -- G42
 		if action.kind == "Cast" then
 			for _, card in p.hand do
 				if card.cardId == action.cardId then
-					table.insert(result, { spellId = card.spellId, targetId = action.targetId })
+					table.insert(result, { spellId = card.spellId, targetId = action.targetId, speed = speed })
 				end
 			end
 		elseif action.kind == "Release" and p.charging then
-			table.insert(result, { spellId = p.charging.spellId, targetId = p.charging.targetId, charged = true })
+			table.insert(
+				result,
+				{ spellId = p.charging.spellId, targetId = p.charging.targetId, charged = true, speed = speed }
+			)
 		end
 	end
 	return result
@@ -419,6 +433,13 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		if p.vitality > 0 then
 			table.insert(statuses, { kind = "Vitality", amount = p.vitality }) -- P5
 		end
+		for _, pair in { { "Hasted", p.haste }, { "Delayed", p.delay } } do -- G42
+			local tempo = pair[2] :: Tempo?
+			if tempo and tempo.untilRound >= battle.round then
+				local turns = tempo.untilRound - math.max(battle.round, tempo.fromRound) + 1
+				table.insert(statuses, { kind = pair[1] :: any, amount = tempo.amount, turnsLeft = turns })
+			end
+		end
 		if p.regen then
 			table.insert(statuses, { kind = "Regen", amount = p.regen.healPerTurn, turnsLeft = p.regen.turnsLeft }) -- G41
 		end
@@ -439,7 +460,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			hasActed = battle.phase == "Planning" and p.kind == "Player" and #p.actions > 0,
 			revived = if p.revived then true else nil, -- G44
 			connected = p.connected,
-			intents = if p.kind == "Enemy" and battle.phase == "Planning" then telegraphs(p) else nil, -- P9
+			intents = if p.kind == "Enemy" and battle.phase == "Planning" then telegraphs(battle, p) else nil, -- P9
 			charging = if p.charging
 				then { spellId = p.charging.spellId, targetId = p.charging.targetId, landsRound = p.charging.round }
 				else nil,
@@ -711,6 +732,7 @@ local function restart(battle: Battle)
 		p.bond = nil
 		p.vitality = 0
 		p.charging = nil -- P9
+		p.haste, p.delay = nil, nil -- G42
 		p.interruptRound = nil
 		p.interruptShown = nil
 		p.frozenRound = nil

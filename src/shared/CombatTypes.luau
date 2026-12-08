@@ -23,6 +23,8 @@ export type StatusKind =
 	| "Guarded" -- P9: a Colossus in its Guard stance (amount: percent less damage taken)
 	| "Storm" -- P9: its storm (amount: charge now; StatusTick: the storm breaks loose)
 	| "Vulnerable" -- P9: takes amount percent more damage (and can't act)
+	| "Hasted" -- G42: acts `amount` initiative earlier (turnsLeft rounds)
+	| "Delayed" -- G42: acts `amount` initiative later (turnsLeft rounds)
 export type ReactionKind = "ThermalShatter" | "Overcharge" | "Stormguard" | "LivingBastion" -- G40, P7 (ReactionConfig)
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
@@ -92,7 +94,9 @@ export type StatusEffect = {
 
 -- Server -> all participants. Public information only.
 -- P9: an enemy action shown ahead of time. `charged`: a charged spell going off this round (planned rounds ago).
-export type Telegraph = { spellId: SpellId, targetId: ParticipantId, charged: boolean? }
+-- G42: `speed`: its initiative score, only in battles ordered by initiative (above 0 acts before players' ordinary
+-- spells, below 0 after them).
+export type Telegraph = { spellId: SpellId, targetId: ParticipantId, charged: boolean?, speed: number? }
 
 export type ParticipantPublic = {
 	id: ParticipantId,
@@ -190,6 +194,7 @@ export type PresentationEvent =
 		burns: number,
 		weakness: number,
 		freeze: boolean,
+		delay: number?, -- G42: initiative delay removed (nil or 0: none)
 	}
 	-- G39: energy given by a spell (amount actually gained, after the cap; 0 = already full).
 	| { kind: "EnergyGained", targetId: ParticipantId, amount: number }

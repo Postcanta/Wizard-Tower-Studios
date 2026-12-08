@@ -442,6 +442,9 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.storm then
 		table.insert(parts, `Storm {data.storm}`) -- P9
 	end
+	if data.tempo then
+		table.insert(parts, data.tempo) -- G42
+	end
 	if data.weakTo then
 		table.insert(parts, `Weak to {data.weakTo}`)
 	end
