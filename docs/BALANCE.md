@@ -214,8 +214,8 @@ Tempest's starter deck has no other lever: trading a Cinder Bolt for a second Cr
 | Tempest + Tempest | 100% | 4.1 | 136 | 62% |
 
 G33 deltas (level 1, solo, Sentinel / Thornlings):
-- Tempest: 62% / 60% → 66% / 66%. Ember 69% / 68% and Glacier 68% / 64% are unchanged.
-- Pairs with Tempest: 83-86% at level 1 vs the Sentinel (other pairs 83-86%).
+- Tempest: 62% / 60% → 66% / 64%. Ember (70% / 68%) and Glacier (69% / 63%) are unchanged.
+- Pairs with Tempest: 85-87% at level 1 vs the Sentinel (other pairs 83-86%).
 
 The enemy copies kept today's numbers, so moving them to their own spells changed nothing by itself (the seeded matrix was identical). Static Strike keeps its wide swing; only the floor rose, because a +30 floor overshot to 80%.
 
