@@ -145,7 +145,12 @@ health left in won battles.
 | Tempest + Tempest | 100% | 4.1 | 137 | 63% |
 
 G31 deltas against the baseline (level 1, Sentinel):
-- Ember solo: 58% → 69% (Glacier 69%, Tempest 62%).
+- Ember solo: 58% → 70% (Glacier 69%, Tempest 62%).
 - Ember + Ember: 72% → 83% (other pairs 78-86%).
 
 Ember keeps burning as its identity; the burn just pays off sooner. Option B from the plan (a much stronger first hit, 150-170) overshot: Ember solo reached 82%.
+
+## G33 finding: enemies share four player spells
+The Hollow Sentinel and the Thornlings cast Cinder Bolt, Static Strike, Frost Lance and Crystal Barrier from the same spell list as players. Tuning any of those moves enemy damage too. For example, raising Static Strike's floor from 60 to 90 lifted Tempest solo from 62% to 68%, but dropped Glacier solo from 69% to 50%, because the Sentinel hit harder. Flame Serpent (G31) is player-only, so G31 didn't have this problem.
+
+Tempest's starter deck has no other lever: trading a Cinder Bolt for a second Crystal Barrier dropped Tempest solo to 50%. Tuning Tempest (62%) and Glacier at level 10 (94%) cleanly needs the enemies to have their own spells first (proposed: enemy-only copies with today's numbers, as the start of P9's enemy archetypes).
