@@ -448,6 +448,7 @@ the place. The game's Studio place is **Wizards**.
   - **G37 (merged fd7061f, Wizards v52):** new taunt effect and Frozen Guard (Glacier, 2 energy: 150 shield on an ally, who draws enemies' single-target spells this round and next). About even with a plain shield in the sim (it moves damage, does not cut it); level-10 Glacier solo 93% -> 86% from deck dilution. Tune live.
   - **G38 (merged 8028a69, Wizards v53):** new reflect effect and Mirror Ice (Glacier, 2 energy: 100 shield on an ally; half of each spell hit goes back to the caster, up to 120; never reflected twice, burns do not trigger it). Even trade for Glacial Bastion in the sim (within ~3 points); matrix unchanged (deck full).
   - **G39 (merged 4189ca3, Wizards v54):** new energy effect and Storm Charge (Tempest, 1 energy: you or an ally gains 3 energy now, up to the max of 8). Even trade for Static Hex in the sim (within ~3 points); matrix unchanged (deck full). Charging an ally needs live play to judge.
+  - **G40 (merged a43f91b, Wizards v55):** first cross-school reaction, Thermal Shatter: a Glacier hit on a burning target ends its burns and deals 125% of what was left at once. Only Ember + Glacier changes: level 1 vs Sentinel 84% -> 87%, 6.3 -> 5.0 rounds (inside the pair range).
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
