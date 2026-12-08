@@ -5,8 +5,7 @@
 -- CombatRules holds the rule for each id (BattleRules documents it); the client names them from here.
 --
 -- To add a reaction: add its id to CombatTypes.ReactionKind, an entry here, its rule in CombatRules, a line and a look
--- on the client (BattleState.describe, EffectPlan.ReactionLooks) and a test. Reactions waiting on Zephyr (P6): Wildfire
--- (Ember + Zephyr), Thunderstorm (Zephyr + Tempest), Second Wind (Verdant + Zephyr).
+-- on the client (BattleState.describe, EffectPlan.ReactionLooks) and a test. P7b added the three Zephyr reactions.
 
 export type Entry = {
 	id: string,
@@ -49,6 +48,30 @@ local All: { Entry } = {
 		setup = "Glacier",
 		summary = "A Verdant heal on someone holding another player's Glacier shield also adds percent of the heal to that shield.",
 		percent = 40,
+	},
+	{
+		id = "Wildfire", -- P7b
+		displayName = "Wildfire",
+		trigger = "Zephyr",
+		setup = "Ember",
+		summary = "A Zephyr hit on a foe an ally set burning fans each of those burns once: percent more damage for the rest of it.",
+		percent = 50,
+	},
+	{
+		id = "Thunderstorm", -- P7b
+		displayName = "Thunderstorm",
+		trigger = "Tempest",
+		setup = "Zephyr",
+		summary = "A single-target Tempest hit on a foe slowed by an ally's Zephyr spell arcs percent of the hit to every other foe.",
+		percent = 40,
+	},
+	{
+		id = "SecondWind", -- P7b
+		displayName = "Second Wind",
+		trigger = "Verdant",
+		setup = "Zephyr",
+		summary = "A Verdant heal or regeneration on an ally holding Momentum heals percent more.",
+		percent = 30,
 	},
 }
 

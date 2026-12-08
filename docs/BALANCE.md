@@ -624,6 +624,26 @@ Results (seed 1234; matrix 1000 battles, boss 400):
 The existing 60 matrix rows are unchanged. With initiative on, the 80-row matrix moves +0.40 on average (-3 to +9);
 Zephyr rows +1.2 (Haste and Delay start to matter; the bot doesn't plan around them yet). Zephyr pairs against packs
 at level 1 and the Colossus sit a little low: Zephyr brings single-target damage until Cyclone (level 5).
-Not done in P6: the three Zephyr reactions (Wildfire, Thunderstorm, Second Wind, P7 list), Zephyr's own art and cast
+Not done in P6: the three Zephyr reactions (done in P7b below), Zephyr's own art and cast
 sound (AssetRegistry SfxCastZephyr is Needed), and a Zephyr hall (WorldBlueprint.HallsPending: world work is frozen;
 Zephyr is chosen on the school screen like every school).
+
+## P7b: Zephyr reactions
+
+Registry entries in `ReactionConfig`, rules in BattleRules, code in CombatRules; same limits as P7 (two players,
+one hit or heal, the reaction's own damage sets off nothing, a player's own setup never counts).
+- **Wildfire** (Zephyr on Ember): a Zephyr player's hit on a foe burning from another caster raises each of those
+  burns 50% per turn for the rest of it. Each burn is fanned once (`Burn.fanned`).
+- **Thunderstorm** (Tempest on Zephyr): a single-target Tempest hit on a foe holding another player's Delay
+  (Headwind; `Tempo.casterId`) arcs 40% of that hit to every other living foe. Spells at everyone don't arc. Works
+  with initiative off: the Delay only has to be on the target.
+- **Second Wind** (Verdant on Zephyr): a Verdant player's heal or Renewal on another player holding Momentum heals
+  30% more (Renewal: per turn). Momentum isn't spent.
+
+Matrix (seed 1234, 1000 per row) vs P6: rows without Zephyr are unchanged. Ember + Zephyr: L1 Sentinel 86 → 92%,
+L1 Thornlings 87 → 89%, L10 95 → 97% / 99 → 100%. Verdant + Zephyr +0-3 points. Tempest + Zephyr, Glacier + Zephyr
+and Zephyr + Zephyr move -3 to +1. Rechecked over four other seeds (4000 battles a row): Tempest + Zephyr 81.5 →
+80.8% (L1 Sentinel), 70.0 → 69.2% (L1 Thornlings), 98.9 → 99.0% (L10 Thornlings), within noise; Ember + Zephyr
++3-4 points at L1, Verdant + Zephyr +1. Boss rows are unchanged (the boss tool's pairs have no Zephyr).
+Thunderstorm rarely fires in the sims: Headwind is a level-3 card and the bot doesn't aim for reactions, so planned
+play will gain more. No pair passes the other schools' pair ranges, so nothing was retuned.

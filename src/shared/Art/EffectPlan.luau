@@ -438,12 +438,15 @@ EffectPlan.Auras = table.freeze({
 } :: { [string]: string })
 
 -- G40, P7: how each reaction (ReactionConfig) shows on its target: a StatusVisuals one-off look and its color. Their
--- own art for Overcharge, Stormguard and Living Bastion is a P8 item; until then they reuse existing looks.
+-- own art for Overcharge, Stormguard, Living Bastion and the P7b reactions is a P8 item; until then they reuse existing looks.
 EffectPlan.ReactionLooks = table.freeze({
 	ThermalShatter = { status = "Shatter", color = "Glacier" },
 	Overcharge = { status = "Energy", color = "Tempest" },
 	Stormguard = { status = "Energy", color = "Glacier" },
 	LivingBastion = { status = "Regen", color = "Glacier" },
+	Wildfire = { status = "Energy", color = "Ember" }, -- P7b
+	Thunderstorm = { status = "Energy", color = "Zephyr" }, -- P7b
+	SecondWind = { status = "Regen", color = "Zephyr" }, -- P7b
 } :: { [string]: { status: string, color: string } })
 local ReactionLooks = EffectPlan.ReactionLooks
 

@@ -37,12 +37,13 @@ type Team = CombatTypes.Team
 type Outcome = CombatTypes.Outcome
 
 export type Card = { cardId: string, spellId: string }
-export type Burn = { damagePerTurn: number, turnsLeft: number, casterId: string? } -- casterId: for the per-caster limit (G25)
+-- casterId: for the per-caster limit (G25); fanned: a Wildfire already raised it (P7b, once per burn)
+export type Burn = { damagePerTurn: number, turnsLeft: number, casterId: string?, fanned: boolean? }
 export type Regen = { healPerTurn: number, turnsLeft: number } -- G41
 -- P5: Life Bond: `percent` of the spell damage this participant takes goes to `casterId` instead, through `untilRound`.
 export type Bond = { casterId: string, percent: number, untilRound: number }
 -- G42: a Haste or Delay: `amount` initiative from round `fromRound` through `untilRound`.
-export type Tempo = { amount: number, fromRound: number, untilRound: number }
+export type Tempo = { amount: number, fromRound: number, untilRound: number, casterId: string? } -- casterId: P7b
 
 -- Server-side participant state. Only Battle.snapshot / Battle.privateHand decide what leaves the server.
 export type Participant = {
