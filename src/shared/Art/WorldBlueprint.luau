@@ -5,8 +5,9 @@
 -- docs/WORLD.md); the game only reads the tagged objects:
 --   * NPCs: a ProximityPrompt tagged ProgressTypes.World.NpcTag with a NpcId attribute (QuestConfig ids).
 --   * Zones: invisible parts tagged ProgressTypes.World.ZoneTag with a ZoneId attribute (QuestConfig ids).
---   * The Sentinel Stone and the Thornling Thicket in the wood: battle start points (ArenaBlueprint.StartTag), like the
---     Battle Gate. The thicket's prompt carries ArenaBlueprint.EncounterAttribute (G24).
+--   * The Sentinel Stone, the Thornling Thicket and the Hollow Altar (P9 boss) in the wood: battle start points
+--     (ArenaBlueprint.StartTag), like the Battle Gate. The thicket's and altar's prompts carry
+--     ArenaBlueprint.EncounterAttribute (G24).
 --
 -- Positions are world studs: y = 0 is the top of the baseplate, the spawn is at (0, 0, 0) and the arena is
 -- centered at (0, 0, 80) (ArenaBlueprint.Origin). Cylinders are flat discs: `radius` across, `height` up.
@@ -81,6 +82,8 @@ WorldBlueprint.NpcArt = table.freeze({
 
 -- The wood's battle start point: where the path splits (QuestConfig: "where the path splits").
 WorldBlueprint.SentinelStone = table.freeze(v(112, 0, 25))
+-- P9: the boss start point: the Hollow Altar, a little past the Sentinel Stone.
+WorldBlueprint.HollowAltar = table.freeze(v(128, 0, 32))
 -- The second start point (G24): Thornling packs, on a short path south of the main one.
 WorldBlueprint.ThornlingThicket = table.freeze(v(110, 0, -24))
 
@@ -397,6 +400,36 @@ local function wood(): { Piece }
 		light = { color = "Enemy", range = 12, brightness = 1.5 },
 	})
 	-- The Thornling Thicket (G24): south of the path, where packs of Thornlings start (EncounterId on the prompt).
+	-- P9: the Hollow Altar: where the Hollow Sentinel boss fight starts.
+	local altar = WorldBlueprint.HollowAltar
+	add({
+		name = "HollowAltar",
+		shape = "Block",
+		size = v(5, 2, 5),
+		position = v(altar.x, 1, altar.z),
+		color = "Slate",
+		material = "Rock",
+		collide = true,
+		prompt = {
+			actionText = "Challenge",
+			objectText = "Hollow Sentinel (Boss)",
+			holdSeconds = 0.6,
+			distance = 10,
+			tag = ArenaBlueprint.StartTag,
+		},
+		promptAttributes = { [ArenaBlueprint.EncounterAttribute] = "hollow_sentinel_boss" },
+		billboard = "Hollow Altar (Boss)",
+	})
+	add({
+		name = "HollowAltarRune",
+		shape = "Block",
+		size = v(1.6, 3.2, 1.6),
+		position = v(altar.x, 3.6, altar.z),
+		color = "Enemy",
+		material = "Neon",
+		collide = false,
+		light = { color = "Enemy", range = 16, brightness = 2 },
+	})
 	local t = WorldBlueprint.ThornlingThicket
 	add({
 		name = "ThicketStone",

@@ -681,6 +681,19 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterStatus
+		elseif event.kind == "BossPhase" or event.kind == "Summoned" then
+			-- P9: the boss surges (a power flare on it), or a summoned enemy sprouts on its dais (leaves rising).
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.participantId,
+				color = if event.kind == "BossPhase" then "Tempest" else "Verdant",
+				scale = if event.kind == "BossPhase" then 1.6 else 1,
+				duration = T.StatusSeconds,
+				status = if event.kind == "BossPhase" then "Energy" else "Regen",
+			})
+			landed = t
+			t += T.AfterStatus
 		elseif event.kind == "ChargeStarted" or event.kind == "ChargeBroken" then
 			-- P9: power gathers on the enemy (its school's charge look); a broken charge fizzles out like an interrupt.
 			local spell = SpellConfig.ById[event.spellId]

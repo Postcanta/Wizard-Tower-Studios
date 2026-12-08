@@ -178,6 +178,25 @@ local function setHidden(hidden: boolean)
 	end
 end
 
+-- Enemy figures on their daises (local copies of the Studio placeholder), for any enemy that has none yet (P9: also
+-- an enemy a boss summons mid-battle, once the screen reaches the round it appeared in).
+local function spawnEnemies(view: ArenaView, snapshot: BattleSnapshot)
+	for _, p in snapshot.participants do
+		if p.team == "Enemies" and not view.enemies[p.id] and view.folder then
+			local m = marker(p.team, p.slot)
+			-- Each enemy kind has its own figure (G24); the Sentinel's stands in for any that hasn't been built yet.
+			local kind = BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id]
+			local template = (kind and ArenaView.findAsset(kind.Model)) or ArenaView.findAsset("HollowSentinel")
+			if m and template and template:IsA("Model") then
+				local model = template:Clone()
+				model:PivotTo(m.CFrame)
+				model.Parent = view.folder
+				view.enemies[p.id] = model
+			end
+		end
+	end
+end
+
 local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	local folder = Instance.new("Folder")
 	folder.Name = "ArcaneBattleLocal"
@@ -199,19 +218,7 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 		sound:Play()
 	end
 
-	-- Enemy figures on their daises (local copies of the Studio placeholder).
-	for _, p in snapshot.participants do
-		local m = marker(p.team, p.slot)
-		-- Each enemy kind has its own figure (G24); the Sentinel's stands in for any that hasn't been built yet.
-		local kind = BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id]
-		local template = (kind and ArenaView.findAsset(kind.Model)) or ArenaView.findAsset("HollowSentinel")
-		if p.team == "Enemies" and m and template and template:IsA("Model") then
-			local model = template:Clone()
-			model:PivotTo(m.CFrame)
-			model.Parent = folder
-			view.enemies[p.id] = model
-		end
-	end
+	spawnEnemies(view, snapshot)
 
 	-- Stand the player on their dais, facing the enemy, and hold them there.
 	local me = myId and participant(snapshot, myId)
@@ -354,6 +361,7 @@ end
 -- freeze appears when its spell lands, not when the round's result arrives.
 function ArenaView.showStatuses(view: ArenaView, shown: BattleSnapshot?)
 	if view.battleId and view.folder and shown and shown.battleId == view.battleId then
+		spawnEnemies(view, shown) -- P9: summons
 		syncAuras(view, shown)
 	end
 end

@@ -80,6 +80,8 @@ export type Participant = {
 	revived: boolean, -- G44: brought back once this battle (never again)
 	actions: { ServerAction }, -- accepted this round (players: at most one); enemies: planned at the round's start (P9)
 	charging: Charging?, -- P9: a charged spell winding up (enemies); nil: none
+	summonerId: string?, -- P9: the enemy that called it in (it falls when that one does)
+	bossPhase: number?, -- P9: bosses: the last phase started (nil: the opening)
 	initiative: number?, -- P9: character initiative modifier (Initiative; unused while initiative is off)
 	requestTimes: { number },
 	wantsRematch: boolean,
@@ -259,6 +261,30 @@ function Battle.new(config: Config): Battle
 end
 
 -- Helpers for Rules ---------------------------------------------------------------------------------------------
+
+-- P9: adds an enemy of `kindId` called in by `summoner`, in the next free enemy slot (nil when there is none). The
+-- rules set up its health, deck and energy; it plans and acts from the next planning on.
+function Battle.summon(battle: Battle, summoner: Participant, kindId: string, displayName: string): Participant?
+	local count = 0
+	for _, p in battle.order do
+		if p.team == "Enemies" then
+			count += 1
+		end
+	end
+	if count >= BattleRules.MaxEnemies then
+		return nil
+	end
+	local id = `E{count + 1}`
+	if battle.byId[id] then
+		return nil
+	end
+	local participant = newParticipant(id, "Enemy", "Enemies", count + 1, displayName, nil)
+	participant.enemyKind = kindId
+	participant.summonerId = summoner.id
+	battle.byId[id] = participant
+	table.insert(battle.order, participant)
+	return participant
+end
 
 function Battle.participant(battle: Battle, id: string): Participant?
 	return battle.byId[id]
@@ -502,6 +528,12 @@ local function markDefeats(battle: Battle, events: { PresentationEvent })
 			p.defeated = true
 			p.health = 0
 			table.insert(events, { kind = "Defeated", participantId = p.id })
+			-- P9: what it summoned falls with it (summons always come later in the order, so this loop marks them).
+			for _, q in battle.order do
+				if q.summonerId == p.id then
+					q.health = 0
+				end
+			end
 		end
 	end
 end
@@ -639,7 +671,16 @@ local function restart(battle: Battle)
 	battle.outcome = nil
 	battle.round = 0
 	table.clear(battle.usedCardIds)
+	-- P9: a rematch starts with the enemies it began with: summons go, bosses start from the opening phase.
+	for i = #battle.order, 1, -1 do
+		local p = battle.order[i]
+		if p.summonerId then
+			battle.byId[p.id] = nil
+			table.remove(battle.order, i)
+		end
+	end
 	for _, p in battle.order do
+		p.bossPhase = nil
 		p.shield = 0
 		p.shieldSchool, p.shieldCasterId = nil, nil
 		p.charm = 0
