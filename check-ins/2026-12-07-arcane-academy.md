@@ -443,7 +443,7 @@ the place. The game's Studio place is **Wizards**.
   - **G31, two-player Ember** (branch g/G31-ember-pairs): Flame Serpent now hits for 120-140 and burns 70 for 2 rounds. Ember solo went from 58% to 70%, and Ember + Ember from 72% to 83%.
   - **T30, round flow** (branch t/T30-round-flow): an automated test plays seeded battles from server to screen. It checks that the effects add up to the server's numbers, that timers wait, that freezes don't chain, and that cards lock during playback.
   - **G33 blocked:** enemies cast four player spells, so tuning Tempest or Glacier moves enemy damage too. Needs your pick.
-  - None of these are merged yet.
+  - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
