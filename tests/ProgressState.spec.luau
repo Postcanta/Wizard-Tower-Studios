@@ -61,7 +61,11 @@ return function(T)
 			"only spells that unlock sooner are listed (Serpent; Kindle and Inferno Wyrm, G27; Stoke and Hearthfire, G29)"
 		)
 		T.equal(ember[1], "Flame Serpent at level 1 (others 5)", "sooner for Ember students")
-		T.equal(#ProgressState.schoolSpells("Tempest"), 4, "Tempest has four (Ball Lightning, G27; Static Hex, G29)")
+		T.equal(
+			#ProgressState.schoolSpells("Tempest"),
+			5,
+			"Tempest has five (Ball Lightning, G27; Static Hex, G29; Spellbreaker, G35)"
+		)
 	end)
 
 	T.test("old updates are ignored; rewards and level-ups become messages that expire", function()

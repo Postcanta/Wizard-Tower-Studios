@@ -13,6 +13,7 @@ export type Effect =
 	| { kind: "Freeze" } -- G29: the target loses its turn next round (then BattleRules.FreezeResistRounds of rest)
 	| { kind: "Charm", percent: number } -- G29: the target's next damaging spell deals this much more
 	| { kind: "Weaken", percent: number } -- G29: the target's next damaging spell deals this much less
+	| { kind: "Dispel" } -- G35: removes the target's shield and boost (Charm); list it before Damage
 
 export type Spell = {
 	id: string,
@@ -168,6 +169,16 @@ local SPELLS: { Spell } = {
 		cost = 1,
 		targeting = "SingleEnemy",
 		effects = { { kind = "Weaken", percent = 40 } },
+	},
+	-- G35: dispel (Tempest disruption).
+	{
+		id = "tempest_spellbreaker",
+		school = "Tempest",
+		displayName = "Spellbreaker",
+		description = "Lightning shatters an enemy's shield and boost, then strikes for 80-100 damage.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Dispel" }, { kind = "Damage", min = 80, max = 100 } },
 	},
 }
 

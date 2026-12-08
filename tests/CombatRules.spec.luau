@@ -534,4 +534,24 @@ return function(T)
 		T.equal(castSpell(h, "P1", "ember_flame_serpent", "E1"), nil)
 		T.equal(e.burns[1].damagePerTurn, 77, "burns too (70 + 10%)")
 	end)
+
+	T.test("G35: Spellbreaker breaks the shield and boost first, then strikes health", function()
+		local h = start(1)
+		quietEnemy(h)
+		local p, e = get(h, "P1"), get(h, "E1")
+		p.energy = 2
+		e.shield = 120
+		e.charm = 40
+		local before = e.health
+		T.equal(castSpell(h, "P1", "tempest_spellbreaker", "E1"), nil)
+		local events = resolveEvents(h)
+		local broke = find(events, "Dispelled", "E1")
+		T.truthy(broke and broke.shield == 120 and broke.charm == 40, "reports what it broke")
+		local hit = find(events, "Damage", "E1")
+		T.equal(hit.absorbed, 0, "nothing left to absorb the strike")
+		T.truthy(hit.amount >= 88 and hit.amount <= 110, "80-100, +10% (the Sentinel is weak to Tempest)")
+		T.equal(e.health, before - hit.amount)
+		T.equal(e.shield, 0)
+		T.equal(e.charm, 0)
+	end)
 end

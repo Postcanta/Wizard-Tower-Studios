@@ -21,8 +21,8 @@ local function averageDamage(spell: SpellConfig.Spell): number
 end
 
 return function(T)
-	T.test("the six prototype spells match the contract fixtures; G27 adds five, G29 four", function()
-		T.equal(#SpellConfig.All, 15, "spell count")
+	T.test("the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one", function()
+		T.equal(#SpellConfig.All, 16, "spell count")
 		T.equal(
 			table.concat(BattleRules.Player.PrototypeSpells, ","),
 			table.concat(CombatFixtures.SpellIds, ","),
@@ -59,10 +59,10 @@ return function(T)
 	T.test("damage spells give similar value per energy", function()
 		for _, spell in SpellConfig.All do
 			local perEnergy = averageDamage(spell) / spell.cost
-			-- A freeze (G29) is worth a lost enemy turn, so its damage is light on purpose.
+			-- A freeze (G29) is worth a lost enemy turn and a dispel (G35) a broken shield, so their damage is light on purpose.
 			local controls = false
 			for _, effect in spell.effects do
-				controls = controls or effect.kind == "Freeze"
+				controls = controls or effect.kind == "Freeze" or effect.kind == "Dispel" -- G35: breaking a shield is worth it too
 			end
 			if perEnergy > 0 and not controls then
 				-- Against one target. Spells that hit every enemy may sit lower: they pay off against packs (G24, G27).

@@ -292,6 +292,12 @@ function CombatRules.new(): Battle.Rules
 						amount = 0,
 						turns = if took then 1 else 0,
 					})
+				elseif effect.kind == "Dispel" then
+					-- G35: the target's shield and boost are broken (before the spell's damage, if listed first).
+					local shield, charm = target.shield, target.charm
+					target.shield = 0
+					target.charm = 0
+					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
 				elseif effect.kind == "Charm" or effect.kind == "Weaken" then
 					local status: CombatTypes.StatusKind = if effect.kind == "Charm" then "Charm" else "Weakness"
 					if effect.kind == "Charm" then

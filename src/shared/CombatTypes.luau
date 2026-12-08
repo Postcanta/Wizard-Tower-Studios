@@ -140,6 +140,8 @@ export type PresentationEvent =
 	-- StatusTick with status Freeze: the target is frozen and loses this turn (G29).
 	| { kind: "StatusApplied", targetId: ParticipantId, status: StatusKind, amount: number, turns: number? }
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
+	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.
+	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
 	| { kind: "Defeated", participantId: ParticipantId }
 	| { kind: "BattleEnded", outcome: Outcome }
 
