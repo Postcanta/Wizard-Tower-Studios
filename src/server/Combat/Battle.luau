@@ -53,6 +53,7 @@ export type Participant = {
 	charm: number,
 	weakness: number,
 	mark: number, -- G36: a trap: the next spell damage it takes is this percent bigger (0: none)
+	tauntRound: number?, -- G37: the last round its taunt holds (enemies' single-target attacks must hit it); nil: none
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -255,6 +256,17 @@ function Battle.targetable(battle: Battle, team: Team): { Participant }
 	return result
 end
 
+-- G37: who on `team` is taunting right now (and can be attacked): enemies' single-target attacks must pick one.
+function Battle.taunting(battle: Battle, team: Team): { Participant }
+	local result = {}
+	for _, p in Battle.targetable(battle, team) do
+		if p.tauntRound and p.tauntRound >= battle.round then
+			table.insert(result, p)
+		end
+	end
+	return result
+end
+
 function Battle.randomInt(battle: Battle, min: number, max: number): number
 	return battle.rng(min, max)
 end
@@ -300,6 +312,9 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		end
 		if p.mark > 0 then
 			table.insert(statuses, { kind = "Mark", amount = p.mark }) -- G36
+		end
+		if p.tauntRound and p.tauntRound >= battle.round then
+			table.insert(statuses, { kind = "Taunt", amount = 0, turnsLeft = p.tauntRound - battle.round + 1 }) -- G37
 		end
 		table.insert(participants, {
 			id = p.id,
@@ -532,6 +547,7 @@ local function restart(battle: Battle)
 		p.charm = 0
 		p.weakness = 0
 		p.mark = 0
+		p.tauntRound = nil
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

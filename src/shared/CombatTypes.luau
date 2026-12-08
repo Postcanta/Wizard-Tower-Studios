@@ -7,7 +7,7 @@ export type Phase = "Idle" | "Setup" | "Planning" | "Resolve" | "EndRound" | "Fi
 export type Team = "Players" | "Enemies"
 export type ParticipantKind = "Player" | "Enemy"
 export type Outcome = "Victory" | "Defeat"
-export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" -- Freeze, Charm, Weakness: G29. Mark: G36
+export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" | "Taunt" -- Freeze, Charm, Weakness: G29. Mark: G36. Taunt: G37
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
 export type BattleId = string
@@ -70,7 +70,7 @@ export type RejectionNotice = {
 
 export type StatusEffect = {
 	kind: StatusKind,
-	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze: 0.
+	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze, Taunt: 0.
 	turnsLeft: number?, -- nil = lasts until used up
 }
 

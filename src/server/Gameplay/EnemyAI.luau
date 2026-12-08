@@ -2,7 +2,7 @@
 -- Enemy AI (G10). Owner: G. Plans an enemy's actions for the round from its hand and energy.
 -- Simple and readable on purpose:
 --   1. Hurt (below half health) and unshielded: shield itself if it can.
---   2. Otherwise cast the strongest damage spell it can afford, at a player: usually the weakest one
+--   2. Otherwise cast the strongest damage spell it can afford, at a player: a taunting one (G37), else usually the weakest one
 --      (health + shield), sometimes a random one so it doesn't feel robotic.
 --   3. Nothing affordable: pass (saving energy for next round).
 -- It plans every action up front, spending energy and cards in its head, so it never plans what it can't pay for.
@@ -32,6 +32,11 @@ function EnemyAI.averageDamage(spell: SpellConfig.Spell): number
 end
 
 local function pickTarget(battle: Battle, players: { Participant }): Participant
+	-- G37: a taunting player draws every single-target attack (CombatRules enforces it again when the spell lands).
+	local taunting = Battle.taunting(battle, "Players")
+	if #taunting > 0 then
+		return taunting[1]
+	end
 	if Battle.randomInt(battle, 1, 100) <= EnemyAI.FocusWeakestChance * 100 then
 		local weakest = players[1]
 		for _, p in players do

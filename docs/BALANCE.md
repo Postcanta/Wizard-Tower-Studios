@@ -238,3 +238,19 @@ The level-10 Ember deck in the matrix is already full (16 cards) without it, so 
 | Ember vs Thornlings | 94%, 6.5 rounds | 94%, 6.3 rounds |
 
 It's a small gain that narrows the solo gap to Glacier (93%) without passing it. Level 1 is unchanged (it isn't in a starter deck).
+
+## G37: Frozen Guard (taunt)
+Glacier, 2 energy, unlocks at level 5 (others 8). It gives an ally a 150 shield, and for this round and the next, enemies must aim single-target spells at that ally. Enemies plan around it, and a spell aimed elsewhere before the taunt is redirected when it lands. Spells that hit every foe aren't pulled. A taunter who falls or disconnects draws nothing. With two taunters, the first in turn order draws the attacks.
+
+The level-10 Glacier deck in the matrix now includes it (2 more defense cards). Solo Glacier at level 10 dropped from 93% to 86% vs the Sentinel and from 93% to 88% vs Thornlings, and Glacier pairs dropped 0-2 points. That brings Glacier in line with Ember (80%) and Tempest (84%), but the cause is the simulated deck carrying fewer attacks, not the spell.
+
+Taunt compared alone (Frozen Guard swapped in for Glacial Bastion, same shield; seed 1234, 1000 battles):
+
+| Party vs Sentinel | Level 5, Bastion | Level 5, Guard | Level 10, Bastion | Level 10, Guard |
+|---|---|---|---|---|
+| Glacier | 86% | 86% | 93% | 92% |
+| Glacier + Ember | 92% (46% hp) | 90% (41% hp) | 96% | 95% |
+| Glacier + Tempest | 97% | 97% | 100% | 99% |
+| Glacier + Glacier | 98% (52% hp) | 97% (46% hp) | 99% | 99% |
+
+Taunt doesn't reduce damage; it moves it onto the Glacier player. That's why the party keeps a little less health and fights end slightly sooner (the bots put the taunt on themselves). Its real value, keeping a hurt ally from falling, barely shows in win rates while pairs win 90-100%. It's not too strong. Tune it from live play and after P9 makes fights harder.

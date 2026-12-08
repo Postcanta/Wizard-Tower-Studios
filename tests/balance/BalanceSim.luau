@@ -76,7 +76,8 @@ local function botRequest(battle: Battle, p: Participant): any
 				-- Boost: worth part of the next damage spell, if not already boosted and not needed for healing.
 				return if p.charm == 0 and not hurt then bestDamage * charm.percent / 100 * 0.8 else 0
 			end
-			if not hurt then
+			-- G37: a taunt goes on the bot itself, so it is only worth it to cover a hurt ally (or itself, alone).
+			if not hurt or (effectOf(spell, "Taunt") and hurt == p and #allies > 1) then
 				return 0
 			end
 			local amount = 0
@@ -124,7 +125,8 @@ local function botRequest(battle: Battle, p: Participant): any
 	end
 	local spell = SpellConfig.ById[best.spellId]
 	local ally = spell.targeting == "SingleAlly" or spell.targeting == "AllAllies"
-	local targetId = if ally then (if hurt and not effectOf(spell, "Charm") then hurt.id else p.id) else target.id
+	local toHurt = hurt and not effectOf(spell, "Charm") and not effectOf(spell, "Taunt") -- G37: taunts go on itself
+	local targetId = if ally then (if toHurt then (hurt :: Participant).id else p.id) else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 

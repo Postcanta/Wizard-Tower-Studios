@@ -15,6 +15,7 @@ export type Effect =
 	| { kind: "Weaken", percent: number } -- G29: the target's next damaging spell deals this much less
 	| { kind: "Dispel" } -- G35: removes the target's shield and boost (Charm); list it before Damage
 	| { kind: "Trap", percent: number } -- G36: marks the target: the next spell damage it takes is this much bigger
+	| { kind: "Taunt", rounds: number } -- G37: enemies' single-target spells must hit the target this round and `rounds` more
 
 export type Spell = {
 	id: string,
@@ -190,6 +191,16 @@ local SPELLS: { Spell } = {
 		cost = 1,
 		targeting = "SingleEnemy",
 		effects = { { kind = "Damage", min = 30, max = 40 }, { kind = "Trap", percent = 50 } },
+	},
+	-- G37: taunt (Glacier defense: the shielded ally draws the attacks).
+	{
+		id = "glacier_frozen_guard",
+		school = "Glacier",
+		displayName = "Frozen Guard",
+		description = "Ward an ally with a 150 shield. Enemies must aim their single-target spells at them this round and next.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Shield", amount = 150 }, { kind = "Taunt", rounds = 1 } },
 	},
 }
 

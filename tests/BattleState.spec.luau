@@ -292,6 +292,7 @@ return function(T)
 					{ kind = "StatusApplied", targetId = "E1", status = "Weakness", amount = 40 },
 					{ kind = "StatusApplied", targetId = "E1", status = "Mark", amount = 50 }, -- G36
 					{ kind = "StatusTick", targetId = "E1", status = "Mark", amount = 50 },
+					{ kind = "StatusApplied", targetId = "P1", status = "Taunt", amount = 0, turns = 2 }, -- G37
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -304,6 +305,7 @@ return function(T)
 			T.equal(lines[6], "Hollow Sentinel's next spell deals 40% less")
 			T.equal(lines[7], "Hollow Sentinel is marked: the next spell to hit it deals 50% more")
 			T.equal(lines[8], "Hollow Sentinel's mark went off (+50%)")
+			T.equal(lines[9], "You draw the enemies' attacks")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1
@@ -321,6 +323,7 @@ return function(T)
 			T.equal(enemy.mark, 50, "G36")
 			T.equal(enemy.weakTo, "Glacier, Tempest", "the Sentinel's weak schools")
 			T.equal(BattleState.view(state, NOW).party[1].weakTo, nil, "players have none")
+			T.equal(BattleState.view(state, NOW).party[1].taunting, false, "G37: not taunting")
 		end
 	)
 

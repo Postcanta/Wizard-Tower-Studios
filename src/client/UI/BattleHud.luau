@@ -406,6 +406,9 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.burnTurns > 0 then
 		table.insert(parts, `Burning ({data.burnTurns})`)
 	end
+	if data.taunting then
+		table.insert(parts, "Taunting") -- G37
+	end
 	if data.frozen then
 		table.insert(parts, "Frozen")
 	end

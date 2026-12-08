@@ -149,7 +149,7 @@ local function sigil(model: Model, ground: Vector3, radius: number, color: strin
 	return bars
 end
 
--- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36). Unknown kinds give nil.
+-- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36), "Taunt" (G37). Unknown kinds give nil.
 function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Model?
 	local f = height / 3
 	local model = Instance.new("Model")
@@ -251,6 +251,42 @@ function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Mode
 			spread = 180,
 		})
 		light(holder, "Ember", 0.8, 7 * f)
+	elseif kind == "Taunt" then
+		-- G37 Frozen Guard: a crown of ice spikes turns slowly over the taunter's head, under a cold glow.
+		local top = ground + Vector3.new(0, height * 1.95, 0)
+		local crown = newPart(model, "Crown", "Glacier")
+		crown.Transparency = 1
+		crown.Size = Vector3.new(0.2, 0.2, 0.2)
+		crown.CFrame = CFrame.new(top)
+		local spikes = {}
+		for i = 1, 6 do
+			local angle = (i / 6) * math.pi * 2
+			local spike =
+				newPart(model, `Spike{i}`, if i % 2 == 0 then "Glacier" else "GlacierGlow", Enum.Material.Glass)
+			spike.Transparency = 0.2
+			spike.Size = Vector3.new(0.25, if i % 2 == 0 then 0.9 else 0.6, 0.25) * f
+			table.insert(spikes, { part = spike, angle = angle })
+		end
+		local spin = Instance.new("NumberValue")
+		spin.Parent = crown
+		local function place()
+			for _, s in spikes do
+				local a = s.angle + spin.Value
+				local at = top + Vector3.new(math.cos(a) * 0.9 * f, s.part.Size.Y / 2, math.sin(a) * 0.9 * f)
+				s.part.CFrame = CFrame.new(at) * CFrame.Angles(0, -a, 0)
+			end
+		end
+		place()
+		spin.Changed:Connect(place)
+		TweenService:Create(
+			spin,
+			TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+			{ Value = math.pi * 2 }
+		):Play()
+		local l = light(holder, "GlacierGlow", 1, 9 * f)
+		TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			Brightness = 2,
+		}):Play()
 	else
 		model:Destroy()
 		return nil
@@ -263,7 +299,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -435,6 +471,33 @@ function StatusVisuals.burst(
 		})
 		sparks:Emit(if pulse then 30 else 10)
 		local l = light(holder, "Ember", if pulse then 4 else 2, 12 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Taunt" then
+		-- G37: a cold shockwave rolls out from the taunter along the ground, calling the enemies' attention.
+		for i = 1, 2 do
+			local wave = newPart(model, `Wave{i}`, "GlacierGlow")
+			wave.Shape = Enum.PartType.Cylinder
+			wave.Transparency = 0.3
+			wave.Size = Vector3.new(0.12, 1.5 * f, 1.5 * f)
+			wave.CFrame = CFrame.new(ground + Vector3.new(0, 0.1 + i * 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			task.delay((i - 1) * seconds * 0.25, function()
+				if wave.Parent then
+					tween(wave, seconds * 0.7, { Size = Vector3.new(0.12, 9 * f, 9 * f), Transparency = 1 })
+				end
+			end)
+		end
+		local mist = emitter(holder, {
+			from = "GlacierGlow",
+			to = "Glacier",
+			rate = 0,
+			life = NumberRange.new(0.5, 0.9),
+			speed = NumberRange.new(6, 10),
+			size = 0.4,
+			spread = 90,
+		})
+		mist.EmissionDirection = Enum.NormalId.Top
+		mist:Emit(20)
+		local l = light(holder, "Glacier", 3, 14 * f)
 		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.
