@@ -111,6 +111,8 @@ export type Rules = {
 	orderActions: ((battle: Battle) -> { { actor: Participant, action: ServerAction } })?,
 	-- G42: an action's initiative score when this battle orders by initiative (shown on telegraphs); nil: not ordered.
 	actionSpeed: ((battle: Battle, actor: Participant, action: ServerAction) -> number?)?,
+	-- G42: whether this battle is ordered by initiative (shown to clients with the projected order).
+	initiativeOn: ((battle: Battle) -> boolean)?,
 	-- Apply one cast (pay energy, move the card, apply effects). Must cope with a target defeated earlier this
 	-- round (retarget or skip).
 	resolveCast: (battle: Battle, caster: Participant, intent: CastIntent) -> { PresentationEvent },
@@ -379,6 +381,23 @@ local function telegraphs(battle: Battle, p: Participant): { CombatTypes.Telegra
 	return result
 end
 
+-- G42: the order the actions chosen so far resolve in, with each one's initiative score (nil when not ordered by
+-- initiative). Players who haven't chosen yet aren't in it.
+local function turnOrder(battle: Battle): { CombatTypes.TurnSlot }?
+	local rules = battle.rules
+	if not (rules.initiativeOn and rules.initiativeOn(battle) and rules.orderActions and rules.actionSpeed) then
+		return nil
+	end
+	local slots: { CombatTypes.TurnSlot } = {}
+	for _, entry in rules.orderActions(battle) do
+		if entry.action.kind ~= "Pass" then
+			local speed = rules.actionSpeed(battle, entry.actor, entry.action) or 0
+			table.insert(slots, { participantId = entry.actor.id, speed = speed })
+		end
+	end
+	return slots
+end
+
 function Battle.snapshot(battle: Battle): BattleSnapshot
 	local participants = {}
 	for _, p in battle.order do
@@ -475,6 +494,8 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		phaseDeadline = battle.deadline,
 		participants = participants,
 		outcome = battle.outcome,
+		initiative = if battle.rules.initiativeOn and battle.rules.initiativeOn(battle) then true else nil, -- G42
+		turnOrder = if battle.phase == "Planning" then turnOrder(battle) else nil, -- G42
 	}
 end
 
@@ -653,6 +674,10 @@ local function resolve(battle: Battle)
 
 	local outcome: Outcome? = nil
 	local ordered = if battle.rules.orderActions then battle.rules.orderActions(battle) else Battle.defaultOrder(battle)
+	local slots = turnOrder(battle) -- G42: the order this round resolves in, for the log
+	if slots then
+		table.insert(events, { kind = "TurnOrder", slots = slots })
+	end
 	for _, entry in ordered do
 		local actor, action = entry.actor, entry.action
 		if outcome then

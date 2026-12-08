@@ -14,6 +14,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
 type PrivateHandSnapshot = CombatTypes.PrivateHandSnapshot
@@ -282,6 +283,15 @@ function BattleState.applyHand(state: State, hand: PrivateHandSnapshot, now: num
 end
 
 -- P9: a name as the object of a sentence ("at you").
+-- G42: "Hollow Sentinel ▸ You ▸ Ava" for an initiative order.
+local function orderText(state: State, slots: { CombatTypes.TurnSlot }): string
+	local names = {}
+	for _, slot in slots do
+		table.insert(names, nameOf(state, slot.participantId))
+	end
+	return table.concat(names, " ▸ ")
+end
+
 local function targetName(state: State, id: string?): string
 	local name = nameOf(state, id)
 	return if name == "You" then "you" else name
@@ -379,6 +389,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 	elseif e.kind == "ChargeStarted" then
 		-- P9
 		return `{nameOf(state, e.casterId)} winds up {spellName(e.spellId)} at {targetName(state, e.targetId)}`
+	elseif e.kind == "TurnOrder" then
+		return `Turn order: {orderText(state, e.slots)}` -- G42
 	elseif e.kind == "ChargeBroken" then
 		local how = if e.reason == "Freeze" then "frozen" else "interrupted"
 		return `{possessive(nameOf(state, e.casterId))} {spellName(e.spellId)} is broken ({how})` -- P9
@@ -821,7 +833,9 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		local spell = SpellConfig.ById[telegraph.spellId]
 		-- G42: in a battle ordered by initiative: before or after your ordinary spells.
 		local speed = telegraph.speed
-		local when = if speed and speed > 0 then " (fast)" elseif speed and speed < 0 then " (slow)" else ""
+		-- Fast: ahead of players' ordinary spells (they get PlayerBonus); slow: behind even players' slow spells.
+		local bonus = BattleRules.Initiative.PlayerBonus
+		local when = if speed and speed > bonus then " (fast)" elseif speed and speed < 0 then " (slow)" else ""
 		if telegraph.charged then
 			danger = true
 			table.insert(intentParts, 1, `{spellName(telegraph.spellId)} lands on {who} this round!{when}`)
@@ -928,7 +942,12 @@ function BattleState.view(state: State, now: number): View
 			table.insert(view.cards, {
 				cardId = card.cardId,
 				name = if spell then spell.displayName else card.spellId,
-				description = if spell then spell.description else "",
+				-- G42: in an initiative battle, cards say when they go off.
+				description = if spell
+					then (if snapshot.initiative and SpellSpeed.label(spell)
+						then `{SpellSpeed.label(spell)}. {spell.description}`
+						else spell.description)
+					else "",
 				school = if spell then spell.school else "",
 				cost = card.energyCost,
 				playable = card.playable,
@@ -960,6 +979,10 @@ function BattleState.view(state: State, now: number): View
 		view.hint = "You were defeated. Your team fights on."
 	elseif state.submitted or (mine and mine.hasActed) then
 		view.hint = waitingFor(state)
+		local order = snapshot.turnOrder -- G42: the projected order so far
+		if order and #order > 0 then
+			view.hint ..= `  Order: {orderText(state, order)}`
+		end
 	elseif spell and spell.targeting == "AllEnemies" then
 		view.hint = `Tap {spell.displayName} again to cast it at every enemy`
 	elseif spell and spell.targeting == "AllAllies" then

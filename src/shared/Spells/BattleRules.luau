@@ -108,10 +108,20 @@ BattleRules.Vitality = table.freeze({ Max = 3, HealPerCharge = 60 })
 --     off `charge` rounds later as that enemy's first action, at the target they were aimed at (re-checked then). A
 --     freeze or interrupt that would cost the enemy that action breaks the charge instead, and the spell is lost.
 --     Players act first, so an interrupt in the landing round (or a freeze the round before) is always in time.
--- Initiative (P9, OFF): the planned order rules, prototyped in Initiative and switched on only once telegraphs and
--- the boss phases are stable. Quick: priority of defensive spells and interrupts. Slow: priority of offensive spells
--- costing SlowCost or more and of charged attacks.
-BattleRules.Initiative = table.freeze({ Enabled = false, Quick = 1, Slow = -1, SlowCost = 4 })
+-- Initiative (P9, G42): the long-term order rules (Initiative.luau). Enabled false keeps the legacy player-first order
+-- live until boss playtests, regression and the comparison sims are done and it is approved. Until then the
+-- development flag turns it on: in Studio only, the DevAttribute attribute (true) on ServerScriptService orders every
+-- new battle by initiative. Quick: priority of defensive spells and interrupts. Slow: priority of spells costing
+-- SlowCost or more and of charged attacks. PlayerBonus: added to every player's score, to keep most of the old
+-- player advantage (ties still go to players).
+BattleRules.Initiative = table.freeze({
+	Enabled = false,
+	DevAttribute = "InitiativeDev",
+	Quick = 1,
+	Slow = -1,
+	SlowCost = 4,
+	PlayerBonus = 1,
+})
 
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
@@ -165,6 +175,8 @@ export type EnemyKind = {
 	Stances: { guardPercent: number }?,
 	Storm: Storm?, -- P9
 	Initiative: number?, -- G42: its character initiative modifier (only in battles ordered by initiative); nil: 0
+	-- G42: its own casting priority for some spells (replacing SpellSpeed.of for them), e.g. a quick strike.
+	Priorities: { [string]: number }?,
 }
 
 export type Encounter = {
@@ -172,7 +184,6 @@ export type Encounter = {
 	DisplayName: string,
 	Enemies: { string }, -- EnemyKind ids, in arena slot order
 	EnemiesPerExtraPlayer: { string }?, -- added for each player after the first (up to MaxEnemies)
-	Initiative: boolean?, -- G42: this encounter orders actions by initiative (the prototype; nil: the global switch)
 }
 
 -- The Hollow Sentinel: one big enemy that scales with the number of players at battle start: more health, and one
@@ -216,6 +227,8 @@ local THORNLING: EnemyKind = table.freeze({
 	Power = -25,
 	Model = "Thornling",
 	SchoolDamage = table.freeze({ Ember = 10 }), -- G29: brambles burn
+	-- G42: thorn whips lash out quickly: ahead of players' slow spells (still after their ordinary ones).
+	Priorities = table.freeze({ enemy_static_strike = 1 }),
 } :: EnemyKind)
 
 -- P9: what the Sentinel boss calls in: small thornlings, weaker than a pack's (a boss's helpers, not a second fight).

@@ -40,6 +40,8 @@ export type Config = {
 	-- get nothing. `enemyKind` is the encounter id (or `enemyKind` below for the configured enemy), for rewards and quests.
 	onFinished: ((player: PlayerRef, won: boolean, enemyKind: string, battleId: string) -> ())?,
 	enemyKind: string?,
+	-- G42: whether a new battle is ordered by initiative (the development flag); nil or a nil result: the global switch.
+	initiative: (() -> boolean?)?,
 }
 
 type Seat = { battle: Battle, participantId: string, player: PlayerRef?, connected: boolean }
@@ -143,14 +145,12 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }, encounterId: st
 
 	local enemies: { Battle.EnemySpec } = { hub.config.enemy }
 	local rewardKind = hub.config.enemyKind or hub.config.enemy.id
-	local initiative: boolean? = nil
 	if encounterId then
 		local list, kind = BattleHub.encounterEnemies(encounterId, #players)
 		if not list then
 			return nil, `unknown encounter {encounterId}`
 		end
 		enemies, rewardKind = list, kind :: string
-		initiative = BattleRules.Encounters[encounterId].Initiative -- G42
 	end
 
 	hub.counter += 1
@@ -172,7 +172,7 @@ function BattleHub.startBattle(hub: Hub, players: { PlayerRef }, encounterId: st
 		players = specs,
 		enemies = enemies,
 		rules = hub.config.makeRules(),
-		initiative = initiative,
+		initiative = if hub.config.initiative then hub.config.initiative() else nil, -- G42: the development flag
 		clock = hub.config.clock,
 		playbackSeconds = EffectPlan.playbackSeconds, -- U23: timers wait while clients show the round
 		rng = hub.config.rng,
