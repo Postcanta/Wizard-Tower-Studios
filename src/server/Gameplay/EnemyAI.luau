@@ -2,8 +2,10 @@
 -- Enemy AI (G10). Owner: G. Plans an enemy's actions for the round from its hand and energy.
 -- Simple and readable on purpose:
 --   1. Hurt (below half health) and unshielded: shield itself if it can.
---   2. Otherwise cast the strongest damage spell it can afford, at a player: a taunting one (G37), else usually the weakest one
---      (health + shield), sometimes a random one so it doesn't feel robotic.
+--   2. Otherwise cast the strongest damage spell it can afford, at a player: a taunting one (G37); else one this hit
+--      would likely finish (P9); else usually the weakest one (health + shield), sometimes a random one so it doesn't
+--      feel robotic. It steers clear of reflecting players (G38) while anyone else can be hit, and counts the damage
+--      it has already planned this round, so a second attack doesn't land on someone the first one finishes.
 --   3. Nothing affordable: pass (saving energy for next round).
 -- It plans every action up front, spending energy and cards in its head, so it never plans what it can't pay for.
 
@@ -31,22 +33,61 @@ function EnemyAI.averageDamage(spell: SpellConfig.Spell): number
 	return total
 end
 
-local function pickTarget(battle: Battle, players: { Participant }): Participant
+-- P9: what a player can still take this round: health and shield, less what this plan already aims at them.
+local function left(p: Participant, planned: { [string]: number }): number
+	return p.health + p.shield - (planned[p.id] or 0)
+end
+
+local function pickTarget(
+	battle: Battle,
+	players: { Participant },
+	damage: number,
+	planned: { [string]: number }
+): Participant
 	-- G37: a taunting player draws every single-target attack (CombatRules enforces it again when the spell lands).
 	local taunting = Battle.taunting(battle, "Players")
 	if #taunting > 0 then
 		return taunting[1]
 	end
+	-- P9: players this plan hasn't already finished, and among them, not reflecting ones while there's anyone else.
+	local candidates: { Participant } = {}
+	for _, p in players do
+		if left(p, planned) > 0 then
+			table.insert(candidates, p)
+		end
+	end
+	if #candidates == 0 then
+		candidates = players
+	end
+	local open: { Participant } = {}
+	for _, p in candidates do
+		if p.reflect <= 0 then
+			table.insert(open, p)
+		end
+	end
+	if #open > 0 then
+		candidates = open
+	end
+	-- P9: finish someone this hit would likely bring down (the one with least left).
+	local lethal: Participant? = nil
+	for _, p in candidates do
+		if left(p, planned) <= damage and (not lethal or left(p, planned) < left(lethal, planned)) then
+			lethal = p
+		end
+	end
+	if lethal then
+		return lethal
+	end
 	if Battle.randomInt(battle, 1, 100) <= EnemyAI.FocusWeakestChance * 100 then
-		local weakest = players[1]
-		for _, p in players do
-			if p.health + p.shield < weakest.health + weakest.shield then
+		local weakest = candidates[1]
+		for _, p in candidates do
+			if left(p, planned) < left(weakest, planned) then
 				weakest = p
 			end
 		end
 		return weakest
 	end
-	return players[Battle.randomInt(battle, 1, #players)]
+	return candidates[Battle.randomInt(battle, 1, #candidates)]
 end
 
 -- Returns up to `actions` intents for this round.
@@ -55,6 +96,7 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Ac
 	local shielded = enemy.shield > 0
 	local used: { [string]: boolean } = {}
 	local plan: { ActionIntent } = {}
+	local planned: { [string]: number } = {} -- P9: damage already aimed at each player this round
 
 	for _ = 1, actions do
 		local players = Battle.targetable(battle, "Players") -- never a disconnected player
@@ -81,7 +123,12 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Ac
 		local spell = SpellConfig.ById[bestCard.spellId]
 		used[bestCard.cardId] = true
 		energy -= spell.cost
-		local targetId = if spell.targeting == "SingleAlly" then enemy.id else pickTarget(battle, players).id
+		local targetId = enemy.id
+		if spell.targeting ~= "SingleAlly" then
+			local damage = EnemyAI.averageDamage(spell)
+			targetId = pickTarget(battle, players, damage, planned).id
+			planned[targetId] = (planned[targetId] or 0) + damage
+		end
 		if spell.targeting == "SingleAlly" then
 			shielded = true
 		end
