@@ -89,12 +89,17 @@ local function botRequest(battle: Battle, p: Participant): any
 			if not hurt or (effectOf(spell, "Taunt") and hurt == p and #allies > 1) then
 				return 0
 			end
+			if effectOf(spell, "Regen") and (hurt :: Participant).regen then
+				return 0 -- G41: already healing; another would only replace it
+			end
 			local amount = 0
 			for _, effect in spell.effects do
 				if effect.kind == "Shield" or effect.kind == "Heal" then
 					amount += effect.amount
 				elseif effect.kind == "Reflect" then
 					amount += effect.amount * 0.6 -- G38: usually not all of it gets sent back
+				elseif effect.kind == "Regen" then
+					amount += effect.healPerTurn * effect.turns * 0.7 -- G41: slower, and some may land on full health
 				end
 			end
 			return SHIELD_FIRST + amount * (if spell.targeting == "AllAllies" then #allies else 1) / spell.cost

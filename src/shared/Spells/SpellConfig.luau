@@ -18,6 +18,7 @@ export type Effect =
 	| { kind: "Taunt", rounds: number } -- G37: enemies' single-target spells must hit the target this round and `rounds` more
 	| { kind: "Reflect", amount: number } -- G38: sends BattleRules.ReflectPercent of each spell hit back, up to `amount` in all
 	| { kind: "Energy", amount: number } -- G39: the target gains this much energy now (up to its max)
+	| { kind: "Regen", healPerTurn: number, turns: number } -- G41: heals at the end of each round for `turns` rounds
 
 export type Spell = {
 	id: string,
@@ -223,6 +224,16 @@ local SPELLS: { Spell } = {
 		cost = 1,
 		targeting = "SingleAlly",
 		effects = { { kind = "Energy", amount = 3 } },
+	},
+	-- G41: regeneration (Ember warmth that keeps an ally going).
+	{
+		id = "ember_kindled_heart",
+		school = "Ember",
+		displayName = "Kindled Heart",
+		description = "Kindle a warm glow in an ally: they heal 80 at the end of each round for 3 rounds.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Regen", healPerTurn = 80, turns = 3 } },
 	},
 }
 

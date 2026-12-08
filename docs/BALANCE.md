@@ -294,3 +294,20 @@ A Glacier spell's direct hit on a burning target ends all its burns, whoever cas
 | Level 10 vs Thornlings | 100%, 6.2 rounds | 100%, 6.0 rounds | 100%, 6.1 rounds |
 
 The win rate stays inside the other pairs' range (83-89% at level 1 vs the Sentinel). The reward is tempo: fights about a round shorter and more health left. At 100% (cash out early, no bonus) wins are the same within noise and most of the tempo goes away, so it ships at 125%. It's the co-op payoff for pairing those schools.
+
+## G41: Kindled Heart (regeneration)
+Ember, 2 energy, unlocks at level 6 (others 7). It heals an ally 80 at the end of each round for 3 rounds (240 in all), after that ally's burns, up to max health. One at a time: a new one replaces the current one only if it heals more in all. It pauses while a player is away and does nothing for a fallen ally.
+
+The level-10 Ember deck in the matrix is full without it, so the matrix is unchanged. It first shipped at 60 a round:
+- Swapped in for Hearthfire (Ember's only instant heal), solo Ember fell from 77% to 50% at level 6 vs the Sentinel. Healing over three rounds can't save someone who's about to fall.
+- I fixed the bots so they don't recast it on an ally who already has it.
+- Swapped in for Stoke at 60 a round, it was still a little weak.
+
+At 80 a round, swapped in for Stoke (seed 1234, 1000 battles):
+
+| Party | L6 Sentinel, Stoke | L6 Sentinel, Heart | L10 Sentinel, Stoke | L10 Sentinel, Heart | L10 Thornlings, Stoke | L10 Thornlings, Heart |
+|---|---|---|---|---|---|---|
+| Ember | 77%, 21% hp | 80%, 32% hp | 80% | 85% | 94% | 89% |
+| Ember + Ember | 85% | 77% | 91% | 84% | 100% | 100% |
+
+Solo Ember lasts longer and wins a little more against the Sentinel's big hits, and a little less against Thornling packs, where speed matters more. Ember + Ember drops at every heal amount I tried (60-100), because losing Stoke takes away the damage boost they give each other. That's about Stoke's value, not the heal, so it ships at 80. In a real deck it's a sustain option next to Hearthfire, not a replacement.

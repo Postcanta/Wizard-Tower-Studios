@@ -149,7 +149,7 @@ local function sigil(model: Model, ground: Vector3, radius: number, color: strin
 	return bars
 end
 
--- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36), "Taunt" (G37), "Reflect" (G38). Unknown kinds give nil.
+-- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Regen" (G41). Unknown kinds give nil.
 function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Model?
 	local f = height / 3
 	local model = Instance.new("Model")
@@ -316,6 +316,37 @@ function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Mode
 			{ Value = math.pi * 2 }
 		):Play()
 		light(holder, "GlacierGlow", 0.8, 8 * f)
+	elseif kind == "Regen" then
+		-- G41 Kindled Heart: a warm glow at the ally's chest, with a few green-gold motes drifting up around them.
+		local heart = newPart(model, "Heart", "EmberGlow")
+		heart.Shape = Enum.PartType.Ball
+		heart.Transparency = 0.3
+		heart.Size = Vector3.new(0.5, 0.5, 0.5) * f
+		heart.CFrame = CFrame.new(ground + Vector3.new(0, height * 0.9, 0))
+		TweenService:Create(
+			heart,
+			TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Size = Vector3.new(0.75, 0.75, 0.75) * f, Transparency = 0.5 }
+		):Play()
+		local base = newPart(model, "Base", "Health")
+		base.Transparency = 1
+		base.Size = Vector3.new(2.6 * f, 0.1, 2.6 * f)
+		base.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0))
+		emitter(base, {
+			from = "Health",
+			to = "EmberGlow",
+			rate = 5,
+			life = NumberRange.new(1.4, 2.2),
+			speed = NumberRange.new(1, 1.8),
+			size = 0.25,
+			spread = 10,
+			shape = Enum.ParticleEmitterShape.Disc,
+		}).ShapeStyle =
+			Enum.ParticleEmitterShapeStyle.Surface
+		local l = light(holder, "EmberGlow", 0.8, 7 * f)
+		TweenService:Create(l, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			Brightness = 1.6,
+		}):Play()
 	else
 		model:Destroy()
 		return nil
@@ -328,7 +359,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -649,6 +680,22 @@ function StatusVisuals.burst(
 			local l = light(holder, "GlacierGlow", 4, 14 * f)
 			tween(l, seconds * 0.7, { Brightness = 0 })
 		end)
+	elseif kind == "Regen" then
+		-- G41: a ring of warm light rises from the dais and closes into a glow at the ally's chest.
+		local ring = newPart(model, "Ring", "EmberGlow")
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Transparency = 0.4
+		ring.Size = Vector3.new(0.1, 4 * f, 4 * f)
+		ring.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		local chest = CFrame.new(ground + Vector3.new(0, height * 0.9, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		tween(ring, seconds * 0.7, { CFrame = chest, Size = Vector3.new(0.1, 0.6 * f, 0.6 * f), Transparency = 0.1 })
+		task.delay(seconds * 0.7, function()
+			if ring.Parent then
+				tween(ring, seconds * 0.3, { Transparency = 1 })
+			end
+		end)
+		local l = light(holder, "EmberGlow", 2.5, 10 * f)
+		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.
 		local column = newPart(model, "Column", "Health")

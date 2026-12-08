@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39) or "Shatter" (G40)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40) or "Regen" (G41)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -206,6 +206,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
+	-- G41: a warm ember drifts to the ally like Hearthfire; the glow settles in after it.
+	ember_kindled_heart = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.5,
+		travel = 0.5,
+		sound = "SfxCastEmber",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -241,6 +249,7 @@ EffectPlan.StatusColors = table.freeze({
 	Mark = "Ember", -- G36
 	Taunt = "Glacier", -- G37
 	Reflect = "Glacier", -- G38
+	Regen = "Health", -- G41
 } :: { [string]: string })
 
 -- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
@@ -255,6 +264,7 @@ EffectPlan.Auras = table.freeze({
 	Mark = "Mark", -- G36
 	Taunt = "Taunt", -- G37
 	Reflect = "Reflect", -- G38
+	Regen = "Regen", -- G41
 } :: { [string]: string })
 
 function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?

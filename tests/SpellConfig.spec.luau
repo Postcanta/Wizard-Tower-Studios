@@ -22,9 +22,9 @@ end
 
 return function(T)
 	T.test(
-		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one",
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one",
 		function()
-			T.equal(#SpellConfig.All, 20, "spell count")
+			T.equal(#SpellConfig.All, 21, "spell count")
 			T.equal(
 				table.concat(BattleRules.Player.PrototypeSpells, ","),
 				table.concat(CombatFixtures.SpellIds, ","),
@@ -64,6 +64,13 @@ return function(T)
 				elseif effect.kind == "Energy" then
 					-- G39: more than it costs, but never a full bar at once
 					T.truthy(effect.amount > spell.cost and effect.amount < BattleRules.Energy.Max, `{spell.id} energy`)
+				elseif effect.kind == "Regen" then
+					-- G41: short, and less than half a player's health in all
+					T.truthy(effect.turns >= 2 and effect.turns <= 4, `{spell.id} regen rounds`)
+					T.truthy(
+						effect.healPerTurn * effect.turns < BattleRules.Player.MaxHealth / 2,
+						`{spell.id} regen total`
+					)
 				end
 			end
 		end

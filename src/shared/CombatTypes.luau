@@ -7,7 +7,7 @@ export type Phase = "Idle" | "Setup" | "Planning" | "Resolve" | "EndRound" | "Fi
 export type Team = "Players" | "Enemies"
 export type ParticipantKind = "Player" | "Enemy"
 export type Outcome = "Victory" | "Defeat"
-export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" | "Taunt" | "Reflect" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect
+export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" | "Taunt" | "Reflect" | "Regen" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect. G41: Regen
 export type ReactionKind = "ThermalShatter" -- G40: cross-school reactions
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
@@ -71,7 +71,7 @@ export type RejectionNotice = {
 
 export type StatusEffect = {
 	kind: StatusKind,
-	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze, Taunt: 0. Reflect: points left.
+	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze, Taunt: 0. Reflect: points left. Regen: healing per tick.
 	turnsLeft: number?, -- nil = lasts until used up
 }
 
@@ -138,6 +138,7 @@ export type PresentationEvent =
 	}
 	| { kind: "ShieldGained", targetId: ParticipantId, amount: number }
 	| { kind: "Healed", sourceId: ParticipantId?, targetId: ParticipantId, amount: number, spellId: SpellId? } -- G29
+	-- G41: StatusTick Regen (amount per tick) at the end of a round is followed by a Healed event with no spellId.
 	-- StatusApplied with status Freeze and turns 0: the target shrugged it off (still resting from the last freeze).
 	-- StatusTick with status Freeze: the target is frozen and loses this turn (G29).
 	-- StatusTick with status Mark: the target's mark (trap, G36) went off; the next Damage event to it is amount% bigger.
