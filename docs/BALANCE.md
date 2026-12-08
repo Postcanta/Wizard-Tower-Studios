@@ -403,3 +403,13 @@ Matrix (seed 1234, 1000 per row) vs P5: every solo row is unchanged. Pairs, leve
 vs Thornlings: Ember+Tempest 91 → 96%, Glacier+Verdant 95 → 99%, Tempest+Verdant 96 → 99%. Level 10: within 2 points
 (all 89-100%). The reactions mostly lift the Verdant pairs that P5 found weak; no pair reaches 100% at level 1, so
 nothing was retuned. The bot doesn't aim for reactions, so planned play will gain more: revisit in the P9 pass.
+
+## P9a: Enemy targeting
+
+EnemyAI now finishes a player one attack would likely bring down (health + shield at or under the spell's average
+damage), counts damage it already planned this round (no second attack on someone the first finishes), and avoids a
+reflecting player while anyone else can be hit. Taunts still come first. No numbers changed.
+
+Matrix (seed 1234, 1000 per row) vs P7: solo rows within 2 points (one target, so only the roll stream moves).
+Pairs at level 1 vs the Sentinel lose 1-5 points (Ember+Verdant 91 → 86%, Tempest+Verdant 89 → 85%); elsewhere within
+3 points. Smarter focus fire punishes a low partner more, as intended; nothing was retuned.

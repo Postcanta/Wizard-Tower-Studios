@@ -1180,4 +1180,42 @@ return function(T)
 		castAs(h, p2, "glacier_crystal_barrier", "P1")
 		T.equal(find(castAs(h, p2, "verdant_bloom", "P1"), "Reaction"), nil, "own shield")
 	end)
+
+	T.test("P9: the enemy finishes off whoever a hit would bring down, and spreads its attacks after that", function()
+		local h = start(2)
+		local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		enemy.hand = {
+			{ cardId = "a", spellId = "enemy_frost_lance" },
+			{ cardId = "b", spellId = "enemy_frost_lance" },
+		}
+		p1.health, p2.health = 600, 150 -- a lance (170 on average) finishes P2
+		for _ = 1, 20 do
+			enemy.energy = 4
+			local plan = EnemyAI.plan(h.battle, enemy, 2)
+			T.equal((plan[1] :: any).targetId, "P2", "the kill first")
+			T.equal((plan[2] :: any).targetId, "P1", "not twice at someone already finished")
+		end
+		-- A shield counts: 150 health + 100 shield is out of reach, so there's no sure kill to plan around.
+		p2.shield = 100
+		enemy.energy = 4
+		local plan = EnemyAI.plan(h.battle, enemy, 2)
+		T.equal((plan[1] :: any).targetId, "P2", "the weakest (this test's rolls always focus)")
+		T.equal((plan[2] :: any).targetId, "P2", "still standing after one lance (80 left)")
+	end)
+
+	T.test("P9: the enemy avoids a reflecting player while it can hit someone else", function()
+		local h = start(2)
+		local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		enemy.hand = { { cardId = "a", spellId = "enemy_frost_lance" } }
+		p1.reflect = 120
+		p1.health = 300 -- the weakest, but reflecting
+		for _ = 1, 20 do
+			enemy.energy = 2
+			T.equal((EnemyAI.plan(h.battle, enemy, 1)[1] :: any).targetId, "P2")
+		end
+		-- Only the reflecting player left: it attacks anyway.
+		p2.connected = false
+		enemy.energy = 2
+		T.equal((EnemyAI.plan(h.battle, enemy, 1)[1] :: any).targetId, "P1")
+	end)
 end
