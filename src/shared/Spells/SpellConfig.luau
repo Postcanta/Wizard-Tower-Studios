@@ -22,6 +22,7 @@ export type Spell = {
 	cost: number, -- energy
 	targeting: Targeting,
 	effects: { Effect },
+	looksLike: string?, -- G33: enemy spells: the player spell whose effects and sound they use
 }
 
 local SPELLS: { Spell } = {
@@ -170,19 +171,69 @@ local SPELLS: { Spell } = {
 	},
 }
 
+-- G33: enemies' own spells. They started as copies of four player spells with the same numbers, so player spells
+-- can be tuned without changing how hard enemies hit (and the other way round). Same names and schools, so the log
+-- and school strengths read the same; `looksLike` picks the player spell whose effects they borrow. Players can
+-- never own these: they are not in `All`, so unlocks, decks and the Spellbook never see them.
+local ENEMY_SPELLS: { Spell } = {
+	{
+		id = "enemy_cinder_bolt",
+		school = "Ember",
+		displayName = "Cinder Bolt",
+		description = "A bolt of fire deals 70-90 damage.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 70, max = 90 } },
+		looksLike = "ember_cinder_bolt",
+	},
+	{
+		id = "enemy_static_strike",
+		school = "Tempest",
+		displayName = "Static Strike",
+		description = "Wild lightning deals 60-260 damage.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 60, max = 260 } },
+		looksLike = "tempest_static_strike",
+	},
+	{
+		id = "enemy_frost_lance",
+		school = "Glacier",
+		displayName = "Frost Lance",
+		description = "A spear of ice strikes for 160-180 damage.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 160, max = 180 } },
+		looksLike = "glacier_frost_lance",
+	},
+	{
+		id = "enemy_crystal_barrier",
+		school = "Glacier",
+		displayName = "Crystal Barrier",
+		description = "Crystal that absorbs 120 damage.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Shield", amount = 120 } },
+		looksLike = "glacier_crystal_barrier",
+	},
+}
+
 local byId: { [string]: Spell } = {}
-for _, spell in SPELLS do
-	table.freeze(spell.effects)
-	for _, effect in spell.effects do
-		table.freeze(effect)
+for _, list in { SPELLS, ENEMY_SPELLS } do
+	for _, spell in list do
+		table.freeze(spell.effects)
+		for _, effect in spell.effects do
+			table.freeze(effect)
+		end
+		byId[spell.id] = table.freeze(spell)
 	end
-	byId[spell.id] = table.freeze(spell)
 end
 
 local SpellConfig = {}
 
-SpellConfig.All = table.freeze(SPELLS)
-SpellConfig.ById = table.freeze(byId)
+SpellConfig.All = table.freeze(SPELLS) -- player spells only
+SpellConfig.Enemy = table.freeze(ENEMY_SPELLS) -- G33: enemies' own spells
+SpellConfig.ById = table.freeze(byId) -- both
 
 function SpellConfig.get(id: string): Spell?
 	return byId[id]

@@ -85,12 +85,12 @@ BattleRules.Enemy = table.freeze({
 	BaseHealth = 850,
 	HealthPerExtraPlayer = 250,
 	HandSize = 4,
-	-- Enemy deck: spell id -> copies per player in the battle.
+	-- Enemy deck: spell id -> copies per player in the battle. Enemies use their own spells (SpellConfig.Enemy, G33).
 	Deck = table.freeze({
-		ember_cinder_bolt = 3,
-		tempest_static_strike = 3,
-		glacier_frost_lance = 2,
-		glacier_crystal_barrier = 2,
+		enemy_cinder_bolt = 3,
+		enemy_static_strike = 3,
+		enemy_frost_lance = 2,
+		enemy_crystal_barrier = 2,
 	}),
 	ScalesWithPlayers = true,
 	Power = 0,
@@ -108,8 +108,8 @@ local THORNLING: EnemyKind = table.freeze({
 	HealthPerExtraPlayer = 250,
 	HandSize = 3,
 	Deck = table.freeze({
-		ember_cinder_bolt = 3,
-		tempest_static_strike = 1,
+		enemy_cinder_bolt = 3,
+		enemy_static_strike = 1,
 	}),
 	ScalesWithPlayers = false,
 	Power = -25,

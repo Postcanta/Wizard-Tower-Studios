@@ -1,6 +1,7 @@
 --!strict
 local BattleRules = require("../src/shared/Spells/BattleRules")
 local CombatFixtures = require("../src/shared/CombatFixtures")
+local ProgressionConfig = require("../src/shared/Progression/ProgressionConfig")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local BalanceSim = require("./balance/BalanceSim")
 
@@ -76,6 +77,25 @@ return function(T)
 		T.truthy(table.isfrozen(SpellConfig.All[1]), "spell")
 		T.truthy(table.isfrozen(SpellConfig.All[1].effects[1]), "effect")
 		T.truthy(table.isfrozen(BattleRules.Enemy.Deck), "enemy deck")
+	end)
+
+	T.test("G33: enemies cast only their own spells, which players can never own", function()
+		local enemyIds = {}
+		for _, spell in SpellConfig.Enemy do
+			enemyIds[spell.id] = true
+			T.truthy(SpellConfig.ById[spell.id] == spell, `{spell.id} can be looked up`)
+			local look = spell.looksLike and SpellConfig.ById[spell.looksLike]
+			T.truthy(look and look.school == spell.school, `{spell.id} looks like a player spell of its school`)
+			T.equal(ProgressionConfig.Unlocks[spell.id], nil, `{spell.id} never unlocks`)
+		end
+		for _, spell in SpellConfig.All do
+			T.truthy(not enemyIds[spell.id], `{spell.id} is a player spell`)
+		end
+		for kindId, kind in BattleRules.Enemies do
+			for spellId in kind.Deck do
+				T.truthy(enemyIds[spellId], `{kindId} casts its own {spellId}`)
+			end
+		end
 	end)
 
 	T.test("enemy deck uses known spells and scales with players", function()
