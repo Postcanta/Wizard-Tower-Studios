@@ -202,12 +202,12 @@ return function(T)
 		T.truthy(find(events, "StatusApplied", "E1"), "burn applied")
 		T.truthy(find(events, "StatusTick", "E1"), "first tick this round")
 		T.equal(#e.burns, 1)
-		T.equal(e.burns[1].turnsLeft, 2)
-		for _ = 1, 2 do
+		T.equal(e.burns[1].turnsLeft, 1)
+		for _ = 1, 1 do
 			h.now += 1
 			Battle.submit(h.battle, "P1", { kind = "Pass", battleId = "b1", round = h.battle.round })
 		end
-		T.equal(#e.burns, 0, "expired after 3 ticks")
+		T.equal(#e.burns, 0, "expired after 2 ticks (G31)")
 	end)
 
 	T.test("burn limit replaces the burn with the fewest turns left", function()
@@ -532,6 +532,6 @@ return function(T)
 		local e = get(h, "E1")
 		get(h, "P1").energy = 3
 		T.equal(castSpell(h, "P1", "ember_flame_serpent", "E1"), nil)
-		T.equal(e.burns[1].damagePerTurn, 49, "burns too (45 + 10%, rounded down)")
+		T.equal(e.burns[1].damagePerTurn, 77, "burns too (70 + 10%)")
 	end)
 end

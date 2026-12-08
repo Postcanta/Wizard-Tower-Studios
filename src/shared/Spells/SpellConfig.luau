@@ -38,12 +38,12 @@ local SPELLS: { Spell } = {
 		id = "ember_flame_serpent",
 		school = "Ember",
 		displayName = "Flame Serpent",
-		description = "A coiling serpent of fire deals 110-130 damage, then burns for 45 each round for 3 rounds.",
+		description = "A coiling serpent of fire deals 120-140 damage, then burns for 70 each round for 2 rounds.",
 		cost = 3,
 		targeting = "SingleEnemy",
 		effects = {
-			{ kind = "Damage", min = 110, max = 130 },
-			{ kind = "Burn", damagePerTurn = 45, turns = 3 },
+			{ kind = "Damage", min = 120, max = 140 },
+			{ kind = "Burn", damagePerTurn = 70, turns = 2 },
 		},
 	},
 	{

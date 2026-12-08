@@ -85,3 +85,67 @@ health left in won battles.
 - **Ember is the weakest school** (G31): the lowest damage per energy at level 1 (59 vs 72-74) and the weakest pair (Ember + Ember 72% vs 78-86% for the other pairs). Its damage comes as burns over three rounds, so much of it lands late or after the fight is decided.
 - **Level 10 is easy against both enemies** (most parties win 93-100%). The enemies don't grow with player levels yet. That's for P9 (enemy AI and bosses), not a school balance problem.
 - **Glacier + Glacier against Thornlings wins 100% at level 1.** Hailstorm isn't in the starter deck, so this comes from Frost Lance's high damage per energy against small enemies. Watch it in G33.
+
+## After G31 (Flame Serpent hits 120-140 and burns 70 for 2 rounds; was 110-130 and 45 for 3)
+
+### Level 1 (starter decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 70% | 8.9 | 64 | 15% |
+| Glacier | 69% | 9.0 | 72 | 21% |
+| Tempest | 62% | 7.2 | 74 | 22% |
+| Ember + Ember | 83% | 6.7 | 61 | 36% |
+| Ember + Glacier | 84% | 6.3 | 64 | 35% |
+| Ember + Tempest | 83% | 6.0 | 66 | 33% |
+| Glacier + Glacier | 86% | 6.1 | 69 | 38% |
+| Glacier + Tempest | 84% | 5.9 | 70 | 37% |
+| Tempest + Tempest | 80% | 5.7 | 71 | 37% |
+
+### Level 1 (starter decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 68% | 7.3 | 53 | 21% |
+| Glacier | 63% | 8.6 | 51 | 21% |
+| Tempest | 59% | 6.7 | 58 | 25% |
+| Ember + Ember | 98% | 9.2 | 59 | 34% |
+| Ember + Glacier | 97% | 9.9 | 59 | 35% |
+| Ember + Tempest | 90% | 9.9 | 59 | 33% |
+| Glacier + Glacier | 100% | 8.7 | 67 | 46% |
+| Glacier + Tempest | 87% | 10.3 | 59 | 36% |
+| Tempest + Tempest | 80% | 10.2 | 60 | 30% |
+
+### Level 10 (full school decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 80% | 9.9 | 56 | 23% |
+| Glacier | 93% | 10.3 | 51 | 24% |
+| Tempest | 83% | 6.4 | 78 | 24% |
+| Ember + Ember | 91% | 6.9 | 53 | 41% |
+| Ember + Glacier | 98% | 6.4 | 53 | 50% |
+| Ember + Tempest | 96% | 5.4 | 65 | 42% |
+| Glacier + Glacier | 99% | 5.9 | 54 | 55% |
+| Glacier + Tempest | 99% | 5.1 | 63 | 52% |
+| Tempest + Tempest | 97% | 4.6 | 77 | 45% |
+
+### Level 10 (full school decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 94% | 6.5 | 63 | 34% |
+| Glacier | 93% | 7.0 | 55 | 32% |
+| Tempest | 95% | 5.0 | 84 | 34% |
+| Ember + Ember | 100% | 5.6 | 95 | 58% |
+| Ember + Glacier | 100% | 6.0 | 86 | 61% |
+| Ember + Tempest | 100% | 4.9 | 109 | 58% |
+| Glacier + Glacier | 100% | 6.6 | 76 | 59% |
+| Glacier + Tempest | 100% | 5.1 | 103 | 61% |
+| Tempest + Tempest | 100% | 4.1 | 137 | 63% |
+
+G31 deltas against the baseline (level 1, Sentinel):
+- Ember solo: 58% → 69% (Glacier 69%, Tempest 62%).
+- Ember + Ember: 72% → 83% (other pairs 78-86%).
+
+Ember keeps burning as its identity; the burn just pays off sooner. Option B from the plan (a much stronger first hit, 150-170) overshot: Ember solo reached 82%.
