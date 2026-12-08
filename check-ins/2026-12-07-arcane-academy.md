@@ -459,6 +459,7 @@ the place. The game's Studio place is **Wizards**.
 - 2026-12-08: P7 cooperative reactions merged (c42c5f1, Wizards v63): ReactionConfig registry with Thermal Shatter, Overcharge, Stormguard, Living Bastion; need two players. 234 tests pass; solo balance unchanged, pairs +0-10 points. Not playtested.
 - 2026-12-08: P9a enemy targeting merged (62843fb, Wizards v64): enemies finish kills, spread planned damage, avoid reflecting players. 236 tests pass; pairs -1 to -5 points at level 1. Not playtested.
 - 2026-12-08: P9b enemy debuffs + cleanse merged (f667eaa, Wizards v65): Hollow Curse (weaken 20), Smoldering Thorns (burn), Cleanse effect, Purify / Purifying Flame / Winter's Grace. 239 tests pass; matrix mostly within 5 points, Verdant solo L10 vs Thornlings 70 -> 62%. Not playtested.
+- 2026-12-08: P9c telegraphs merged (623e96f, Wizards v66): enemies plan at round start and the HUD shows it; charged attacks (Hollow Slam, not in decks yet) broken by freeze/interrupt; Initiative order layer built, OFF (player-first kept). 244 tests pass; matrix identical. HUD text not seen in Studio.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
