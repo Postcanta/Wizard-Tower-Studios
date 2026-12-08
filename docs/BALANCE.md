@@ -154,3 +154,69 @@ Ember keeps burning as its identity; the burn just pays off sooner. Option B fro
 The Hollow Sentinel and the Thornlings cast Cinder Bolt, Static Strike, Frost Lance and Crystal Barrier from the same spell list as players. Tuning any of those moves enemy damage too. For example, raising Static Strike's floor from 60 to 90 lifted Tempest solo from 62% to 68%, but dropped Glacier solo from 69% to 50%, because the Sentinel hit harder. Flame Serpent (G31) is player-only, so G31 didn't have this problem.
 
 Tempest's starter deck has no other lever: trading a Cinder Bolt for a second Crystal Barrier dropped Tempest solo to 50%. Tuning Tempest (62%) and Glacier at level 10 (94%) cleanly needs the enemies to have their own spells first (proposed: enemy-only copies with today's numbers, as the start of P9's enemy archetypes).
+
+## After G33 (enemies have their own spells; player Static Strike 75-255, was 60-260)
+
+### Level 1 (starter decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 70% | 8.9 | 64 | 15% |
+| Glacier | 69% | 9.0 | 72 | 21% |
+| Tempest | 66% | 7.2 | 76 | 22% |
+| Ember + Ember | 83% | 6.7 | 61 | 36% |
+| Ember + Glacier | 84% | 6.3 | 64 | 35% |
+| Ember + Tempest | 85% | 5.9 | 66 | 35% |
+| Glacier + Glacier | 86% | 6.1 | 69 | 38% |
+| Glacier + Tempest | 87% | 5.7 | 72 | 37% |
+| Tempest + Tempest | 86% | 5.5 | 73 | 38% |
+
+### Level 1 (starter decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 68% | 7.3 | 53 | 21% |
+| Glacier | 63% | 8.6 | 51 | 21% |
+| Tempest | 64% | 6.8 | 60 | 24% |
+| Ember + Ember | 98% | 9.2 | 59 | 34% |
+| Ember + Glacier | 97% | 9.9 | 59 | 35% |
+| Ember + Tempest | 91% | 9.8 | 60 | 33% |
+| Glacier + Glacier | 100% | 8.7 | 67 | 46% |
+| Glacier + Tempest | 91% | 10.3 | 60 | 35% |
+| Tempest + Tempest | 82% | 9.9 | 62 | 33% |
+
+### Level 10 (full school decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 80% | 9.9 | 56 | 23% |
+| Glacier | 93% | 10.3 | 51 | 24% |
+| Tempest | 86% | 6.4 | 79 | 25% |
+| Ember + Ember | 91% | 6.9 | 53 | 41% |
+| Ember + Glacier | 98% | 6.4 | 53 | 50% |
+| Ember + Tempest | 96% | 5.4 | 66 | 43% |
+| Glacier + Glacier | 99% | 5.9 | 54 | 55% |
+| Glacier + Tempest | 99% | 5.0 | 64 | 52% |
+| Tempest + Tempest | 97% | 4.5 | 77 | 46% |
+
+### Level 10 (full school decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 94% | 6.5 | 63 | 34% |
+| Glacier | 93% | 7.0 | 55 | 32% |
+| Tempest | 96% | 4.9 | 85 | 35% |
+| Ember + Ember | 100% | 5.6 | 95 | 58% |
+| Ember + Glacier | 100% | 6.0 | 86 | 61% |
+| Ember + Tempest | 100% | 4.9 | 110 | 58% |
+| Glacier + Glacier | 100% | 6.6 | 76 | 59% |
+| Glacier + Tempest | 100% | 5.1 | 101 | 61% |
+| Tempest + Tempest | 100% | 4.1 | 136 | 62% |
+
+G33 deltas (level 1, solo, Sentinel / Thornlings):
+- Tempest: 62% / 60% → 66% / 64%. Ember (70% / 68%) and Glacier (69% / 63%) are unchanged.
+- Pairs with Tempest: 85-87% at level 1 vs the Sentinel (other pairs 83-86%).
+
+The enemy copies kept today's numbers, so moving them to their own spells changed nothing by itself (the seeded matrix was identical). Static Strike keeps its wide swing; only the floor rose, because a +30 floor overshot to 80%.
+
+Not tuned yet: at level 10, Glacier solo wins 94% vs Ember 81% and Tempest 85%. Glacier also has the longest fights and the lowest damage per energy, which fits a defensive school. Every school wins too much at level 10 because enemies don't grow with player level. Tune level 10 after P9 gives enemies that growth, not before.

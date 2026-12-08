@@ -220,6 +220,16 @@ end
 
 EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
 
+-- A spell's visual; enemy spells (G33) borrow the one of the player spell they look like.
+function EffectPlan.visualOf(spellId: string): Visual?
+	local visual = EffectPlan.Visuals[spellId]
+	if visual then
+		return visual
+	end
+	local spell = SpellConfig.ById[spellId]
+	return if spell and spell.looksLike then EffectPlan.Visuals[spell.looksLike] else nil
+end
+
 local function schoolColor(spellId: string?): string
 	local spell = if spellId then SpellConfig.ById[spellId] else nil
 	return if spell then spell.school else "Burn"
@@ -259,7 +269,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				})
 				t += if reduceMotion then T.RuneQuickSeconds else draw
 			end
-			local visual = EffectPlan.Visuals[event.spellId]
+			local visual = EffectPlan.visualOf(event.spellId)
 			if visual and visual.effect == "Projectile" then
 				add({
 					at = t,
@@ -275,7 +285,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				t += visual.travel
 			end
 		elseif event.kind == "Damage" then
-			local visual = if event.spellId then EffectPlan.Visuals[event.spellId] else nil
+			local visual = if event.spellId then EffectPlan.visualOf(event.spellId) else nil
 			local color = schoolColor(event.spellId)
 			if visual and visual.effect == "Strike" then
 				add({
