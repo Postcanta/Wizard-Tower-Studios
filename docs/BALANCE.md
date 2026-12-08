@@ -413,3 +413,25 @@ reflecting player while anyone else can be hit. Taunts still come first. No numb
 Matrix (seed 1234, 1000 per row) vs P7: solo rows within 2 points (one target, so only the roll stream moves).
 Pairs at level 1 vs the Sentinel lose 1-5 points (Ember+Verdant 91 → 86%, Tempest+Verdant 89 → 85%); elsewhere within
 3 points. Smarter focus fire punishes a low partner more, as intended; nothing was retuned.
+
+## P9b: Enemy debuffs and cleanse (G34)
+
+Enemies now put effects on players, and every school but Tempest gets a cleanse (the `Cleanse` effect: burns, weakness
+and a freeze still to come; good effects stay):
+- Hollow Sentinel: Hollow Curse (1 energy, 70-90 damage, Weaken 20) replaces one of its three Cinder Bolts.
+- Thornlings: Smoldering Thorns (2 energy, 50-60 damage, Burn 25 x 2), two added to their deck.
+- Purify (Verdant, own 6 / other 9): 1 energy, cleanse one ally and heal 60.
+- Purifying Flame (Ember, own 7 / other 9): 2 energy, cleanse every ally and boost each by 20%.
+- Winter's Grace (Glacier, own 7 / other 9): 2 energy, cleanse one ally and shield 100.
+
+Tuning lessons (seed 1234, Ember level 1 and Verdant level 10 vs Thornlings, 300 battles): a 1-energy thorn card made
+Thornlings much easier (65 → 92-99%), because they spent energy on it instead of saving for Static Strike, and one the AI
+valued below Cinder Bolt sat in their 3-card hand unplayed. As a 2-energy card, 60-80 + 30 x 2 was far too strong (24%),
+50-60 + 20 x 2 too weak (85%). 50-60 + 25 x 2 landed at 72% / 60%. Adding curses on top of the Sentinel's deck made it
+easier (cheap cards pushed out Frost Lances); replacing two Cinder Bolts was too hard (Glacier solo 54%), and Weaken 30
+still cost Glacier solo 15 points, so one Cinder Bolt became a curse at Weaken 20.
+
+Matrix vs P9a (1000 per row): Sentinel rows within 4 points except Ember+Verdant (86 → 92%) and Tempest+Verdant
+(85 → 90%) at level 1. Thornlings at level 1: Glacier 65 → 60%, Tempest 65 → 61%, Verdant 83 → 87%. Level 10 vs
+Thornlings: Verdant solo 70 → 62%, the weakest row in the matrix (Verdant has the least burst against a pack). That
+needs a look with the Sentinel phases (more Verdant damage, or packs that cleanse can answer better).

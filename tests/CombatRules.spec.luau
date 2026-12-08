@@ -1218,4 +1218,75 @@ return function(T)
 		enemy.energy = 2
 		T.equal((EnemyAI.plan(h.battle, enemy, 1)[1] :: any).targetId, "P1")
 	end)
+
+	T.test(
+		"P9: enemies burn and hex players; a cleanse removes burns, weakness and a coming freeze, nothing else",
+		function()
+			local h = start(2)
+			local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+			local function enemyCasts(spellId: string, targetId: string): { any }
+				enemy.energy = 2
+				local cardId = `e-{spellId}-{#enemy.discard}`
+				enemy.hand = { { cardId = cardId, spellId = spellId } }
+				return h.battle.rules.resolveCast(
+					h.battle,
+					enemy,
+					{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = cardId, targetId = targetId }
+				)
+			end
+			enemyCasts("enemy_smoldering_thorns", "P1")
+			T.equal(#p1.burns, 1, "thorns burn")
+			T.equal(p1.burns[1].damagePerTurn, 25)
+			enemyCasts("enemy_hollow_curse", "P1")
+			T.equal(p1.weakness, 20, "curse weakens")
+			p1.charm, p1.shield = 20, 50
+			p1.frozenRound = h.battle.round + 1
+			p2.energy = 2
+			p2.hand[1] = { cardId = "grace", spellId = "glacier_winters_grace" }
+			local events = h.battle.rules.resolveCast(
+				h.battle,
+				p2,
+				{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "grace", targetId = "P1" }
+			)
+			local cleansed = find(events, "Cleansed", "P1")
+			T.truthy(cleansed, "reported")
+			T.equal(cleansed.burns, 1)
+			T.equal(cleansed.weakness, 20)
+			T.equal(cleansed.freeze, true)
+			T.equal(#p1.burns, 0)
+			T.equal(p1.weakness, 0)
+			T.equal(p1.frozenRound, nil)
+			T.equal(p1.charm, 20, "a boost stays")
+			T.equal(p1.shield, 150, "the shield stays and Winter's Grace adds 100")
+			-- Nothing to remove: still cast, shown as nothing.
+			p2.energy = 2
+			p2.hand[1] = { cardId = "grace2", spellId = "glacier_winters_grace" }
+			local again = h.battle.rules.resolveCast(
+				h.battle,
+				p2,
+				{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "grace2", targetId = "P1" }
+			)
+			local none = find(again, "Cleansed", "P1")
+			T.truthy(none and none.burns == 0 and none.weakness == 0 and none.freeze == false, "nothing to cleanse")
+		end
+	)
+
+	T.test("P9: Purifying Flame cleanses and boosts every ally", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		p1.burns = { { damagePerTurn = 25, turnsLeft = 2, casterId = "E1" } }
+		p2.weakness = 30
+		p1.energy = 2
+		p1.hand[1] = { cardId = "flame", spellId = "ember_purifying_flame" }
+		h.battle.rules.resolveCast(
+			h.battle,
+			p1,
+			{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "flame", targetId = "P1" }
+		)
+		T.equal(#p1.burns, 0)
+		T.equal(p2.weakness, 0)
+		T.equal(p1.charm, 20)
+		T.equal(p2.charm, 20)
+	end)
 end

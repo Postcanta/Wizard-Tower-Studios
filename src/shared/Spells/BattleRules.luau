@@ -77,6 +77,9 @@ BattleRules.Energy = table.freeze({
 --   Vitality (P5, Verdant's resource): see BattleRules.Vitality. Regeneration doesn't give charges (only spell heals),
 --     so a heal that lands on full health gives nothing. An empowered spell adds empower x charges percent to its
 --     damage (like a boost) and to its heals.
+--   Cleanse (P9, G34): removes every burn on the target (anyone's), its weakness and a freeze that hasn't cost it a
+--     turn yet. Boosts, shields and other good effects stay. It works on a target with nothing to remove (shown as
+--     nothing cleansed), and the spell's other effects still land.
 --   Cooperative reactions (P7, ReactionConfig): each needs two players: one player's spell meets what another player's spell of the other school left (a player's own burns
 --     and shields never count), goes off on one hit or heal, and its own damage or shield never sets off another.
 --     Only player spells set off Stormguard and Living Bastion.
@@ -137,10 +140,11 @@ BattleRules.Enemy = table.freeze({
 	HandSize = 4,
 	-- Enemy deck: spell id -> copies per player in the battle. Enemies use their own spells (SpellConfig.Enemy, G33).
 	Deck = table.freeze({
-		enemy_cinder_bolt = 3,
+		enemy_cinder_bolt = 2, -- P9: one became a Hollow Curse
 		enemy_static_strike = 3,
 		enemy_frost_lance = 2,
 		enemy_crystal_barrier = 2,
+		enemy_hollow_curse = 2, -- P9
 	}),
 	ScalesWithPlayers = true,
 	Power = 0,
@@ -160,6 +164,7 @@ local THORNLING: EnemyKind = table.freeze({
 	Deck = table.freeze({
 		enemy_cinder_bolt = 3,
 		enemy_static_strike = 1,
+		enemy_smoldering_thorns = 2, -- P9
 	}),
 	ScalesWithPlayers = false,
 	Power = -25,

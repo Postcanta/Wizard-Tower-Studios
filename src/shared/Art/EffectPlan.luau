@@ -255,6 +255,28 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.45,
 		sound = "SfxCastVerdant",
 	}),
+	-- P9: cleanses.
+	verdant_purify = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.45,
+		travel = 0.5,
+		sound = "SfxCastVerdant",
+	}),
+	ember_purifying_flame = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.55,
+		travel = 0.4,
+		sound = "SfxCastEmber",
+	}),
+	glacier_winters_grace = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 1,
+		travel = 0,
+		sound = "SfxCastGlacier",
+	}),
 	verdant_bloom = table.freeze({
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
@@ -419,9 +441,11 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		end
 	end
 
+	local lastSpellId: string? = nil -- P9: the spell whose effects are playing (for its school color)
 	for index, event in events do
 		local landed: number? = nil
 		if event.kind == "SpellCast" then
+			lastSpellId = event.spellId
 			local spell = SpellConfig.ById[event.spellId]
 			if spell then
 				local draw = if reduceMotion then 0 else T.RuneDrawSeconds
@@ -654,6 +678,20 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = "Energy",
+			})
+			landed = t
+			t += T.AfterStatus
+		elseif event.kind == "Cleansed" and (event.burns > 0 or event.weakness > 0 or event.freeze) then
+			-- P9: a bright wash lifts the burns and hex off (the regrowth look, in the caster's school color for now).
+			local caster = SpellConfig.ById[lastSpellId or ""]
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = if caster then caster.school else "Verdant",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = "Regen",
 			})
 			landed = t
 			t += T.AfterStatus

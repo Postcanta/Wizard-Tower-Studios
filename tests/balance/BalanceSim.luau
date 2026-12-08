@@ -83,6 +83,20 @@ local function botRequest(battle: Battle, p: Participant): any
 			partner = ally
 		end
 	end
+	-- P9: what a cleanse would take off an ally: the burn damage still to come and its weakness (as lost damage).
+	local function afflictions(ally: Participant): number
+		local total = 0
+		for _, burn in ally.burns do
+			total += burn.damagePerTurn * burn.turnsLeft
+		end
+		return total + bestDamage * ally.weakness / 100
+	end
+	local sick: Participant? = nil -- the ally a single-target cleanse would help most
+	for _, ally in allies do
+		if afflictions(ally) > 0 and (not sick or afflictions(ally) > afflictions(sick)) then
+			sick = ally
+		end
+	end
 	-- P5: Vitality charges make an empowered spell this much bigger.
 	local function boost(spell: SpellConfig.Spell): number
 		return if spell.empower then 1 + spell.empower * p.vitality / 100 else 1
@@ -100,6 +114,24 @@ local function botRequest(battle: Battle, p: Participant): any
 				end
 				local worth = 80 + ENEMY_TURN * bond.percent / 100 * (bond.rounds + 1) * 0.5
 				return (if hurt == partner then SHIELD_FIRST else 0) + worth / spell.cost
+			end
+			if effectOf(spell, "Cleanse") then
+				-- P9: what it removes, plus its heal or shield if someone is hurt, or its boost.
+				local removed = 0
+				for _, ally in (if spell.targeting == "AllAllies" then allies else { sick }) :: { Participant } do
+					removed += afflictions(ally)
+				end
+				local extra = 0
+				for _, effect in spell.effects do
+					if effect.kind == "Heal" or effect.kind == "Shield" then
+						extra += if hurt then effect.amount else 0
+					elseif effect.kind == "Charm" then
+						extra += bestDamage * effect.percent / 100 * 0.8 * #allies
+					end
+				end
+				if removed > 0 then
+					return (removed + extra) / spell.cost
+				end -- nothing to cleanse: valued like any shield, heal or boost below
 			end
 			local charge = effectOf(spell, "Energy")
 			if charge then
@@ -193,6 +225,7 @@ local function botRequest(battle: Battle, p: Participant): any
 	local targetId = if spell.targeting == "FallenAlly" and fallen
 		then fallen.id -- G44
 		elseif effectOf(spell, "Bond") and partner then partner.id -- P5
+		elseif effectOf(spell, "Cleanse") and sick then sick.id -- P9
 		elseif ally then (if toHurt then (hurt :: Participant).id else p.id)
 		else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }

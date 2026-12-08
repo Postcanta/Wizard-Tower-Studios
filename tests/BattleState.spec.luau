@@ -454,4 +454,18 @@ return function(T)
 			T.truthy(EffectPlan.ReactionLooks[reaction.id], `{reaction.id} look`)
 		end
 	end)
+
+	T.test("P9: a cleanse reads in the log", function()
+		local state = ready()
+		local line = BattleState.describe(
+			state,
+			{ kind = "Cleansed", sourceId = "P1", targetId = "E1", burns = 1, weakness = 30, freeze = false } :: any
+		)
+		T.truthy(line and string.find(line, "cleansed", 1, true), "cleansed")
+		local none = BattleState.describe(
+			state,
+			{ kind = "Cleansed", sourceId = "P1", targetId = "E1", burns = 0, weakness = 0, freeze = false } :: any
+		)
+		T.truthy(none and string.find(none, "nothing to cleanse", 1, true), "nothing")
+	end)
 end

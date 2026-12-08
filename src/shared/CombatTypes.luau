@@ -163,6 +163,15 @@ export type PresentationEvent =
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
 	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.
 	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
+	-- P9: a cleanse removed `burns` burns, `weakness` percent of weakness and (`freeze`) a freeze still to come.
+	| {
+		kind: "Cleansed",
+		sourceId: ParticipantId,
+		targetId: ParticipantId,
+		burns: number,
+		weakness: number,
+		freeze: boolean,
+	}
 	-- G39: energy given by a spell (amount actually gained, after the cap; 0 = already full).
 	| { kind: "EnergyGained", targetId: ParticipantId, amount: number }
 	-- G40: a reaction went off on the target (sourceId: whose spell set it off). ThermalShatter: a Glacier hit on a
