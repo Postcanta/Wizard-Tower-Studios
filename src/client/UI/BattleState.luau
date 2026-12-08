@@ -63,6 +63,7 @@ export type RowView = {
 	weakness: number, -- G29: percent less on its next damaging spell, 0 = none
 	mark: number, -- G36: percent more on the next spell damage it takes, 0 = none
 	taunting: boolean, -- G37: enemies must aim single-target spells at it
+	reflect: number, -- G38: damage it can still send back, 0 = none
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	energy: number,
 	ready: boolean,
@@ -280,7 +281,7 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{nameOf(state, e.casterId)} cast {spellName(e.spellId)}`
 	elseif e.kind == "Damage" then
 		local blocked = if e.absorbed > 0 then ` ({e.absorbed} blocked)` else ""
-		local source = if e.spellId then "" else " from burning"
+		local source = if e.spellId then "" elseif e.sourceId then " (reflected)" else " from burning" -- G38
 		return `{nameOf(state, e.targetId)} took {e.amount} damage{source}{blocked}`
 	elseif e.kind == "ShieldGained" then
 		return `{nameOf(state, e.targetId)} gained a {e.amount} shield`
@@ -298,10 +299,14 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{who} is marked: the next spell to hit it deals {e.amount}% more`
 		elseif e.status == "Taunt" then
 			return if who == "You" then "You draw the enemies' attacks" else `{who} draws the enemies' attacks`
+		elseif e.status == "Reflect" then
+			return `{who} {if who == "You" then "are" else "is"} warded by mirror ice (reflects up to {e.amount})`
 		end
 		return `{who} is burning`
 	elseif e.kind == "StatusTick" and e.status == "Freeze" then
 		return `{nameOf(state, e.targetId)} is frozen and loses the turn`
+	elseif e.kind == "StatusTick" and e.status == "Reflect" then
+		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
 	elseif e.kind == "StatusTick" and e.status == "Mark" then
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
 	elseif e.kind == "Dispelled" then
@@ -419,9 +424,16 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			if (event.turns or 0) > 0 then
 				setStatus(p, "Freeze", 0, event.turns)
 			end
-		elseif event.status == "Charm" or event.status == "Weakness" or event.status == "Mark" then
+		elseif
+			event.status == "Charm"
+			or event.status == "Weakness"
+			or event.status == "Mark"
+			or event.status == "Reflect"
+		then
 			setStatus(p, event.status, math.max(statusAmount(p, event.status), event.amount))
 		end
+	elseif event.kind == "StatusTick" and event.status == "Reflect" and event.targetId == p.id then
+		setStatus(p, "Reflect", math.max(0, statusAmount(p, "Reflect") - event.amount)) -- G38
 	elseif event.kind == "StatusTick" and event.status == "Mark" and event.targetId == p.id then
 		setStatus(p, "Mark", 0) -- G36: used up
 	elseif event.kind == "Dispelled" and event.targetId == p.id then
@@ -605,6 +617,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local shield, burnTurns = 0, 0
 	local frozen, charm, weakness, mark = false, 0, 0, 0
 	local taunting = false
+	local reflect = 0
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -620,6 +633,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			mark = math.max(mark, status.amount)
 		elseif status.kind == "Taunt" then
 			taunting = true
+		elseif status.kind == "Reflect" then
+			reflect = math.max(reflect, status.amount)
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -648,6 +663,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		weakness = weakness,
 		mark = mark,
 		taunting = taunting,
+		reflect = reflect,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		energy = p.energy,
 		ready = p.hasActed,

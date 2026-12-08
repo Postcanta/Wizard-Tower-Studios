@@ -254,3 +254,17 @@ Taunt compared alone (Frozen Guard swapped in for Glacial Bastion, same shield; 
 | Glacier + Glacier | 98% (52% hp) | 97% (46% hp) | 99% | 99% |
 
 Taunt doesn't reduce damage; it moves it onto the Glacier player. That's why the party keeps a little less health and fights end slightly sooner (the bots put the taunt on themselves). Its real value, keeping a hurt ally from falling, barely shows in win rates while pairs win 90-100%. It's not too strong. Tune it from live play and after P9 makes fights harder.
+
+## G38: Mirror Ice (reflect)
+Glacier, 2 energy, unlocks at level 6 (others 9). It gives an ally a 100 shield and a 120-point mirror. Half of each spell hit they take from a foe (shield and health together) goes straight back to the caster until the 120 is spent. Burn ticks don't trigger it, reflected damage is never reflected again, and a new mirror replaces a smaller one.
+
+The level-10 Glacier deck in the matrix is full without it, so the matrix is unchanged. Swapped in for Glacial Bastion (seed 1234, 1000 battles). With an 80 shield it was 2-4 points worse solo, so it ships with 100:
+
+| Party | L6 Sentinel, Bastion | L6 Sentinel, Mirror | L10 Sentinel, Bastion | L10 Sentinel, Mirror | L10 Thornlings, Bastion | L10 Thornlings, Mirror |
+|---|---|---|---|---|---|---|
+| Glacier | 82%, 11.3 rounds | 84%, 9.9 rounds | 86% | 89% | 88% | 90% |
+| Glacier + Ember | 92% | 93% | 95% | 96% | 100% | 100% |
+| Glacier + Tempest | 97% | 97% | 99% | 98% | 100% | 100% |
+| Glacier + Glacier | 94% | 96% | 98% | 98% | 100% | 100% |
+
+It's an even trade for Bastion: within about 3 points either way. Fights end about a round sooner and the party keeps a little less health (less shield, more damage back).

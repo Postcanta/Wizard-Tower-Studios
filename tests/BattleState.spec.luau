@@ -293,6 +293,9 @@ return function(T)
 					{ kind = "StatusApplied", targetId = "E1", status = "Mark", amount = 50 }, -- G36
 					{ kind = "StatusTick", targetId = "E1", status = "Mark", amount = 50 },
 					{ kind = "StatusApplied", targetId = "P1", status = "Taunt", amount = 0, turns = 2 }, -- G37
+					{ kind = "StatusApplied", targetId = "P1", status = "Reflect", amount = 120 }, -- G38
+					{ kind = "StatusTick", targetId = "P1", status = "Reflect", amount = 35 },
+					{ kind = "Damage", sourceId = "P1", targetId = "E1", amount = 35, absorbed = 0 },
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -306,6 +309,9 @@ return function(T)
 			T.equal(lines[7], "Hollow Sentinel is marked: the next spell to hit it deals 50% more")
 			T.equal(lines[8], "Hollow Sentinel's mark went off (+50%)")
 			T.equal(lines[9], "You draw the enemies' attacks")
+			T.equal(lines[10], "You are warded by mirror ice (reflects up to 120)")
+			T.equal(lines[11], "Your mirror ice sends 35 back")
+			T.equal(lines[12], "Hollow Sentinel took 35 damage (reflected)")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1

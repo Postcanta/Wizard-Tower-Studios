@@ -149,7 +149,7 @@ local function sigil(model: Model, ground: Vector3, radius: number, color: strin
 	return bars
 end
 
--- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36), "Taunt" (G37). Unknown kinds give nil.
+-- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36), "Taunt" (G37), "Reflect" (G38). Unknown kinds give nil.
 function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Model?
 	local f = height / 3
 	local model = Instance.new("Model")
@@ -287,6 +287,35 @@ function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Mode
 		TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
 			Brightness = 2,
 		}):Play()
+	elseif kind == "Reflect" then
+		-- G38 Mirror Ice: three upright panes of mirrored ice circle the ally slowly at chest height.
+		local center = ground + Vector3.new(0, height * 0.75, 0)
+		local panes = {}
+		for i = 1, 3 do
+			local pane = newPart(model, `Pane{i}`, "GlacierGlow", Enum.Material.Glass)
+			pane.Transparency = 0.35
+			pane.Reflectance = 0.6
+			pane.Size = Vector3.new(1.1, 1.6, 0.1) * f
+			table.insert(panes, { part = pane, angle = (i / 3) * math.pi * 2 })
+		end
+		local spin = Instance.new("NumberValue")
+		spin.Parent = holder
+		local function place()
+			for _, s in panes do
+				local a = s.angle + spin.Value
+				local at = center + Vector3.new(math.cos(a) * 2 * f, 0, math.sin(a) * 2 * f)
+				s.part.CFrame = CFrame.lookAt(at, Vector3.new(center.X, at.Y, center.Z)) -- facing out, away from the ally
+					* CFrame.Angles(0, math.pi, 0)
+			end
+		end
+		place()
+		spin.Changed:Connect(place)
+		TweenService:Create(
+			spin,
+			TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+			{ Value = math.pi * 2 }
+		):Play()
+		light(holder, "GlacierGlow", 0.8, 8 * f)
 	else
 		model:Destroy()
 		return nil
@@ -299,7 +328,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -498,6 +527,47 @@ function StatusVisuals.burst(
 		mist.EmissionDirection = Enum.NormalId.Top
 		mist:Emit(20)
 		local l = light(holder, "Glacier", 3, 14 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Reflect" then
+		-- G38: placed, three mirror panes rise from the dais around the ally; sending a hit back (pulse), a bright pane
+		-- flashes in front of them and glints of ice fly out.
+		local center = ground + Vector3.new(0, height * 0.75, 0)
+		if pulse then
+			local flash = newPart(model, "Flash", "GlacierGlow", Enum.Material.Glass)
+			flash.Reflectance = 0.8
+			flash.Transparency = 0.1
+			flash.Size = Vector3.new(2.4, 2.8, 0.12) * f
+			flash.CFrame = CFrame.new(center)
+			tween(flash, seconds * 0.6, { Size = flash.Size * 1.3, Transparency = 1 })
+		else
+			for i = 1, 3 do
+				local a = (i / 3) * math.pi * 2
+				local at = center + Vector3.new(math.cos(a) * 2 * f, 0, math.sin(a) * 2 * f)
+				local frame = CFrame.lookAt(at, Vector3.new(center.X, at.Y, center.Z)) * CFrame.Angles(0, math.pi, 0)
+				local pane = newPart(model, `Pane{i}`, "GlacierGlow", Enum.Material.Glass)
+				pane.Reflectance = 0.6
+				pane.Transparency = 0.35
+				pane.Size = Vector3.new(1.1, 1.6, 0.1) * f
+				pane.CFrame = frame - Vector3.new(0, height * 0.75, 0)
+				tween(pane, seconds * 0.4, { CFrame = frame }, Enum.EasingStyle.Back)
+				task.delay(seconds * 0.6, function()
+					if pane.Parent then
+						tween(pane, seconds * 0.4, { Transparency = 1 })
+					end
+				end)
+			end
+		end
+		local glints = emitter(holder, {
+			from = "GlacierGlow",
+			to = "Glacier",
+			rate = 0,
+			life = NumberRange.new(0.3, 0.6),
+			speed = NumberRange.new(8, 14),
+			size = 0.25,
+			spread = 180,
+		})
+		glints:Emit(if pulse then 24 else 10)
+		local l = light(holder, "GlacierGlow", if pulse then 4 else 2, 12 * f)
 		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.

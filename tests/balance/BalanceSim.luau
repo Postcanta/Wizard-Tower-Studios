@@ -84,6 +84,8 @@ local function botRequest(battle: Battle, p: Participant): any
 			for _, effect in spell.effects do
 				if effect.kind == "Shield" or effect.kind == "Heal" then
 					amount += effect.amount
+				elseif effect.kind == "Reflect" then
+					amount += effect.amount * 0.6 -- G38: usually not all of it gets sent back
 				end
 			end
 			return SHIELD_FIRST + amount * (if spell.targeting == "AllAllies" then #allies else 1) / spell.cost
