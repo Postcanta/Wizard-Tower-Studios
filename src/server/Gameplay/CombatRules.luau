@@ -360,6 +360,20 @@ function CombatRules.new(): Battle.Rules
 					target.shield = 0
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Regen" then
+					-- G41: one at a time; a new one replaces the current one only if it would heal more in all.
+					local current = target.regen
+					if not current or effect.healPerTurn * effect.turns >= current.healPerTurn * current.turnsLeft then
+						target.regen = { healPerTurn = effect.healPerTurn, turnsLeft = effect.turns }
+					end
+					local now = target.regen :: Battle.Regen
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = "Regen",
+						amount = now.healPerTurn,
+						turns = now.turnsLeft,
+					})
 				elseif effect.kind == "Energy" then
 					-- G39: never past the target's usual max.
 					local s = scaling[target.id]
@@ -425,6 +439,21 @@ function CombatRules.new(): Battle.Rules
 					table.remove(p.burns, i)
 				else
 					i += 1
+				end
+			end
+			-- G41: regeneration heals after the burns (a burn that fells someone isn't undone), up to max health.
+			local regen = p.regen
+			if regen and p.health > 0 and (p.kind ~= "Player" or p.connected) then
+				table.insert(
+					events,
+					{ kind = "StatusTick", targetId = p.id, status = "Regen", amount = regen.healPerTurn }
+				)
+				local healed = math.min(regen.healPerTurn, p.maxHealth - p.health)
+				p.health += healed
+				table.insert(events, { kind = "Healed", targetId = p.id, amount = healed })
+				regen.turnsLeft -= 1
+				if regen.turnsLeft <= 0 then
+					p.regen = nil
 				end
 			end
 		end

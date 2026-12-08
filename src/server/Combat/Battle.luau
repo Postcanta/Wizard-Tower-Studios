@@ -32,6 +32,7 @@ type Outcome = CombatTypes.Outcome
 
 export type Card = { cardId: string, spellId: string }
 export type Burn = { damagePerTurn: number, turnsLeft: number, casterId: string? } -- casterId: for the per-caster limit (G25)
+export type Regen = { healPerTurn: number, turnsLeft: number } -- G41
 
 -- Server-side participant state. Only Battle.snapshot / Battle.privateHand decide what leaves the server.
 export type Participant = {
@@ -55,6 +56,7 @@ export type Participant = {
 	mark: number, -- G36: a trap: the next spell damage it takes is this percent bigger (0: none)
 	tauntRound: number?, -- G37: the last round its taunt holds (enemies' single-target attacks must hit it); nil: none
 	reflect: number, -- G38: damage it can still send back (BattleRules.ReflectPercent of each spell hit); 0: none
+	regen: Regen?, -- G41: healing at the end of each round (one at a time); nil: none
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -321,6 +323,9 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		if p.reflect > 0 then
 			table.insert(statuses, { kind = "Reflect", amount = p.reflect }) -- G38
 		end
+		if p.regen then
+			table.insert(statuses, { kind = "Regen", amount = p.regen.healPerTurn, turnsLeft = p.regen.turnsLeft }) -- G41
+		end
 		table.insert(participants, {
 			id = p.id,
 			kind = p.kind,
@@ -554,6 +559,7 @@ local function restart(battle: Battle)
 		p.mark = 0
 		p.tauntRound = nil
 		p.reflect = 0
+		p.regen = nil
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

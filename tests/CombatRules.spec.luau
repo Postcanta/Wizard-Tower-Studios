@@ -728,17 +728,13 @@ return function(T)
 			local function cast(spellId: string, targetId: string)
 				p1.energy = 3
 				p1.hand[1] = { cardId = `c-{spellId}-{#e.burns}`, spellId = spellId }
-				return h.battle.rules.resolveCast(
-					h.battle,
-					p1,
-					{
-						kind = "Cast",
-						battleId = "b1",
-						round = h.battle.round,
-						cardId = `c-{spellId}-{#e.burns}`,
-						targetId = targetId,
-					}
-				)
+				return h.battle.rules.resolveCast(h.battle, p1, {
+					kind = "Cast",
+					battleId = "b1",
+					round = h.battle.round,
+					cardId = `c-{spellId}-{#e.burns}`,
+					targetId = targetId,
+				})
 			end
 			-- A Glacier spell that deals no damage, and an Ember hit, leave the burns alone.
 			T.equal(find(cast("glacier_crystal_barrier", "P1"), "Reaction"), nil)
@@ -763,4 +759,53 @@ return function(T)
 			T.equal(find(cast("glacier_frost_lance", "E1"), "Reaction"), nil)
 		end
 	)
+
+	T.test("G41: Kindled Heart heals 80 at each round's end for 3 rounds, after burns, never past max", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		local function heart(targetId: string)
+			p1.energy = 2
+			p1.hand[1] = { cardId = `heart-{targetId}`, spellId = "ember_kindled_heart" }
+			return h.battle.rules.resolveCast(h.battle, p1, {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `heart-{targetId}`,
+				targetId = targetId,
+			})
+		end
+		p2.health = 300
+		local applied = find(heart("P2"), "StatusApplied", "P2")
+		T.truthy(applied and applied.status == "Regen" and applied.amount == 80 and applied.turns == 3)
+		p2.burns = { { damagePerTurn = 40, turnsLeft = 1 } }
+		local events = h.battle.rules.endRound(h.battle)
+		local burnAt, healAt
+		for i, event in events do
+			if event.kind == "Damage" and event.targetId == "P2" then
+				burnAt = i
+			elseif event.kind == "Healed" and event.targetId == "P2" then
+				healAt = i
+				T.equal(event.amount, 80)
+			end
+		end
+		T.truthy(burnAt and healAt and burnAt < healAt, "burns first, then the heal")
+		T.equal(p2.health, 300 - 40 + 80)
+		T.equal((p2.regen :: any).turnsLeft, 2)
+		-- A weaker one doesn't replace it; never past max health.
+		p2.regen = { healPerTurn = 80, turnsLeft = 2 }
+		p2.health = p2.maxHealth - 10
+		h.battle.rules.endRound(h.battle)
+		T.equal(p2.health, p2.maxHealth, "capped")
+		T.equal((p2.regen :: any).turnsLeft, 1)
+		h.battle.rules.endRound(h.battle)
+		T.equal(p2.regen, nil, "gone after its last round")
+		-- A bigger one replaces a nearly spent one; a fallen ally isn't healed.
+		p2.regen = { healPerTurn = 80, turnsLeft = 1 }
+		heart("P2")
+		T.equal((p2.regen :: any).turnsLeft, 3, "the fresh one heals more in all")
+		p2.health = 0
+		h.battle.rules.endRound(h.battle)
+		T.equal(p2.health, 0, "a fallen ally isn't healed")
+	end)
 end

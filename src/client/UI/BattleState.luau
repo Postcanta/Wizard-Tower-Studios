@@ -64,6 +64,7 @@ export type RowView = {
 	mark: number, -- G36: percent more on the next spell damage it takes, 0 = none
 	taunting: boolean, -- G37: enemies must aim single-target spells at it
 	reflect: number, -- G38: damage it can still send back, 0 = none
+	regenTurns: number, -- G41: rounds of healing left, 0 = none
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	energy: number,
 	ready: boolean,
@@ -303,6 +304,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{who} is marked: the next spell to hit it deals {e.amount}% more`
 		elseif e.status == "Taunt" then
 			return if who == "You" then "You draw the enemies' attacks" else `{who} draws the enemies' attacks`
+		elseif e.status == "Regen" then
+			return `{who} {if who == "You" then "glow" else "glows"} warmly: {e.amount} healing a round for {e.turns} rounds` -- G41
 		elseif e.status == "Reflect" then
 			return `{who} {if who == "You" then "are" else "is"} warded by mirror ice (reflects up to {e.amount})`
 		end
@@ -431,6 +434,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 	elseif event.kind == "StatusApplied" and event.targetId == p.id then
 		if event.status == "Burn" then
 			setStatus(p, "Burn", event.amount, event.turns)
+		elseif event.status == "Regen" then
+			setStatus(p, "Regen", event.amount, event.turns) -- G41
 		elseif event.status == "Taunt" then
 			setStatus(p, "Taunt", 0, event.turns) -- G37
 		elseif event.status == "Freeze" then
@@ -444,6 +449,19 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			or event.status == "Reflect"
 		then
 			setStatus(p, event.status, math.max(statusAmount(p, event.status), event.amount))
+		end
+	elseif event.kind == "StatusTick" and event.status == "Regen" and event.targetId == p.id then
+		-- G41: one round of healing used (the Healed event that follows adds the health)
+		for i, status in p.statuses do
+			if status.kind == "Regen" then
+				local left = (status.turnsLeft or 1) - 1
+				if left <= 0 then
+					table.remove(p.statuses, i)
+				else
+					p.statuses[i] = { kind = "Regen", amount = status.amount, turnsLeft = left }
+				end
+				break
+			end
 		end
 	elseif event.kind == "StatusTick" and event.status == "Reflect" and event.targetId == p.id then
 		setStatus(p, "Reflect", math.max(0, statusAmount(p, "Reflect") - event.amount)) -- G38
@@ -640,6 +658,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local frozen, charm, weakness, mark = false, 0, 0, 0
 	local taunting = false
 	local reflect = 0
+	local regenTurns = 0
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -657,6 +676,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			taunting = true
 		elseif status.kind == "Reflect" then
 			reflect = math.max(reflect, status.amount)
+		elseif status.kind == "Regen" then
+			regenTurns = math.max(regenTurns, status.turnsLeft or 1)
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -686,6 +707,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		mark = mark,
 		taunting = taunting,
 		reflect = reflect,
+		regenTurns = regenTurns,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		energy = p.energy,
 		ready = p.hasActed,

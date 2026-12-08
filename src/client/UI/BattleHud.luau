@@ -412,6 +412,9 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.reflect and data.reflect > 0 then
 		table.insert(parts, `Reflect {data.reflect}`) -- G38
 	end
+	if data.regenTurns and data.regenTurns > 0 then
+		table.insert(parts, `Regen ({data.regenTurns})`) -- G41
+	end
 	if data.frozen then
 		table.insert(parts, "Frozen")
 	end

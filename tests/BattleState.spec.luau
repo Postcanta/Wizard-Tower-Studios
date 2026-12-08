@@ -307,6 +307,7 @@ return function(T)
 						absorbed = 0,
 						reaction = "ThermalShatter",
 					},
+					{ kind = "StatusApplied", targetId = "P1", status = "Regen", amount = 60, turns = 3 }, -- G41
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -327,6 +328,7 @@ return function(T)
 			T.equal(lines[14], "Your energy is already full")
 			T.equal(lines[15], "Thermal Shatter! Frost shatters Hollow Sentinel's flames")
 			T.equal(lines[16], "Hollow Sentinel took 212 damage (Thermal Shatter)")
+			T.equal(lines[17], "You glow warmly: 60 healing a round for 3 rounds")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1

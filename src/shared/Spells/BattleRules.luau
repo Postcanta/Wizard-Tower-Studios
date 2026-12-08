@@ -59,6 +59,8 @@ BattleRules.Energy = table.freeze({
 --   Thermal Shatter (G40, cross-school): a Glacier spell's direct hit on a burning target ends all its burns (anyone's)
 --     and deals ThermalShatterPercent of the burn damage they had left at once. It ignores boosts, marks and school
 --     strengths (the burns already had them). Burn ticks and Glacier spells that deal no damage don't set it off.
+--   Regen (G41): heals at the end of each round, after burns, up to max health; one at a time (a new one replaces it
+--     only if it heals more in all). Paused while a player is away; a fallen participant isn't healed (or targeted).
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.

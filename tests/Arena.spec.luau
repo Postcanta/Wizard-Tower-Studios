@@ -468,6 +468,7 @@ return function(T)
 		T.equal(EffectPlan.auraKey({ kind = "Mark", amount = 50 }), "Mark", "G36")
 		T.equal(EffectPlan.auraKey({ kind = "Taunt", amount = 0, turnsLeft = 2 }), "Taunt", "G37: shows with no amount")
 		T.equal(EffectPlan.auraKey({ kind = "Reflect", amount = 85 }), "Reflect", "G38")
+		T.equal(EffectPlan.auraKey({ kind = "Regen", amount = 60, turnsLeft = 2 }), "Regen", "G41")
 		T.equal(EffectPlan.auraKey({ kind = "Reflect", amount = 0 }), nil, "G38: a spent mirror shows nothing")
 		-- G39: a charge is a small strike, then the spiral; a charge that gave nothing shows nothing.
 		local charge = EffectPlan.plan({ { kind = "EnergyGained", targetId = "P2", amount = 3 } } :: { any })
