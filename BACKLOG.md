@@ -107,7 +107,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | G34 | Cleanse (first spell: Purifying Flame). Nothing to cleanse yet: enemies never put negative effects on players | G | Waiting for P9 (enemy debuffs come first) |
 | G35 | Dispel with Spellbreaker (Tempest, 2 energy: breaks shield and boost, then 80-100) | G | Merged (89c6a8b, Wizards v50) |
 | G36 | Trap with Wildfire Mark (Ember, 1 energy: 30-40, then the next spell damage to the target is 50% bigger) | G | Merged (bb87842, Wizards v51) |
-| G37 | Taunt with Frozen Guard (Glacier, 2 energy: 150 shield on an ally, who draws enemies' single-target spells this round and next) | G | Done (branch g/G37-taunt) |
+| G37 | Taunt with Frozen Guard (Glacier, 2 energy: 150 shield on an ally, who draws enemies' single-target spells this round and next) | G | Merged (fd7061f, Wizards v52) |
 | G38-G44 | reflect, energy generation, cross-school reactions, regeneration, initiative, evasion/interrupt/redirect, resurrection; each with its first spell | G | Planned |
 | P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
