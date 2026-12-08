@@ -50,10 +50,15 @@ BattleRules.Energy = table.freeze({
 --   Taunt (G37): for the rest of the round and Taunt.rounds more, single-target spells aimed at the taunter's side
 --     must hit it (enemies plan for it, and a spell that lands while it holds is redirected). Spells that hit every
 --     foe aren't affected. With two taunters the first in turn order draws them. A new taunt only extends it.
+--   Reflect (G38): ReflectPercent of each spell hit the target takes from a foe (shield and health together, after
+--     every bonus) goes straight back to that caster, until the pool (Reflect.amount) is spent. Burn ticks don't
+--     trigger it, reflected damage is never reflected again, and a new pool replaces a smaller one. A dispel
+--     doesn't remove it (no enemy has one yet).
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.
 BattleRules.FreezeResistRounds = 1
+BattleRules.ReflectPercent = 50 -- G38
 
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20

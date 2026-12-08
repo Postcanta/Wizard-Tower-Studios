@@ -409,6 +409,9 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.taunting then
 		table.insert(parts, "Taunting") -- G37
 	end
+	if data.reflect and data.reflect > 0 then
+		table.insert(parts, `Reflect {data.reflect}`) -- G38
+	end
 	if data.frozen then
 		table.insert(parts, "Frozen")
 	end

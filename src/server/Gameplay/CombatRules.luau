@@ -273,6 +273,27 @@ function CombatRules.new(): Battle.Rules
 						absorbed = absorbed,
 						spellId = spell.id,
 					})
+					-- G38: a reflecting target sends part of the hit (shield included) back to a foe who cast it.
+					-- Reflected damage is applied here directly, so it can never be reflected again.
+					if target.reflect > 0 and caster.team ~= target.team and caster.health > 0 then
+						local back =
+							math.min(target.reflect, math.floor((lost + absorbed) * BattleRules.ReflectPercent / 100))
+						if back > 0 then
+							target.reflect -= back
+							table.insert(
+								events,
+								{ kind = "StatusTick", targetId = target.id, status = "Reflect", amount = back }
+							)
+							local lostBack, absorbedBack = CombatRules.applyDamage(caster, back)
+							table.insert(events, {
+								kind = "Damage",
+								sourceId = target.id,
+								targetId = caster.id,
+								amount = lostBack,
+								absorbed = absorbedBack,
+							})
+						end
+					end
 				elseif effect.kind == "Shield" then
 					local before = target.shield
 					target.shield = math.min(BattleRules.ShieldCap, target.shield + effect.amount)
@@ -315,6 +336,13 @@ function CombatRules.new(): Battle.Rules
 					target.shield = 0
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Reflect" then
+					-- G38: reflects don't add up; the bigger pool stays.
+					target.reflect = math.max(target.reflect, effect.amount)
+					table.insert(
+						events,
+						{ kind = "StatusApplied", targetId = target.id, status = "Reflect", amount = target.reflect }
+					)
 				elseif effect.kind == "Taunt" then
 					-- G37: holds for the rest of this round and `rounds` more; a new taunt only ever extends it.
 					target.tauntRound = math.max(target.tauntRound or 0, battle.round + effect.rounds)

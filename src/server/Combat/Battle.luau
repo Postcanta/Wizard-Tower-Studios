@@ -54,6 +54,7 @@ export type Participant = {
 	weakness: number,
 	mark: number, -- G36: a trap: the next spell damage it takes is this percent bigger (0: none)
 	tauntRound: number?, -- G37: the last round its taunt holds (enemies' single-target attacks must hit it); nil: none
+	reflect: number, -- G38: damage it can still send back (BattleRules.ReflectPercent of each spell hit); 0: none
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -171,6 +172,7 @@ local function newParticipant(
 		charm = 0,
 		weakness = 0,
 		mark = 0,
+		reflect = 0,
 		deck = {},
 		hand = {},
 		discard = {},
@@ -315,6 +317,9 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		end
 		if p.tauntRound and p.tauntRound >= battle.round then
 			table.insert(statuses, { kind = "Taunt", amount = 0, turnsLeft = p.tauntRound - battle.round + 1 }) -- G37
+		end
+		if p.reflect > 0 then
+			table.insert(statuses, { kind = "Reflect", amount = p.reflect }) -- G38
 		end
 		table.insert(participants, {
 			id = p.id,
@@ -548,6 +553,7 @@ local function restart(battle: Battle)
 		p.weakness = 0
 		p.mark = 0
 		p.tauntRound = nil
+		p.reflect = 0
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

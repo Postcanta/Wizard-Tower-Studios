@@ -16,6 +16,7 @@ export type Effect =
 	| { kind: "Dispel" } -- G35: removes the target's shield and boost (Charm); list it before Damage
 	| { kind: "Trap", percent: number } -- G36: marks the target: the next spell damage it takes is this much bigger
 	| { kind: "Taunt", rounds: number } -- G37: enemies' single-target spells must hit the target this round and `rounds` more
+	| { kind: "Reflect", amount: number } -- G38: sends BattleRules.ReflectPercent of each spell hit back, up to `amount` in all
 
 export type Spell = {
 	id: string,
@@ -201,6 +202,16 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "SingleAlly",
 		effects = { { kind = "Shield", amount = 150 }, { kind = "Taunt", rounds = 1 } },
+	},
+	-- G38: reflect (Glacier defense that bites back).
+	{
+		id = "glacier_mirror_ice",
+		school = "Glacier",
+		displayName = "Mirror Ice",
+		description = "Ward an ally with a 100 shield and a mirror: half of each spell hit they take goes back to the caster, up to 120 in all.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Shield", amount = 100 }, { kind = "Reflect", amount = 120 } },
 	},
 }
 

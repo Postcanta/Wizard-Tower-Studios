@@ -7,7 +7,7 @@ export type Phase = "Idle" | "Setup" | "Planning" | "Resolve" | "EndRound" | "Fi
 export type Team = "Players" | "Enemies"
 export type ParticipantKind = "Player" | "Enemy"
 export type Outcome = "Victory" | "Defeat"
-export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" | "Taunt" -- Freeze, Charm, Weakness: G29. Mark: G36. Taunt: G37
+export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" | "Taunt" | "Reflect" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
 export type BattleId = string
@@ -70,7 +70,7 @@ export type RejectionNotice = {
 
 export type StatusEffect = {
 	kind: StatusKind,
-	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze, Taunt: 0.
+	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze, Taunt: 0. Reflect: points left.
 	turnsLeft: number?, -- nil = lasts until used up
 }
 
@@ -139,6 +139,8 @@ export type PresentationEvent =
 	-- StatusApplied with status Freeze and turns 0: the target shrugged it off (still resting from the last freeze).
 	-- StatusTick with status Freeze: the target is frozen and loses this turn (G29).
 	-- StatusTick with status Mark: the target's mark (trap, G36) went off; the next Damage event to it is amount% bigger.
+	-- StatusTick with status Reflect (G38): the target sent amount back; a Damage event to the attacker follows (sourceId =
+	-- the reflector, no spellId). Damage with no spellId and no sourceId is a burn.
 	| { kind: "StatusApplied", targetId: ParticipantId, status: StatusKind, amount: number, turns: number? }
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
 	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.

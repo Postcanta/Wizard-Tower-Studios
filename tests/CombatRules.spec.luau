@@ -634,4 +634,57 @@ return function(T)
 		T.truthy(find(events, "Damage", "P1") and find(events, "Damage", "P2"), "both hit")
 		T.truthy(p1.health < p1.maxHealth)
 	end)
+
+	T.test(
+		"G38: Mirror Ice sends half of each spell hit back until its pool is spent; never twice, never burns",
+		function()
+			local h = start(1)
+			local p, enemy = get(h, "P1"), get(h, "E1")
+			p.energy = 2
+			p.hand[1] = { cardId = "mirror", spellId = "glacier_mirror_ice" }
+			h.battle.rules.resolveCast(
+				h.battle,
+				p,
+				{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "mirror", targetId = "P1" }
+			)
+			T.equal(p.shield, 80)
+			T.equal(p.reflect, 120)
+			enemy.shield = 0
+			enemy.reflect = 100 -- an enemy mirror must not bounce the reflected hit back again
+			local enemyBefore = enemy.health
+			local function enemyCasts(spellId: string)
+				enemy.energy = 4
+				enemy.hand[1] = { cardId = `e-{spellId}`, spellId = spellId }
+				return h.battle.rules.resolveCast(
+					h.battle,
+					enemy,
+					{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = `e-{spellId}`, targetId = "P1" }
+				)
+			end
+			-- Cinder Bolt rolls 70, all on the shield: half (35) goes back.
+			local events = enemyCasts("enemy_cinder_bolt")
+			local tick = find(events, "StatusTick", "P1")
+			T.truthy(tick and tick.status == "Reflect" and tick.amount == 35, "reflects 35")
+			local back = find(events, "Damage", "E1")
+			T.truthy(
+				back and back.sourceId == "P1" and back.spellId == nil and back.amount == 35,
+				"the caster takes it"
+			)
+			T.equal(enemy.health, enemyBefore - 35)
+			T.equal(enemy.reflect, 100, "reflected damage is never reflected again")
+			T.equal(p.reflect, 85)
+			-- Frost Lance rolls 160: half is 80, so 5 is left; the next hit only sends those 5.
+			enemyCasts("enemy_frost_lance")
+			T.equal(p.reflect, 5)
+			events = enemyCasts("enemy_frost_lance")
+			T.equal(find(events, "StatusTick", "P1").amount, 5, "capped by the pool")
+			T.equal(p.reflect, 0)
+			T.equal(enemy.health, enemyBefore - 35 - 80 - 5)
+			-- Burn ticks don't set it off.
+			p.reflect = 50
+			p.burns = { { damagePerTurn = 40, turnsLeft = 1 } }
+			h.battle.rules.endRound(h.battle)
+			T.equal(p.reflect, 50, "burns don't reflect")
+		end
+	)
 end
