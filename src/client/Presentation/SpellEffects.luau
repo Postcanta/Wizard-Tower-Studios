@@ -14,6 +14,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local RuneCasting = require("./RuneCasting")
+local SpellLooks = require("./SpellLooks")
 local StatusVisuals = require("./StatusVisuals")
 
 type Cue = EffectPlan.Cue
@@ -108,7 +109,7 @@ local function fadeEnemy(model: Model, seconds: number)
 	end
 end
 
-local function playCue(view: ArenaView.ArenaView, cue: Cue)
+local function playCue(view: ArenaView.ArenaView, cue: Cue, reduce: boolean)
 	local folder = ArenaView.effectsFolder(view)
 	local target = ArenaView.aimPoint(view, cue.toId)
 	if not (folder and target) or live >= SpellEffects.MaxLive then
@@ -116,6 +117,17 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue)
 	end
 	local origin = if cue.fromId then ArenaView.aimPoint(view, cue.fromId) else nil
 	playSound(cue, origin or target, folder)
+
+	-- A (VFX overhaul): signature looks play their own beat; a Rune beat still draws the rune.
+	if cue.look then
+		local holder, life = SpellLooks.play(view, folder, cue, reduce)
+		if holder then
+			track(holder, life)
+			if cue.effect ~= "Rune" then
+				return
+			end
+		end
+	end
 
 	if cue.effect == "Rune" then
 		local holder = RuneCasting.draw(view, cue, folder)
@@ -201,7 +213,7 @@ function SpellEffects.play(view: ArenaView.ArenaView, batch: CombatTypes.Present
 	local reduce = if reduceMotion == nil then SpellEffects.reduceMotion() else reduceMotion
 	local cues = EffectPlan.plan(batch.events, { reduceMotion = reduce })
 	for _, cue in cues do
-		task.delay(cue.at, playCue, view, cue)
+		task.delay(cue.at, playCue, view, cue, reduce)
 	end
 end
 

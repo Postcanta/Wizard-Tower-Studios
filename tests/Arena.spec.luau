@@ -510,4 +510,49 @@ return function(T)
 			end
 		end
 	end)
+	T.test("A VFX: signature spells carry their look and cost on every beat, and no beat moves", function()
+		local D = EffectPlan.Timing
+		local cases = {
+			{ spell = "ember_cinder_bolt", look = "CinderBolt", power = 1 },
+			{ spell = "glacier_frost_lance", look = "FrostLance", power = 2 },
+			{ spell = "tempest_static_strike", look = "StaticStrike", power = 2 },
+			{ spell = "zephyr_wind_blade", look = "WindBlade", power = 2 },
+			{ spell = "enemy_cinder_bolt", look = "CinderBolt", power = 1 },
+		}
+		for _, case in cases do
+			local visual = EffectPlan.visualOf(case.spell) :: EffectPlan.Visual
+			T.truthy(AssetRegistry.contentId(visual.sound) ~= nil, `{case.spell}'s launch sound has a real asset id`)
+			local cues, _, landsAt = EffectPlan.plan({
+				{ kind = "SpellCast", casterId = "P1", spellId = case.spell, targetId = "E1" },
+				{ kind = "Damage", sourceId = "P1", targetId = "E1", amount = 120, absorbed = 0, spellId = case.spell },
+			})
+			local travel = if visual.effect == "Strike" then D.StrikeSeconds else visual.travel
+			local hit = D.RuneDrawSeconds + travel
+			for _, cue in cues do
+				T.equal(cue.look, case.look, `{case.spell} {cue.effect} beat has its look`)
+				T.equal(cue.power, case.power, `{case.spell} {cue.effect} beat has its cost`)
+				if cue.effect == "Impact" then
+					T.truthy(math.abs(cue.at - hit) < 1e-6, `{case.spell} hits after the rune and the flight`)
+				end
+			end
+			T.truthy(math.abs(landsAt[2] - hit) < 1e-6, `{case.spell}'s damage lands on its impact`)
+		end
+		local bloom = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_bloom", targetId = "P2" },
+			{ kind = "Healed", sourceId = "P1", targetId = "P2", amount = 140, spellId = "verdant_bloom" },
+			{ kind = "Healed", targetId = "P2", amount = 30 },
+		})
+		T.equal(bloom[#bloom].effect, "Heal", "a regen tick still heals")
+		T.equal(bloom[#bloom].look, nil, "a regen tick has no Bloom flower")
+		T.equal(bloom[#bloom - 1].look, "Bloom", "Bloom's heal is the flower")
+		local plain = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "ember_flame_serpent", targetId = "E1" },
+		})
+		for _, cue in plain do
+			T.equal(cue.look, nil, "spells without a signature look keep the plain effect")
+		end
+		for key, size in { "Ring", "Slash", "Shard", "Lance", "Petal", "Flame" } do
+			T.truthy(AssetRegistry.get("VfxMesh" .. size) ~= nil, `mesh {key} is registered`)
+		end
+	end)
 end
