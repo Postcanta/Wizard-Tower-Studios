@@ -76,6 +76,16 @@ local hub = BattleHub.new({
 		return random:NextInteger(min, max)
 	end,
 	makeRules = CombatRules.new,
+	-- G42: initiative order behind a development flag, in Studio only (BattleRules.Initiative.DevAttribute).
+	initiative = function(): boolean?
+		if
+			RunService:IsStudio()
+			and game:GetService("ServerScriptService"):GetAttribute(BattleRules.Initiative.DevAttribute) == true
+		then
+			return true
+		end
+		return nil
+	end,
 	enemy = { id = "E1", displayName = BattleRules.Enemy.DisplayName },
 	enemyKind = BattleRules.Enemy.Id,
 	loadoutFor = function(player)

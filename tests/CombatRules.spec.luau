@@ -1406,7 +1406,11 @@ return function(T)
 				return table.concat(list, ",")
 			end
 			T.equal(ids(Initiative.order(h.battle)), "P1,P2,E1", "off: the order it always had")
-			T.equal(ids(Initiative.order(h.battle, true)), "P2,E1,P1", "on: shield, then the bolt, then the slow wyrm")
+			T.equal(
+				ids(Initiative.order(h.battle, true)),
+				"P2,P1,E1",
+				"on: the quick shield first; the slow wyrm (with the player bonus) ties the bolt, and ties go to players"
+			)
 			T.equal(Initiative.spellPriority(SpellConfig.ById.tempest_thunderclap), 1, "interrupts are quick")
 			T.equal(Initiative.spellPriority(SpellConfig.ById.enemy_hollow_slam), -1, "charged attacks are slow")
 			T.equal(Initiative.spellPriority(SpellConfig.ById.ember_cinder_bolt), 0)
@@ -1522,11 +1526,9 @@ return function(T)
 		T.equal(c.vulnerableRound, h.battle.round, "Vulnerable this round")
 	end)
 
-	T.test("G42: a battle can opt in to initiative; Haste and Delay move actors; telegraphs carry speed", function()
+	T.test("G42: initiative behind a flag; Haste and Delay move actors; telegraphs and the projected order", function()
 		local Initiative = require("@game/ServerScriptService/Server/Gameplay/Initiative")
-		for id, encounter in BattleRules.Encounters do
-			T.equal(encounter.Initiative, nil, `{id}: no encounter is opted in yet`)
-		end
+		T.equal(BattleRules.Initiative.Enabled, false, "legacy order live until approved")
 		local h = start(1)
 		local p1, e = get(h, "P1"), get(h, "E1")
 		p1.actions = {
@@ -1550,23 +1552,32 @@ return function(T)
 			return nil
 		end
 		T.equal(intentSpeed(), nil, "no speed shown while the battle isn't ordered by initiative")
+		T.equal(Battle.snapshot(h.battle).turnOrder, nil, "nor an order")
 		h.battle.initiative = true
-		T.equal(ids(), "P1,E1", "a tie keeps players first")
+		T.equal(ids(), "P1,E1", "the player bonus keeps players first")
 		T.equal(intentSpeed(), 0)
+		local snap = Battle.snapshot(h.battle)
+		T.truthy(snap.initiative, "the snapshot says the battle is ordered by initiative")
+		local order = snap.turnOrder :: any
+		T.equal(#order, 2)
+		T.equal(order[1].participantId, "P1")
+		T.equal(order[1].speed, 1, "an ordinary spell plus the player bonus")
 		e.haste = { amount = 1, fromRound = 1, untilRound = 2 }
-		T.equal(ids(), "E1,P1", "Haste: the enemy goes first")
-		T.equal(intentSpeed(), 1, "and its telegraph says so")
+		T.equal(ids(), "P1,E1", "Haste 1 only ties the bonus: still players first")
+		e.haste = { amount = 2, fromRound = 1, untilRound = 2 }
+		T.equal(ids(), "E1,P1", "Haste 2: the enemy goes first")
+		T.equal(intentSpeed(), 2, "and its telegraph says so")
 		local hasted
 		for _, p in Battle.snapshot(h.battle).participants do
 			for _, status in p.statuses do
 				hasted = hasted or (status.kind == "Hasted" and status)
 			end
 		end
-		T.truthy(hasted and hasted.amount == 1 and hasted.turnsLeft == 2, "Hasted shows on its row")
-		e.haste = { amount = 1, fromRound = 2, untilRound = 2 }
+		T.truthy(hasted and hasted.amount == 2 and hasted.turnsLeft == 2, "Hasted shows on its row")
+		e.haste = { amount = 2, fromRound = 2, untilRound = 2 }
 		T.equal(ids(), "P1,E1", "not before it starts")
 		e.haste = nil
-		p1.delay = { amount = 1, fromRound = 1, untilRound = 3 }
+		p1.delay = { amount = 2, fromRound = 1, untilRound = 3 }
 		T.equal(ids(), "E1,P1", "Delay: the player falls behind")
 		h.battle.initiative = false
 		T.equal(ids(), "P1,E1", "switched off again: player-first, whatever the statuses")
@@ -1582,5 +1593,48 @@ return function(T)
 		local cleansed = find(resolveEvents(h), "Cleansed", "P1")
 		T.truthy(cleansed and cleansed.delay == 1, "the event says a delay went")
 		T.equal(p1.delay, nil)
+	end)
+
+	T.test("G42: an initiative battle logs its turn order at resolve; the legacy order logs none", function()
+		local h = start(1)
+		quietEnemy(h)
+		local p1 = get(h, "P1")
+		p1.energy = 5
+		T.equal(castSpell(h, "P1", "glacier_crystal_barrier", "P1"), nil)
+		T.equal(find(resolveEvents(h), "TurnOrder"), nil, "legacy: no turn order event")
+		h.battle.initiative = true
+		quietEnemy(h)
+		p1.energy = 5
+		T.equal(castSpell(h, "P1", "glacier_crystal_barrier", "P1"), nil)
+		local events = resolveEvents(h)
+		local order = find(events, "TurnOrder")
+		T.truthy(order, "logged")
+		T.equal(events[2].kind, "TurnOrder", "right after the phase change")
+		T.equal(order.slots[1].participantId, "P1")
+		T.equal(order.slots[1].speed, 2, "quick shield + player bonus")
+	end)
+
+	T.test("G42: an enemy kind's own spell priority beats the spell's default", function()
+		local Initiative = require("@game/ServerScriptService/Server/Gameplay/Initiative")
+		local h = start(1, { { id = "E1", displayName = "Thornling", kind = "thornling" } })
+		local thornling = get(h, "E1")
+		local strike = SpellConfig.ById.enemy_static_strike
+		T.equal(Initiative.spellPriority(strike), 0, "an ordinary strike by default")
+		T.equal(Initiative.castingPriority(thornling, strike), 1, "a thornling's is quick")
+		T.equal(Initiative.castingPriority(get(h, "P1"), strike), 0, "kinds only change their own")
+		h.battle.initiative = true
+		local p1 = get(h, "P1")
+		p1.actions = {
+			{
+				kind = "Cast",
+				battleId = "b1",
+				round = 1,
+				cardId = give(h, "P1", "ember_inferno_wyrm"),
+				targetId = "E1",
+			},
+		}
+		thornling.hand = { { cardId = "s", spellId = "enemy_static_strike" } }
+		thornling.actions = { { kind = "Cast", battleId = "b1", round = 1, cardId = "s", targetId = "P1" } }
+		T.equal(Initiative.order(h.battle)[1].actor.id, "E1", "the quick strike beats a slow summon")
 	end)
 end

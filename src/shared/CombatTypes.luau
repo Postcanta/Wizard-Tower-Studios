@@ -98,6 +98,9 @@ export type StatusEffect = {
 -- spells, below 0 after them).
 export type Telegraph = { spellId: SpellId, targetId: ParticipantId, charged: boolean?, speed: number? }
 
+-- G42: one action in an initiative order: who acts and its score (higher goes first; ties keep players first).
+export type TurnSlot = { participantId: ParticipantId, speed: number }
+
 export type ParticipantPublic = {
 	id: ParticipantId,
 	kind: ParticipantKind,
@@ -131,6 +134,9 @@ export type BattleSnapshot = {
 	phaseDeadline: number?, -- server time (workspace:GetServerTimeNow()) when the phase ends
 	participants: { ParticipantPublic },
 	outcome: Outcome?,
+	initiative: boolean?, -- G42: this battle is ordered by initiative (not the legacy player-first order)
+	-- G42: during Planning, in an initiative battle: the order the actions chosen so far will resolve in.
+	turnOrder: { TurnSlot }?,
 }
 
 -- Server -> owning player only. Never sent to anyone else.
@@ -186,6 +192,8 @@ export type PresentationEvent =
 	| { kind: "ChargeStarted", casterId: ParticipantId, spellId: SpellId, targetId: ParticipantId, landsRound: number }
 	-- P9: a freeze or an interrupt broke the charge before it went off; the spell is lost.
 	| { kind: "ChargeBroken", casterId: ParticipantId, spellId: SpellId, reason: "Freeze" | "Interrupt" }
+	-- G42: in an initiative battle, the order this round resolves in (first event after PhaseChanged Resolve).
+	| { kind: "TurnOrder", slots: { TurnSlot } }
 	-- P9: a cleanse removed `burns` burns, `weakness` percent of weakness and (`freeze`) a freeze still to come.
 	| {
 		kind: "Cleansed",

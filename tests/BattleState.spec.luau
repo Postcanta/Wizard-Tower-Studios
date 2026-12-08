@@ -495,4 +495,50 @@ return function(T)
 		)
 		T.equal(line, "Hollow Sentinel's Hollow Slam is broken (interrupted)")
 	end)
+
+	T.test(
+		"G42: an initiative battle labels cards, marks fast enemy plans, and shows and logs the turn order",
+		function()
+			local function cardText(state: BattleState.State, spellId: string): string
+				for _, card in BattleState.view(state, NOW).cards do
+					if card.cardId == cardId(spellId) then
+						return card.description
+					end
+				end
+				error(spellId)
+			end
+			local legacy = ready()
+			T.equal(
+				string.find(cardText(legacy, "glacier_crystal_barrier"), "Fast.", 1, true),
+				nil,
+				"no labels in legacy order"
+			)
+			local state = BattleState.new()
+			local snapshot = CombatFixtures.planningSnapshot() :: any
+			snapshot.initiative = true
+			snapshot.participants[3].intents = { { spellId = "enemy_frost_lance", targetId = "P2", speed = 2 } }
+			snapshot.participants[1].hasActed = true
+			snapshot.turnOrder = { { participantId = "E1", speed = 2 }, { participantId = "P1", speed = 1 } }
+			BattleState.applySnapshot(state, snapshot)
+			BattleState.applyHand(state, CombatFixtures.privateHand())
+			T.equal(string.sub(cardText(state, "glacier_crystal_barrier"), 1, 5), "Fast.", "a shield is fast")
+			T.equal(string.sub(cardText(state, "tempest_thunder_drake"), 1, 5), "Slow.", "a heavy summon is slow")
+			T.equal(
+				string.find(cardText(state, "ember_cinder_bolt"), "Fast.", 1, true),
+				nil,
+				"an ordinary spell has no label"
+			)
+			T.equal(BattleState.view(state, NOW).enemies[1].intent, "Next: Frost Lance at Player Two (fast)")
+			local view = BattleState.view(state, NOW)
+			T.truthy(string.find(view.hint, "Order: Hollow Sentinel ▸ You", 1, true), "projected order in the hint")
+			local line = BattleState.describe(
+				state,
+				{
+					kind = "TurnOrder",
+					slots = { { participantId = "P1", speed = 2 }, { participantId = "E1", speed = 0 } },
+				} :: any
+			)
+			T.equal(line, "Turn order: You ▸ Hollow Sentinel")
+		end
+	)
 end

@@ -941,6 +941,9 @@ function CombatRules.new(): Battle.Rules
 		resolveRelease = resolveRelease, -- P9
 		orderActions = Initiative.order, -- P9: player-first until initiative is switched on
 		actionSpeed = Initiative.actionSpeed, -- G42
+		initiativeOn = function(battle: Battle): boolean
+			return Initiative.enabled(battle)
+		end,
 		endRound = endRound,
 		cardCost = cardCost,
 	}

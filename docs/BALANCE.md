@@ -547,3 +547,32 @@ retune (every enemy's health scaled, initiative on vs player-first at full healt
 Colossus Glacier +7) while burst pairs still lose (Tempest pairs -15 to -19 on the Sentinel boss, -11 on the
 Colossus). The go-live retune therefore needs per-enemy work (likely bosses' barrier counts and health per extra
 player) rather than one number, and Zephyr's Haste is the intended help for burst pairs.
+
+## G42b: Universal initiative behind a development flag
+
+Direction (user, 2026-12-08): spell-based initiative is the long-term architecture for every battle, not only
+Zephyr's. Legacy player-first order stays live until boss playtests, regression and these comparison sims are done
+and global enabling is approved.
+- Flag: `BattleRules.Initiative.Enabled` false (live). In Studio only, set the attribute `InitiativeDev` = true on
+  ServerScriptService and every new battle is ordered by initiative (BattleHub config `initiative`). The published
+  game ignores it. The per-encounter opt-in from G42 is gone (one switch, not two).
+- Score: casting priority (an enemy kind's own `Priorities` for that spell, else SpellSpeed.of: `priority`, else
+  quick +1 / slow -1 / 0) + combatant modifier (`initiative`, an enemy kind's `Initiative`) + Haste - Delay
+  + `PlayerBonus` (1) for players. Higher first; ties keep players first, then turn order: deterministic, no rolls,
+  no action duplicated, lost or pushed out of its round.
+- With PlayerBonus 1, players' ordinary spells still beat enemies' ordinary ones and even tie the enemy's barrier
+  (players win ties); what changes: an enemy's quick spell goes before a player's slow summon, charged enemy attacks
+  go after everything, and Haste/Delay can now reorder.
+- First enemy-specific priority: Thornlings' Static Strike is quick (+1).
+- Shown to players: cards say "Fast." / "Slow." in initiative battles; an enemy plan ahead of players' ordinary
+  spells reads "(fast)", one behind everything "(slow)"; after you choose, the hint shows the projected order so far
+  ("Order: Hollow Sentinel ▸ You"); each round's log starts with "Turn order: ...".
+
+Comparison, same seeds (legacy -> initiative):
+- Full matrix (60 rows, 1000 battles each): average +0.05 points, worst -3 (Ember solo vs Thornlings, level 10),
+  best +3. The legacy matrix itself is unchanged.
+- tests/balance/initiative (400 battles; adds the bosses): average -1.0. Largest drops: Verdant solo vs the Colossus
+  39->33, Tempest solo vs the Sentinel boss 59->54 and vs the L10 Sentinel 89->85, Tempest+Verdant vs the L10
+  Sentinel 90->85. Pairs with Ember or Glacier gain a little on the Sentinel boss (+2 to +4).
+Without the player bonus (G42) the average was -6.3; the bonus keeps the old advantage while leaving room for
+Zephyr to move actions (Haste/Delay of 2 overtake the bonus; 1 only ties it).
