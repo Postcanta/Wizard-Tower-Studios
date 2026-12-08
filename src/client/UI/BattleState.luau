@@ -396,6 +396,12 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `Stormguard! {possessive(nameOf(state, e.targetId))} ice shield charges the storm (+{ReactionConfig.ById.Stormguard.percent}%)` -- P7
 	elseif e.kind == "Reaction" and e.reaction == "LivingBastion" then
 		return `Living Bastion! Life thickens {possessive(nameOf(state, e.targetId))} ice` -- P7
+	elseif e.kind == "Reaction" and e.reaction == "Wildfire" then
+		return `Wildfire! Wind fans {possessive(nameOf(state, e.targetId))} flames (+{ReactionConfig.ById.Wildfire.percent}%)` -- P7b
+	elseif e.kind == "Reaction" and e.reaction == "Thunderstorm" then
+		return `Thunderstorm! Lightning arcs from {nameOf(state, e.targetId)} through the wind` -- P7b
+	elseif e.kind == "Reaction" and e.reaction == "SecondWind" then
+		return `Second Wind! {possessive(nameOf(state, e.targetId))} momentum lifts the heal (+{ReactionConfig.ById.SecondWind.percent}%)` -- P7b
 	elseif e.kind == "Revived" then
 		return `{nameOf(state, e.targetId)} {if e.targetId == state.myId then "rise" else "rises"} from the ashes with {e.health} health` -- G44
 	elseif e.kind == "EnergyGained" then

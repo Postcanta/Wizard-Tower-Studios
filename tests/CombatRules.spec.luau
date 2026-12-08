@@ -1771,4 +1771,88 @@ return function(T)
 			end
 		end
 	end)
+
+	-- P7b: the Zephyr reactions.
+	T.test("P7b: Wildfire: a Zephyr hit fans an ally's burns 50%, once per burn; its own burns don't count", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, e = get(h, "P1"), get(h, "E1")
+		e.burns = {
+			{ damagePerTurn = 40, turnsLeft = 2, casterId = "P2" },
+			{ damagePerTurn = 30, turnsLeft = 3, casterId = "P1" },
+		}
+		local events = castAs(h, p1, "zephyr_wind_blade", "E1")
+		local reaction = find(events, "Reaction", "E1")
+		T.truthy(reaction and reaction.reaction == "Wildfire" and reaction.sourceId == "P1", "reported")
+		local applied = find(events, "StatusApplied", "E1")
+		T.truthy(applied and applied.status == "Burn" and applied.amount == 60 and applied.turns == 2, "shown")
+		T.equal(e.burns[1].damagePerTurn, 60, "the ally's burn fanned")
+		T.equal(e.burns[2].damagePerTurn, 30, "its own burn left alone")
+		-- Once per burn.
+		T.equal(find(castAs(h, p1, "zephyr_wind_blade", "E1"), "Reaction"), nil, "already fanned")
+		T.equal(e.burns[1].damagePerTurn, 60)
+		-- Only Zephyr damage sets it off.
+		e.burns = { { damagePerTurn = 40, turnsLeft = 2, casterId = "P2" } }
+		T.equal(find(castAs(h, p1, "zephyr_wind_veil", "P1"), "Reaction"), nil, "no hit, no reaction")
+		T.equal(find(castAs(h, p1, "ember_cinder_bolt", "E1"), "Reaction"), nil, "not Zephyr")
+		T.equal(e.burns[1].damagePerTurn, 40)
+	end)
+
+	T.test("P7b: Thunderstorm: a Tempest hit on a foe an ally's Headwind slowed arcs 40% to every other foe", function()
+		local h = start(2, {
+			{ id = "E1", displayName = "Thornling 1", kind = "thornling" },
+			{ id = "E2", displayName = "Thornling 2", kind = "thornling" },
+			{ id = "E3", displayName = "Thornling 3", kind = "thornling" },
+		})
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		-- Not slowed: a plain hit.
+		T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil)
+		castAs(h, p2, "zephyr_headwind", "E1")
+		T.equal(get(h, "E1").delay.casterId, "P2", "the Delay remembers its caster")
+		local before2 = get(h, "E2").health
+		local events = castAs(h, p1, "tempest_static_strike", "E1")
+		local reaction = find(events, "Reaction", "E1")
+		T.truthy(reaction and reaction.reaction == "Thunderstorm" and reaction.sourceId == "P1", "reported")
+		local hit = find(events, "Damage", "E1")
+		local arc = math.floor((hit.amount + hit.absorbed) * 0.4)
+		T.truthy(arc > 0, "something to arc")
+		for _, id in { "E2", "E3" } do
+			local d = find(events, "Damage", id)
+			T.truthy(d and d.reaction == "Thunderstorm" and d.amount == arc, `{id} struck`)
+		end
+		T.equal(before2 - get(h, "E2").health, arc)
+		-- A Tempest player's own Headwind doesn't count.
+		castAs(h, p1, "zephyr_headwind", "E2")
+		T.equal(find(castAs(h, p1, "tempest_static_strike", "E2"), "Reaction"), nil, "own Headwind")
+		-- It runs out with the Delay.
+		get(h, "E1").delay.untilRound = h.battle.round - 1
+		T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil, "expired")
+		-- Spells at everyone don't arc.
+		castAs(h, p2, "zephyr_headwind", "E3")
+		T.equal(find(castAs(h, p1, "tempest_thunder_drake", "E3"), "Reaction"), nil, "not single-target")
+	end)
+
+	T.test("P7b: Second Wind: a Verdant heal or Renewal on an ally holding Momentum heals 30% more", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		p1.health = 100
+		T.equal(find(castAs(h, p2, "verdant_bloom", "P1"), "Reaction"), nil, "no Momentum")
+		T.equal(p1.health, 240)
+		p1.health, p1.momentum = 100, 1
+		local events = castAs(h, p2, "verdant_bloom", "P1")
+		local reaction = find(events, "Reaction", "P1")
+		T.truthy(reaction and reaction.reaction == "SecondWind" and reaction.sourceId == "P2", "reported")
+		T.equal(p1.health, 100 + math.floor(140 * 1.3))
+		T.equal(p1.momentum, 1, "Momentum isn't spent")
+		-- Renewal heals more each turn.
+		p1.regen = nil
+		castAs(h, p2, "verdant_renewal", "P1")
+		T.equal(p1.regen.healPerTurn, math.floor(70 * 1.3))
+		-- Its own Momentum doesn't count: it takes two players.
+		p2.momentum, p2.regen = 2, nil
+		T.equal(find(castAs(h, p2, "verdant_renewal", "P2"), "Reaction"), nil, "own Momentum")
+		T.equal(p2.regen.healPerTurn, 70)
+	end)
 end

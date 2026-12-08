@@ -91,6 +91,13 @@ BattleRules.Energy = table.freeze({
 --       and caster of the last spell that added to it, and forgets them when it breaks.
 --     Living Bastion: a Verdant heal on a target whose shield came from someone else's Glacier spell adds
 --       ReactionConfig percent of the heal (before the health cap) to that shield, up to ShieldCap.
+--     Wildfire (P7b): a Zephyr player's direct hit on a target raises each burn another caster put on it by
+--       ReactionConfig percent per turn for the rest of that burn. A burn is fanned once.
+--     Thunderstorm (P7b): a single-target Tempest hit from a player on a target holding a Delay another caster put on
+--       it (active or starting next round) deals ReactionConfig percent of that hit (shield included) to every other
+--       living foe at once. Those arcs ignore boosts and school strengths and set off nothing.
+--     Second Wind (P7b): a Verdant player's Heal or Regen on another player holding Momentum heals ReactionConfig
+--       percent more (Regen: per turn).
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark and any
 -- afflicted bonus, then the target's school strength.

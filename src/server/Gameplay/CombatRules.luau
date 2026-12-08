@@ -99,6 +99,20 @@ local function dealsDamage(spell: Spell): boolean
 end
 
 -- G29: `amount` with `percent` more (negative: less), never below zero.
+-- P7b Second Wind: extra heal percent when a Verdant player's heal reaches another player holding Momentum.
+local function secondWind(caster: Participant, spell: Spell, target: Participant): number
+	if
+		spell.school == "Verdant"
+		and caster.kind == "Player"
+		and target ~= caster
+		and target.kind == "Player"
+		and target.momentum > 0
+	then
+		return ReactionConfig.ById.SecondWind.percent
+	end
+	return 0
+end
+
 local function scaled(amount: number, percent: number): number
 	return math.max(0, math.floor(amount * (1 + percent / 100)))
 end
@@ -729,6 +743,73 @@ function CombatRules.new(): Battle.Rules
 							reaction = "Overcharge",
 						})
 					end
+					-- P7b Wildfire: wind on a target burning from someone else fans each of those burns, once per burn.
+					if spell.school == "Zephyr" and caster.kind == "Player" and target.health > 0 then
+						local hottest: Battle.Burn? = nil
+						for _, burn in target.burns do
+							if burn.casterId ~= caster.id and not burn.fanned then
+								burn.fanned = true
+								burn.damagePerTurn = scaled(burn.damagePerTurn, ReactionConfig.ById.Wildfire.percent)
+								if not hottest or burn.damagePerTurn > hottest.damagePerTurn then
+									hottest = burn
+								end
+							end
+						end
+						if hottest then
+							table.insert(events, {
+								kind = "Reaction",
+								reaction = "Wildfire",
+								sourceId = caster.id,
+								targetId = target.id,
+							})
+							table.insert(events, {
+								kind = "StatusApplied",
+								targetId = target.id,
+								status = "Burn",
+								amount = hottest.damagePerTurn,
+								turns = hottest.turnsLeft,
+							})
+						end
+					end
+					-- P7b Thunderstorm: lightning on a target an ally's wind slowed arcs part of the hit to every other
+					-- foe (single-target spells only; the arcs set off nothing).
+					local slowed = target.delay
+					if
+						spell.school == "Tempest"
+						and spell.targeting == "SingleEnemy"
+						and caster.kind == "Player"
+						and slowed
+						and slowed.untilRound >= battle.round
+						and slowed.casterId ~= nil
+						and slowed.casterId ~= caster.id
+					then
+						local arc = math.floor((lost + absorbed) * ReactionConfig.ById.Thunderstorm.percent / 100)
+						local others = {}
+						for _, foe in foesOf(battle, caster) do
+							if foe ~= target and foe.health > 0 then
+								table.insert(others, foe)
+							end
+						end
+						if arc > 0 and #others > 0 then
+							table.insert(events, {
+								kind = "Reaction",
+								reaction = "Thunderstorm",
+								sourceId = caster.id,
+								targetId = target.id,
+							})
+							for _, foe in others do
+								local lostArc, absorbedArc = CombatRules.applyDamage(foe, arc)
+								table.insert(events, {
+									kind = "Damage",
+									sourceId = caster.id,
+									targetId = foe.id,
+									amount = lostArc,
+									absorbed = absorbedArc,
+									reaction = "Thunderstorm",
+								})
+							end
+						end
+					end
 				elseif effect.kind == "Shield" then
 					local before = target.shield
 					target.shield = math.min(BattleRules.ShieldCap, target.shield + effect.amount)
@@ -750,7 +831,16 @@ function CombatRules.new(): Battle.Rules
 						turns = effect.turns,
 					})
 				elseif effect.kind == "Heal" then
-					local heal = scaled(effect.amount, empowered)
+					local second = secondWind(caster, spell, target)
+					if second > 0 then
+						table.insert(events, {
+							kind = "Reaction",
+							reaction = "SecondWind",
+							sourceId = caster.id,
+							targetId = target.id,
+						})
+					end
+					local heal = scaled(effect.amount, empowered + second)
 					local healed = math.min(heal, target.maxHealth - target.health)
 					target.health += healed
 					healedTotal += healed
@@ -848,6 +938,7 @@ function CombatRules.new(): Battle.Rules
 						amount = effect.amount,
 						fromRound = battle.round + 1,
 						untilRound = battle.round + effect.rounds,
+						casterId = caster.id, -- P7b Thunderstorm
 					}
 					if effect.kind == "Haste" then
 						target.haste = tempo
@@ -873,8 +964,18 @@ function CombatRules.new(): Battle.Rules
 				elseif effect.kind == "Regen" then
 					-- G41: one at a time; a new one replaces the current one only if it would heal more in all.
 					local current = target.regen
-					if not current or effect.healPerTurn * effect.turns >= current.healPerTurn * current.turnsLeft then
-						target.regen = { healPerTurn = effect.healPerTurn, turnsLeft = effect.turns }
+					local second = secondWind(caster, spell, target) -- P7b
+					local perTurn = scaled(effect.healPerTurn, second)
+					if second > 0 then
+						table.insert(events, {
+							kind = "Reaction",
+							reaction = "SecondWind",
+							sourceId = caster.id,
+							targetId = target.id,
+						})
+					end
+					if not current or perTurn * effect.turns >= current.healPerTurn * current.turnsLeft then
+						target.regen = { healPerTurn = perTurn, turnsLeft = effect.turns }
 					end
 					local now = target.regen :: Battle.Regen
 					table.insert(events, {
