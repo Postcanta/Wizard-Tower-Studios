@@ -277,7 +277,7 @@ function StatusChips.details(row: Row): Details
 	return {
 		title = row.name,
 		school = "",
-		titleColor = if row.isEnemy then "Enemy" else "Gold",
+		titleColor = if row.isEnemy then "EnemyLight" else "Gold",
 		header = header,
 		lines = lines,
 		teamUps = teamUps(row),

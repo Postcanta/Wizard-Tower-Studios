@@ -31,6 +31,7 @@ type ChipUi = { frame: Frame, bar: Frame, text: TextLabel }
 type RowUi = {
 	button: TextButton,
 	name: TextLabel,
+	bar: Frame,
 	fill: Frame,
 	health: TextLabel,
 	status: Frame, -- P8b: holds the chips
@@ -81,6 +82,9 @@ export type Hud = {
 	layoutKey: string,
 	layout: HudLayout.Layout?,
 	compact: boolean,
+	textScale: number, -- P8d: the layout's room for text (1 = default)
+	chipHeight: number, -- P8d
+	textSizes: { [UITextSizeConstraint]: number }, -- P8d: shrink-to-fit labels and their default largest size
 }
 
 local BattleHud = {}
@@ -90,6 +94,27 @@ BattleHud.ChipHeight = 17 -- P8b
 BattleHud.ChipGap = 4
 BattleHud.ShortChipsBelow = 240 -- P8b: rows narrower than this (px of chips) use the short words
 BattleHud.ChipPadding = 11 -- px around a chip's text: 3 for the color bar, 4 each side
+
+-- P8d: the player's Text Size setting as room for text (HudLayout.TextScales), 1 if unavailable.
+local function preferredTextScale(): number
+	local ok, size = pcall(function()
+		return (GuiService :: any).PreferredTextSize
+	end)
+	return if ok and size then HudLayout.TextScales[size.Name] or 1 else 1
+end
+
+-- P8d: the player's Background Transparency setting: 1 = as designed, 0 = fully solid panels.
+local function preferredTransparency(): number
+	local ok, value = pcall(function()
+		return (GuiService :: any).PreferredTransparency
+	end)
+	return if ok and type(value) == "number" then math.clamp(value, 0, 1) else 1
+end
+
+-- P8d: a background's transparency after the player's setting (more solid when they ask for it).
+local function backdrop(base: number): number
+	return base * preferredTransparency()
+end
 
 -- The player's "reduce motion" setting (U22): when on, no timer pulse and no card shake.
 local function motionAllowed(): boolean
@@ -242,6 +267,7 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 	row = {
 		button = button,
 		name = name,
+		bar = bar,
 		fill = fill,
 		health = health,
 		status = status,
@@ -455,14 +481,25 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		layoutKey = "",
 		layout = nil,
 		compact = false,
+		textScale = 1,
+		chipHeight = BattleHud.ChipHeight,
+		textSizes = {},
 	}
 	corner(6).Parent = hud.topBar
 	-- P8c: "· Log ▾" makes the line longer: shrink to fit, never below 14 px.
 	hud.topBar.TextScaled = true
-	make("UITextSizeConstraint", { Parent = hud.topBar, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 })
+	hud.textSizes[make(
+		"UITextSizeConstraint",
+		{ Parent = hud.topBar, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 }
+	)] =
+		16
 	-- The hint sits between the side panels, which is narrow on phones: long hints shrink down to 14 px, never below.
 	hud.hint.TextScaled = true
-	make("UITextSizeConstraint", { Parent = hud.hint, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 })
+	hud.textSizes[make(
+		"UITextSizeConstraint",
+		{ Parent = hud.hint, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 }
+	)] =
+		16
 	root.Name = "Root"
 	hud.topBar.Name, hud.hint.Name, hud.log.Name = "TopBar", "Hint", "Log"
 	hud.pass.Name, hud.banner.Name = "PassButton", "Banner"
@@ -539,10 +576,11 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		TextScaled = true,
 		ZIndex = 5,
 	})
-	make(
+	hud.textSizes[make(
 		"UITextSizeConstraint",
 		{ Parent = hud.inspectBody, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 15 }
-	)
+	)] =
+		15
 	hud.inspect.Name, hud.inspectTitle.Name = "Inspect", "InspectTitle"
 	hud.inspectHeader.Name, hud.inspectBody.Name = "InspectHeader", "InspectBody"
 	-- P8c: the full log: a title, Close, and every line so far in a scrolling list.
@@ -639,17 +677,59 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	return hud
 end
 
+-- P8b: a chip's width for its text at the chip text size (cached: the HUD redraws every frame).
+local chipWidths: { [string]: number } = {}
+local function chipWidth(text: string): number
+	local cached = chipWidths[text]
+	if cached then
+		return cached
+	end
+	local size = TextService:GetTextSize(text, 14, Enum.Font.Gotham, Vector2.new(1000, 100))
+	local width = math.ceil(size.X) + BattleHud.ChipPadding
+	chipWidths[text] = width
+	return width
+end
+
+-- P8d: a row's insides, spaced for the text room `s`: name, health bar and health, then the chips at the bottom.
+local function layoutRow(row: RowUi, s: number, chipHeight: number)
+	local line = math.floor(18 * s)
+	row.name.Position = UDim2.fromOffset(8, 2)
+	row.name.Size = UDim2.new(1, -16, 0, line)
+	row.bar.Position = UDim2.fromOffset(8, line + 4)
+	row.health.Position = UDim2.new(0.45, 4, 0, line)
+	row.health.Size = UDim2.new(0.55, -12, 0, math.floor(16 * s))
+	row.status.Position = UDim2.new(0, 8, 1, -(chipHeight + 2))
+	row.status.Size = UDim2.new(1, -16, 0, chipHeight)
+end
+
 local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	local size = hud.root.AbsoluteSize
-	local key = `{size.X}x{size.Y}:{partyCount}:{enemyCount}`
+	local wanted = preferredTextScale()
+	local key = `{size.X}x{size.Y}:{partyCount}:{enemyCount}:{wanted}`
 	if key == hud.layoutKey or size.X < 1 then
 		return
 	end
 	hud.layoutKey = key
 	local layout =
-		HudLayout.compute(size.X, size.Y, { left = 0, top = 0, right = 0, bottom = 0 }, partyCount, enemyCount)
+		HudLayout.compute(size.X, size.Y, { left = 0, top = 0, right = 0, bottom = 0 }, partyCount, enemyCount, wanted)
 	hud.compact = layout.compact
 	hud.layout = layout
+	-- P8d: text room. Shrink-to-fit labels may grow to the scaled size (Roblox doesn't scale those itself); chip
+	-- widths are measured again (Roblox's text measuring follows the setting).
+	local s = layout.textScale
+	if s ~= hud.textScale then
+		table.clear(chipWidths)
+	end
+	hud.textScale = s
+	hud.chipHeight = math.floor(BattleHud.ChipHeight * s)
+	for constraint, largest in hud.textSizes do
+		constraint.MaxTextSize = math.floor(largest * s)
+	end
+	hud.inspectTitle.Size = UDim2.new(1, 0, 0, math.floor(20 * s))
+	hud.inspectHeader.Position = UDim2.fromOffset(0, math.floor(20 * s))
+	hud.inspectHeader.Size = UDim2.new(1, 0, 0, math.floor(18 * s))
+	hud.inspectBody.Position = UDim2.fromOffset(0, math.floor(40 * s))
+	hud.inspectBody.Size = UDim2.new(1, 0, 1, -math.floor(40 * s))
 
 	place(hud.topBar, layout.topBar)
 	place(hud.hint, layout.hint)
@@ -680,24 +760,12 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 			row.button.Visible = rect ~= nil
 			if rect then
 				place(row.button, rect)
+				layoutRow(row, s, hud.chipHeight)
 			end
 		end
 	end
 	rows(hud.party, layout.partyRows, "PartyRow")
 	rows(hud.enemies, layout.enemyRows, "EnemyRow")
-end
-
--- P8b: a chip's width for its text at the chip text size (cached: the HUD redraws every frame).
-local chipWidths: { [string]: number } = {}
-local function chipWidth(text: string): number
-	local cached = chipWidths[text]
-	if cached then
-		return cached
-	end
-	local size = TextService:GetTextSize(text, 14, Enum.Font.Gotham, Vector2.new(1000, BattleHud.ChipHeight))
-	local width = math.ceil(size.X) + BattleHud.ChipPadding
-	chipWidths[text] = width
-	return width
 end
 
 local function makeChip(parent: Instance): ChipUi
@@ -766,7 +834,7 @@ local function drawChips(row: RowUi, chips: { StatusChips.Chip })
 			end
 			w = math.max(0, math.min(w, width - x))
 			ui.frame.Position = UDim2.fromOffset(x, 0)
-			ui.frame.Size = UDim2.fromOffset(w, BattleHud.ChipHeight)
+			ui.frame.Size = UDim2.new(0, w, 1, 0)
 			ui.bar.BackgroundColor3 = color(item.color)
 			ui.text.Text = item.text
 			x += w + gap
@@ -776,7 +844,9 @@ end
 
 local function drawRow(hud: Hud, row: RowUi, data: any)
 	hud.rowIds[row.button] = data.id
-	row.name.Text = data.name
+	-- P8d: a valid target says so in words too ("▸"), not only with the gold outline.
+	row.name.Text = (if data.targetable then "▸ " else "")
+		.. data.name
 		.. (if data.ready then "  ✓" else "")
 		.. (if data.connected then "" else "  (away)")
 		.. (if data.isEnemy then "" else `  ·  Energy {data.energy}`) -- P8b: energy moved up from the status line
@@ -785,7 +855,7 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	row.fill.BackgroundColor3 = color(if data.healthFraction < 0.3 then "HealthLow" else "Health")
 	drawChips(row, data.chips)
 	row.stroke.Enabled = data.targetable
-	row.button.BackgroundTransparency = if data.defeated then 0.6 else 0.1
+	row.button.BackgroundTransparency = backdrop(if data.defeated then 0.6 else 0.1) -- P8d
 	row.button.Active = data.targetable
 end
 
@@ -796,6 +866,11 @@ function BattleHud.render(hud: Hud, view: View)
 	end
 	relayout(hud, math.max(1, #view.party), math.max(1, #view.enemies))
 
+	-- P8d: panels follow the player's Background Transparency setting.
+	hud.topBar.BackgroundTransparency = backdrop(0.15)
+	hud.inspect.BackgroundTransparency = backdrop(0.08)
+	hud.logPanel.BackgroundTransparency = backdrop(0.05)
+	hud.banner.BackgroundTransparency = backdrop(0.05)
 	local timer = if view.secondsLeft then `  ·  {view.secondsLeft}s` else ""
 	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}  ·  Log {if view.logOpen then "▴" else "▾"}` -- P8c
 	hud.topBar.TextColor3 = color(if view.urgency == "Normal" then "Parchment" else "Gold")
@@ -812,7 +887,7 @@ function BattleHud.render(hud: Hud, view: View)
 	end
 	for index, row in hud.enemies do
 		if view.enemies[index] then
-			row.name.TextColor3 = color("Enemy")
+			row.name.TextColor3 = color("EnemyLight") -- P8d: readable on the row (4.5:1)
 			drawRow(hud, row, view.enemies[index])
 		end
 	end
@@ -826,7 +901,8 @@ function BattleHud.render(hud: Hud, view: View)
 			ui.stripe.BackgroundColor3 = color(if school then school.main else "Mist")
 			ui.name.Text = card.name
 			ui.cost.Text = tostring(card.cost)
-			ui.text.Text = card.description
+			-- P8d: the school in words as well as the stripe color (bigger screens; phones: hold for details).
+			ui.text.Text = `{card.school}. {card.description}`
 			ui.text.Visible = not hud.compact -- phones: name and cost only, keeping all phone text 14 px or larger
 			ui.stroke.Enabled = card.selected
 			local dim = not card.playable or view.cardsLocked

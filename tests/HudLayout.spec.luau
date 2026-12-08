@@ -16,6 +16,12 @@ local SCREENS = {
 	{ name = "desktop 1920x1080", w = 1920, h = 1080, insets = { left = 0, top = 58, right = 0, bottom = 0 } },
 }
 
+local CASES = {}
+for _, screen in SCREENS do
+	table.insert(CASES, { screen = screen, wanted = 1 })
+	table.insert(CASES, { screen = screen, wanted = 1.5 })
+end
+
 local function overlaps(a: Rect, b: Rect): boolean
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
@@ -30,8 +36,11 @@ end
 return function(T)
 	local rules = HudLayout.Rules
 
-	for _, screen in SCREENS do
-		local layout = HudLayout.compute(screen.w, screen.h, screen.insets, 2, 1)
+	-- P8d: every check again with the largest Text Size setting (the layout gives as much room as fits).
+	for _, case in CASES do
+		local screen, wanted = case.screen, case.wanted
+		local layout = HudLayout.compute(screen.w, screen.h, screen.insets, 2, 1, wanted)
+		local tag = if wanted == 1 then screen.name else `{screen.name} at text size {wanted}`
 		local safe = {
 			x = screen.insets.left,
 			y = screen.insets.top,
@@ -47,13 +56,13 @@ return function(T)
 			pass = layout.pass,
 		}
 
-		T.test(`{screen.name}: everything inside the safe area`, function()
+		T.test(`{tag}: everything inside the safe area`, function()
 			for name, r in regions do
 				T.truthy(inside(r, safe), name)
 			end
 		end)
 
-		T.test(`{screen.name}: HUD regions never overlap`, function()
+		T.test(`{tag}: HUD regions never overlap`, function()
 			for nameA, a in regions do
 				for nameB, b in regions do
 					if nameA < nameB then
@@ -63,7 +72,7 @@ return function(T)
 			end
 		end)
 
-		T.test(`{screen.name}: the card details panel has room and leaves the cards free`, function()
+		T.test(`{tag}: the card details panel has room and leaves the cards free`, function()
 			local inspect = layout.inspect
 			T.truthy(inside(inspect, safe), "inside")
 			T.truthy(inspect.w >= rules.MinPanelWidth, `wide enough ({inspect.w})`)
@@ -73,9 +82,11 @@ return function(T)
 					T.truthy(not overlaps(inspect, r), name)
 				end
 			end
-			-- Every player spell's details fit (estimated: Gotham 14 px is about 7.2 px a character, 15 px a line).
-			local perLine = math.floor((inspect.w - 20) / 7.2)
-			local capacity = math.floor((inspect.h - 12 - 40) / 15)
+			-- Every player spell's details fit (estimated: Gotham 14 px is about 7.2 px a character, 15 px a line;
+			-- bigger text takes the layout's text room more).
+			local ts = layout.textScale
+			local perLine = math.floor((inspect.w - 20) / (7.2 * ts))
+			local capacity = math.floor((inspect.h - 12 - math.floor(40 * ts)) / (15 * ts))
 			for _, spell in SpellConfig.All do
 				if not spell.id:match("^enemy_") then
 					local details = SpellDetails.describe(spell, { initiative = true })
@@ -90,7 +101,7 @@ return function(T)
 			end
 		end)
 
-		T.test(`{screen.name}: five cards fit, separate and big enough to tap`, function()
+		T.test(`{tag}: five cards fit, separate and big enough to tap`, function()
 			T.equal(#layout.cards, rules.MaxHandCards, "card count")
 			for i, card in layout.cards do
 				T.truthy(inside(card, layout.hand), `card {i} in hand`)
@@ -101,7 +112,7 @@ return function(T)
 			end
 		end)
 
-		T.test(`{screen.name}: the log toggle is a full touch target; the open log stays clear of the cards`, function()
+		T.test(`{tag}: the log toggle is a full touch target; the open log stays clear of the cards`, function()
 			local toggle, panel = layout.logToggle, layout.logPanel
 			T.truthy(toggle.w >= rules.MinTouchTarget and toggle.h >= rules.MinTouchTarget, "toggle size")
 			T.truthy(inside(toggle, safe) and inside(panel, safe), "inside")
@@ -116,7 +127,7 @@ return function(T)
 			T.truthy(panel.h >= 3 * rules.MinTouchTarget, `room for lines ({panel.h})`)
 		end)
 
-		T.test(`{screen.name}: tap targets meet the minimum`, function()
+		T.test(`{tag}: tap targets meet the minimum`, function()
 			local targets = { layout.pass }
 			for _, row in layout.partyRows do
 				table.insert(targets, row)
@@ -129,10 +140,43 @@ return function(T)
 			end
 		end)
 
-		T.test(`{screen.name}: arena stays visible`, function()
+		T.test(`{tag}: arena stays visible`, function()
 			T.truthy(layout.battleView.h >= safe.h * rules.MinBattleViewShare, `battle view {layout.battleView.h}`)
 		end)
 	end
+
+	T.test(
+		"P8d: text room follows the Text Size setting where it fits, and never makes the panels hit the hand",
+		function()
+			for _, screen in SCREENS do
+				for _, wanted in { 1, 1.15, 1.3, 1.5 } do
+					for _, counts in { { 2, 1 }, { 2, 3 }, { 3, 2 } } do
+						local layout =
+							HudLayout.compute(screen.w, screen.h, screen.insets, counts[1], counts[2], wanted)
+						local s = layout.textScale
+						T.truthy(s >= 1 and s <= wanted, `{screen.name} {wanted}: {s}`)
+						if s > 1 then
+							for _, list in { layout.partyRows, layout.enemyRows } do
+								local last = list[#list]
+								T.truthy(
+									last.y + last.h <= layout.hand.y,
+									`{screen.name} {wanted}: rows above the hand`
+								)
+							end
+							T.truthy(
+								layout.hint.w >= rules.MinHintWidth,
+								`{screen.name} {wanted}: hint {layout.hint.w}`
+							)
+						end
+					end
+				end
+			end
+			local desktop = HudLayout.compute(1920, 1080, { left = 0, top = 58, right = 0, bottom = 0 }, 2, 1, 1.5)
+			T.equal(desktop.textScale, 1.5, "a desktop has room for the largest text")
+			local row = desktop.partyRows[1]
+			T.truthy(row.h >= 56 * 1.5 - 1, `rows grow ({row.h})`)
+		end
+	)
 
 	-- ALL11 phone test: on a Galaxy A06 card names broke mid-word and health/status text was clipped.
 	for _, screen in SCREENS do

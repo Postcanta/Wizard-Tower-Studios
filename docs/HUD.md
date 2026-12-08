@@ -28,6 +28,11 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
   - Cards stay locked while a round plays.
   - The server adds the playing time to the planning timer and the rematch window, so nobody loses time watching (`EffectPlan.playbackSeconds`, at most 20 seconds a batch).
 - Text: at least 14 px on phones, Parchment on Slate panels (contrast is tested in A00).
+- **Accessibility (P8d):**
+  - Roblox's **Text Size** setting (`GuiService.PreferredTextSize`) gives the battle HUD more room: rows, top bar, hint, chips and the details panel grow by `HudLayout.TextScales` (our estimates: 1, 1.15, 1.3, 1.5), as far as the screen allows. The side panels must stay above the hand and the hint at least 240 px wide, so at the largest setting: 705x338 gets 1.05, 667x375 1.1, 844x390 1.3, tablets and desktops 1.5. Shrink-to-fit labels (top bar, hint, details text) may grow to the same factor, never below 14 px.
+  - Roblox's **Background Transparency** setting (`PreferredTransparency`) makes the rows, top bar, details, log and banner more solid.
+  - Not by color alone: valid targets show "▸" before the name as well as the gold outline; cards on bigger screens start with their school's name; chips and telegraphs ("⚠") are words.
+  - Every text color on the background it's drawn on is at least 4.5:1 (Art.spec). Enemy names use EnemyLight; Enemy was 2.4:1 on the rows.
 - Nothing in the HUD decides outcomes: it only shows server snapshots and sends `ClientRequest`s.
 
 ## Manual test cases (run in Studio's device emulator, then on a real phone)
@@ -50,6 +55,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H16 | Desktop | Hover each row, then put several statuses on one enemy (burn, mark, weaken, telegraph) | Chips appear in order with the telegraph first; extras fold into "+N"; hovering shows the details panel with a sentence for every chip and team-up hints for burns (P8b) |
 | H17 | Phone 705x338 | With shield and Momentum, then hold your row | Your row shows "Energy N" on the name line and short chips ("Shield 120", "Mom 2"); holding shows your details over the screen; letting go doesn't target you (P8b) |
 | H18 | Any | Play a few rounds, tap the top bar, scroll, tap Close; then win and lose a fight | The full log opens with every line, newest at the bottom, and closes; the banner shows the rounds and each player's numbers, and Rematch / Leave sit under them (P8c) |
+| H19 | Desktop, then phone | In Roblox Settings set Text Size to Largest and Background Transparency to opaque | Rows, top bar, hint and details grow (desktop by half); no text clipped or overlapping; panels go solid (P8d) |
 | H15 | Phone | Hold a card for half a second, then let go; then tap it | Held: its details cover the screen above the hand and nothing is selected; let go: they close; a tap selects as before and shows no panel, so targets stay visible (P8a) |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 

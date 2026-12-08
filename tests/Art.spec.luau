@@ -45,6 +45,29 @@ return function(T)
 		end
 	end)
 
+	-- P8d: every text color the battle HUD draws, on the background it draws it on (BattleHud, StatusChips).
+	T.test("P8d: battle HUD text pairs are readable (WCAG AA 4.5:1)", function()
+		local pairs_ = {
+			{ "Parchment", "Slate" }, -- row names and health
+			{ "EnemyLight", "Slate" }, -- enemy row names
+			{ "Parchment", "SlateLight" }, -- status chips
+			{ "Parchment", "Night" }, -- top bar, details, log, banner summary
+			{ "Mist", "Night" }, -- details header line
+			{ "Gold", "Night" }, -- titles, urgent timer, banner title
+			{ "EnemyLight", "Night" }, -- enemy details title
+			{ "Night", "Gold" }, -- cost badges, Pass, Rematch
+			{ "Night", "Parchment" }, -- card names
+			{ "Slate", "Parchment" }, -- card text
+		}
+		for _, school in Palette.Schools do
+			table.insert(pairs_, { school.glow, "Night" }) -- card details titles
+		end
+		for _, pair in pairs_ do
+			local ratio = contrast(Palette.Hex[pair[1]], Palette.Hex[pair[2]])
+			T.truthy(ratio >= 4.5, `{pair[1]} on {pair[2]}: {ratio}`)
+		end
+	end)
+
 	T.test("school colors stand out from the arena stone (3:1)", function()
 		for school, pair in Palette.Schools do
 			local ratio = contrast(Palette.Hex[pair.main], Palette.Hex.Slate)
