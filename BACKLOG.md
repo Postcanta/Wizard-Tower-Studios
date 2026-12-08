@@ -114,7 +114,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | G41 | Regeneration with Kindled Heart (Ember, 2 energy: an ally heals 80 at the end of each round for 3 rounds) | G | Merged (5da6cee, Wizards v56) |
 | G42 | Initiative and action-priority modifiers. Nothing to act on yet: players always act before enemies | G | Parked until P9 (enemy initiative and telegraphs) |
 | G43 | Interrupt with Thunderclap (Tempest, 3 energy: 40-50, the enemy's next spell this round fizzles; shares the freeze rest). Evasion and redirect still to do | G | Merged (c682942, Wizards v57) |
-| G44 | resurrection; each with its first spell | G | Planned |
+| G44 | Resurrection with Phoenix Rite (Ember, 4 energy: a fallen teammate back with 30% health, once per ally per battle) | G | Done (branch g/G44-revive) |
 | P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
 | P5-P6 | Verdant (Life) and Zephyr (Air) schools | G, A, U | Planned |
