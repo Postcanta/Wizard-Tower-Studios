@@ -82,10 +82,26 @@ end
 -- G29: freezes `target` for next round, unless it is already frozen or resting from a freeze. Returns whether it took.
 function CombatRules.freeze(battle: Battle, target: Participant): boolean
 	local next = battle.round + 1
-	if target.frozenRound and next <= target.frozenRound + BattleRules.FreezeResistRounds then
+	if CombatRules.resting(target, next) then
 		return false
 	end
 	target.frozenRound = next
+	return true
+end
+
+-- G43: whether `target` is still resting from its last lost action (a freeze or an interrupt) in `round`.
+function CombatRules.resting(target: Participant, round: number): boolean
+	local last = math.max(target.frozenRound or -math.huge, target.interruptRound or -math.huge)
+	return round <= last + BattleRules.FreezeResistRounds
+end
+
+-- G43: the target's next action this round fizzles, unless it is resting from a freeze or interrupt. Returns whether
+-- it took.
+function CombatRules.interrupt(battle: Battle, target: Participant): boolean
+	if CombatRules.resting(target, battle.round) then
+		return false
+	end
+	target.interruptRound = battle.round
 	return true
 end
 
@@ -199,6 +215,11 @@ function CombatRules.new(): Battle.Rules
 			end
 			caster.frozenShown = battle.round
 			return { { kind = "StatusTick", targetId = caster.id, status = "Freeze", amount = 0 } }
+		end
+		-- G43: interrupted this round: this one action fizzles (the card and energy stay); later ones go ahead.
+		if caster.interruptRound == battle.round and caster.interruptShown ~= battle.round then
+			caster.interruptShown = battle.round
+			return { { kind = "StatusTick", targetId = caster.id, status = "Interrupt", amount = 0 } }
 		end
 
 		-- Targets, re-checked now: someone may have fallen earlier this round.
@@ -360,6 +381,15 @@ function CombatRules.new(): Battle.Rules
 					target.shield = 0
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Interrupt" then
+					local took = CombatRules.interrupt(battle, target)
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = "Interrupt",
+						amount = 0,
+						turns = if took then 1 else 0,
+					})
 				elseif effect.kind == "Regen" then
 					-- G41: one at a time; a new one replaces the current one only if it would heal more in all.
 					local current = target.regen

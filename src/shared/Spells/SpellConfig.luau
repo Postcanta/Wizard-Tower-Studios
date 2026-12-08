@@ -19,6 +19,7 @@ export type Effect =
 	| { kind: "Reflect", amount: number } -- G38: sends BattleRules.ReflectPercent of each spell hit back, up to `amount` in all
 	| { kind: "Energy", amount: number } -- G39: the target gains this much energy now (up to its max)
 	| { kind: "Regen", healPerTurn: number, turns: number } -- G41: heals at the end of each round for `turns` rounds
+	| { kind: "Interrupt" } -- G43: the target's next action this round fizzles (shares the freeze rest rule)
 
 export type Spell = {
 	id: string,
@@ -234,6 +235,16 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "SingleAlly",
 		effects = { { kind = "Regen", healPerTurn = 80, turns = 3 } },
+	},
+	-- G43: interrupt (Tempest disruption: enemies act after players, so it lands before their spell).
+	{
+		id = "tempest_thunderclap",
+		school = "Tempest",
+		displayName = "Thunderclap",
+		description = "A deafening crack deals 40-50 damage and stuns an enemy: its next spell this round fizzles.",
+		cost = 3,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 40, max = 50 }, { kind = "Interrupt" } },
 	},
 }
 

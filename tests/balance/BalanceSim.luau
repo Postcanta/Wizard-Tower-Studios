@@ -106,6 +106,9 @@ local function botRequest(battle: Battle, p: Participant): any
 		end
 		local damage = EnemyAI.averageDamage(spell)
 		local total = if spell.targeting == "AllEnemies" then damage * #foes else damage
+		if effectOf(spell, "Interrupt") and not CombatRules.resting(target, battle.round) then
+			total += ENEMY_TURN -- G43: its next spell this round fizzles
+		end
 		if effectOf(spell, "Freeze") and not (target.frozenRound and target.frozenRound >= battle.round) then
 			total += ENEMY_TURN
 		end

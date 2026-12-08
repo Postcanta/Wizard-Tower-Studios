@@ -61,6 +61,9 @@ BattleRules.Energy = table.freeze({
 --     strengths (the burns already had them). Burn ticks and Glacier spells that deal no damage don't set it off.
 --   Regen (G41): heals at the end of each round, after burns, up to max health; one at a time (a new one replaces it
 --     only if it heals more in all). Paused while a player is away; a fallen participant isn't healed (or targeted).
+--   Interrupt (G43): the target's next action this round fizzles (card and energy stay); only one per round. Enemies act
+--     after players, so it lands first. Freezes and interrupts share one rest: after either costs it an action, it
+--     can't lose another to either for FreezeResistRounds rounds, so two players can't keep an enemy from acting.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.

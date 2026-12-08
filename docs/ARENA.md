@@ -41,6 +41,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
   - **Storm Charge (G39, energy):** a small bolt of lightning strikes the ally, then violet sparks spiral in from a wide ring and vanish into them with a flash. Nothing plays if they were already full.
   - **Thermal Shatter (G40, reaction):** when a Glacier hit lands on a burning target, an ice shell closes over the flames, then bursts: shards fly out, embers scatter, steam rises, and the shatter damage lands as an impact.
   - **Kindled Heart (G41, regeneration):** an ember drifts to the ally, then a ring of warm light rises and closes into a glow at their chest. While it lasts, the glow pulses and a few green-gold motes drift up. Each round's heal plays the usual green heal column.
+  - **Thunderclap (G43, interrupt):** lightning cracks down on the enemy, then violet sparks circle its head (grey and brief if it shrugs off the stun). When its spell fizzles, a puff of violet smoke and dying sparks rise from it.
 - Statuses stay on whoever has them until they run out:
   - Shield: a bubble. Burn: flames.
   - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.

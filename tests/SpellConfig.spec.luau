@@ -22,9 +22,9 @@ end
 
 return function(T)
 	T.test(
-		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one",
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one",
 		function()
-			T.equal(#SpellConfig.All, 21, "spell count")
+			T.equal(#SpellConfig.All, 22, "spell count")
 			T.equal(
 				table.concat(BattleRules.Player.PrototypeSpells, ","),
 				table.concat(CombatFixtures.SpellIds, ","),
@@ -83,7 +83,11 @@ return function(T)
 			-- so their damage is light on purpose.
 			local controls = false
 			for _, effect in spell.effects do
-				controls = controls or effect.kind == "Freeze" or effect.kind == "Dispel" or effect.kind == "Trap" -- G35, G36
+				controls = controls
+					or effect.kind == "Freeze"
+					or effect.kind == "Dispel"
+					or effect.kind == "Trap"
+					or effect.kind == "Interrupt" -- G35, G36, G43
 			end
 			if perEnergy > 0 and not controls then
 				-- Against one target. Spells that hit every enemy may sit lower: they pay off against packs (G24, G27).
