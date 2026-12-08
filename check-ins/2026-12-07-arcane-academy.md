@@ -438,6 +438,13 @@ the place. The game's Studio place is **Wizards**.
   - **Checked:** the client loads in play mode with no errors from our scripts. The only errors were from a Building Tools plugin in Studio.
   - **Not seen yet:** in a real fight.
 
+- **Combat directive V2 started (P0/P1).** Tasks are in the backlog. The plan's A30 is A32 here, because A30 was already used.
+  - **G30/G32, balance baseline** (branch g/G30-balance-baseline): a seeded matrix of every solo school and two-player pair against both enemies, at level 1 and level 10. It runs in about 8 seconds and is recorded in `docs/BALANCE.md`.
+  - **G31, two-player Ember** (branch g/G31-ember-pairs): Flame Serpent now hits for 120-140 and burns 70 for 2 rounds. Ember solo went from 58% to 70%, and Ember + Ember from 72% to 83%.
+  - **T30, round flow** (branch t/T30-round-flow): an automated test plays seeded battles from server to screen. It checks that the effects add up to the server's numbers, that timers wait, that freezes don't chain, and that cards lock during playback.
+  - **G33 blocked:** enemies cast four player spells, so tuning Tempest or Glacier moves enemy damage too. Needs your pick.
+  - None of these are merged yet.
+
 ## Waiting on a person
 - Later: rename the quests, characters and items (kept for now at your request).
 - Pick or upload sounds for casting, hits, shield breaks and arena ambience (how: `docs/SOUNDS.md`).
