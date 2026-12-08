@@ -3,6 +3,7 @@ local Battle = require("@game/ServerScriptService/Server/Combat/Battle")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
 local Deck = require("@game/ServerScriptService/Server/Gameplay/Deck")
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local EnemyAI = require("@game/ServerScriptService/Server/Gameplay/EnemyAI")
 
 type Battle = Battle.Battle
@@ -99,6 +100,7 @@ local function quietEnemy(h: Harness)
 	table.clear(enemy.hand)
 	table.clear(enemy.deck)
 	table.clear(enemy.discard)
+	table.clear(enemy.actions) -- P9: it planned when the round started
 end
 
 return function(T)
@@ -361,6 +363,7 @@ return function(T)
 		q1.health = 1
 		foe.hand = { { cardId = "kill", spellId = "ember_cinder_bolt" } }
 		foe.energy = 1
+		foe.actions = g.battle.rules.chooseEnemyActions(g.battle, foe) -- P9: enemies plan when planning starts
 		g.now += 1
 		Battle.submit(g.battle, "P1", { kind = "Pass", battleId = "b1", round = g.battle.round })
 		T.equal(g.battle.outcome, "Defeat", "no one here is standing")
@@ -493,6 +496,7 @@ return function(T)
 			{ cardId = "b1c", spellId = "ember_cinder_bolt" },
 			{ cardId = "b2c", spellId = "ember_cinder_bolt" },
 		}
+		e.actions = h.battle.rules.chooseEnemyActions(h.battle, e) -- P9: enemies plan when planning starts
 		p1.energy = 3
 		h.now += 1
 		T.equal(castSpell(h, "P1", "glacier_rime_shackle", "E1"), nil)
@@ -1289,4 +1293,123 @@ return function(T)
 		T.equal(p1.charm, 20)
 		T.equal(p2.charm, 20)
 	end)
+
+	-- P9: telegraphs, charged attacks and the (switched-off) initiative order.
+	local function slamReady(h: Harness): Participant
+		local e = get(h, "E1")
+		e.hand = { { cardId = "slam", spellId = "enemy_hollow_slam" } }
+		e.energy = 3
+		e.actions = h.battle.rules.chooseEnemyActions(h.battle, e)
+		return e
+	end
+	local function enemyRow(h: Harness): any
+		for _, row in Battle.snapshot(h.battle).participants do
+			if row.id == "E1" then
+				return row
+			end
+		end
+		return nil
+	end
+	local function pass(h: Harness, id: string)
+		h.now += 1
+		Battle.submit(h.battle, id, { kind = "Pass", battleId = "b1", round = h.battle.round })
+	end
+
+	T.test("P9: enemies plan when planning starts, the snapshot shows it, and that is what they cast", function()
+		local h = start(1)
+		local row = enemyRow(h)
+		T.truthy(row.intents and #row.intents == 1, "one telegraphed action (solo)")
+		local intent = row.intents[1]
+		T.truthy(SpellConfig.ById[intent.spellId] and intent.targetId == "P1", "a spell at the player")
+		pass(h, "P1")
+		local cast = find(resolveEvents(h), "SpellCast")
+		T.truthy(cast and cast.casterId == "E1" and cast.spellId == intent.spellId, "the telegraphed spell")
+		T.equal(Battle.snapshot(h.battle).participants[1].intents, nil, "players have no telegraph")
+	end)
+
+	T.test("P9: a charged attack is paid and telegraphed, then lands a round later", function()
+		local h = start(1)
+		local p1 = get(h, "P1")
+		local e = slamReady(h)
+		T.equal(enemyRow(h).intents[1].spellId, "enemy_hollow_slam", "telegraphed")
+		pass(h, "P1")
+		local started = find(resolveEvents(h), "ChargeStarted")
+		T.truthy(started and started.landsRound == 2 and started.targetId == "P1", "winding up")
+		T.equal(find(resolveEvents(h), "Damage", "P1"), nil, "nothing lands yet")
+		T.equal(e.energy, 0 + BattleRules.Energy.PerRound, "paid (plus this round's gain)")
+		local row = enemyRow(h)
+		T.truthy(row.charging and row.charging.landsRound == 2, "the HUD sees the charge")
+		T.truthy(row.intents[1].charged and row.intents[1].spellId == "enemy_hollow_slam", "it goes off this round")
+		local before = p1.health
+		pass(h, "P1")
+		local hit = find(resolveEvents(h), "Damage", "P1")
+		T.truthy(hit and hit.spellId == "enemy_hollow_slam", "it lands")
+		T.equal(before - p1.health, 300, "this test's rolls are the lowest")
+		T.equal(e.charging, nil, "spent")
+	end)
+
+	T.test("P9: an interrupt in the landing round, or a freeze before it, breaks the charge", function()
+		local h = start(1)
+		local p1 = get(h, "P1")
+		slamReady(h)
+		pass(h, "P1")
+		p1.energy = 5
+		T.equal(castSpell(h, "P1", "tempest_thunderclap", "E1"), nil)
+		local broken = find(resolveEvents(h), "ChargeBroken")
+		T.truthy(broken and broken.reason == "Interrupt" and broken.spellId == "enemy_hollow_slam", "interrupted")
+		T.equal(p1.health, p1.maxHealth, "never landed")
+
+		local g = start(1)
+		local q1 = get(g, "P1")
+		slamReady(g)
+		q1.energy = 5
+		T.equal(castSpell(g, "P1", "glacier_rime_shackle", "E1"), nil) -- players act first: frozen for round 2
+		T.truthy(find(resolveEvents(g), "ChargeStarted"), "the charge still starts")
+		pass(g, "P1")
+		local frozen = find(resolveEvents(g), "ChargeBroken")
+		T.truthy(frozen and frozen.reason == "Freeze", "frozen")
+		T.equal(q1.health, q1.maxHealth, "never landed")
+	end)
+
+	T.test(
+		"P9: initiative is off: players first; switched on, quick spells go first and ties keep that order",
+		function()
+			local Initiative = require("@game/ServerScriptService/Server/Gameplay/Initiative")
+			T.equal(BattleRules.Initiative.Enabled, false, "not live yet")
+			local h = start(2)
+			local p1, p2, e = get(h, "P1"), get(h, "P2"), get(h, "E1")
+			p1.actions = {
+				{
+					kind = "Cast",
+					battleId = "b1",
+					round = 1,
+					cardId = give(h, "P1", "ember_inferno_wyrm"),
+					targetId = "E1",
+				},
+			}
+			p2.actions = {
+				{
+					kind = "Cast",
+					battleId = "b1",
+					round = 1,
+					cardId = give(h, "P2", "glacier_crystal_barrier"),
+					targetId = "P2",
+				},
+			}
+			e.hand = { { cardId = "bolt", spellId = "enemy_cinder_bolt" } }
+			e.actions = { { kind = "Cast", battleId = "b1", round = 1, cardId = "bolt", targetId = "P1" } }
+			local function ids(entries: { any }): string
+				local list = {}
+				for _, entry in entries do
+					table.insert(list, entry.actor.id)
+				end
+				return table.concat(list, ",")
+			end
+			T.equal(ids(Initiative.order(h.battle)), "P1,P2,E1", "off: the order it always had")
+			T.equal(ids(Initiative.order(h.battle, true)), "P2,E1,P1", "on: shield, then the bolt, then the slow wyrm")
+			T.equal(Initiative.spellPriority(SpellConfig.ById.tempest_thunderclap), 1, "interrupts are quick")
+			T.equal(Initiative.spellPriority(SpellConfig.ById.enemy_hollow_slam), -1, "charged attacks are slow")
+			T.equal(Initiative.spellPriority(SpellConfig.ById.ember_cinder_bolt), 0)
+		end
+	)
 end

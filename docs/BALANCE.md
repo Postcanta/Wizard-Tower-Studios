@@ -435,3 +435,19 @@ Matrix vs P9a (1000 per row): Sentinel rows within 4 points except Ember+Verdant
 (85 → 90%) at level 1. Thornlings at level 1: Glacier 65 → 60%, Tempest 65 → 61%, Verdant 83 → 87%. Level 10 vs
 Thornlings: Verdant solo 70 → 62%, the weakest row in the matrix (Verdant has the least burst against a pack). That
 needs a look with the Sentinel phases (more Verdant damage, or packs that cleanse can answer better).
+
+## P9c: Telegraphs, charged attacks, action order
+
+Enemies choose their actions when planning starts (not when it ends) and the snapshot telegraphs them, so players
+can shield, heal, cleanse, taunt or interrupt in answer. Players still act first; nothing about resolution changed.
+Charged attacks (`Spell.charge`) are paid and telegraphed in one round and land the next as the enemy's first action;
+an interrupt in the landing round or a freeze before it breaks them. The first, Hollow Slam (3 energy, 300-340, charge
+1), is in no deck yet: the Sentinel's phases (P9d) bring it in.
+
+Action order now goes through `Initiative.order` (Battle.Rules.orderActions). With `BattleRules.Initiative.Enabled`
+false (live) it is the old order exactly. The planned scoring (spell priority: defensive spells and interrupts +1,
+offensive spells costing 4+ and charged attacks -1; plus a character modifier and Zephyr's status modifiers later) is
+tested but not used in play; it gets its own prototype and balance pass before it goes live.
+
+Matrix (seed 1234, 1000 per row) vs P9b: identical in every row. The AI's dice rolls happen in the same sequence
+(bots roll nothing while planning), and its targets never depended on what players chose that round.

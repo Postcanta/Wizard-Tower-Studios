@@ -101,6 +101,18 @@ BattleRules.ThermalShatterPercent = ReactionConfig.ById.ThermalShatter.percent -
 -- gives none), up to Max. Spells with `empower` spend them all.
 BattleRules.Vitality = table.freeze({ Max = 3, HealPerCharge = 60 })
 
+-- P9: telegraphs and charged attacks.
+--   Telegraphs: enemies choose this round's actions when planning starts, and the snapshot shows them (spell and
+--     target) while players plan. A target can still change when the spell lands (the target fell, or a taunt).
+--   Charged attacks (Spell.charge): cast like any spell (paid, telegraphed, card spent) but they only wind up; they go
+--     off `charge` rounds later as that enemy's first action, at the target they were aimed at (re-checked then). A
+--     freeze or interrupt that would cost the enemy that action breaks the charge instead, and the spell is lost.
+--     Players act first, so an interrupt in the landing round (or a freeze the round before) is always in time.
+-- Initiative (P9, OFF): the planned order rules, prototyped in Initiative and switched on only once telegraphs and
+-- the boss phases are stable. Quick: priority of defensive spells and interrupts. Slow: priority of offensive spells
+-- costing SlowCost or more and of charged attacks.
+BattleRules.Initiative = table.freeze({ Enabled = false, Quick = 1, Slow = -1, SlowCost = 4 })
+
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
 BattleRules.ShieldCap = 300

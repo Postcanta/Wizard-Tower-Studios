@@ -69,6 +69,9 @@ export type RowView = {
 	bondTurns: number, -- P5: rounds a Life Bond holds on it, 0 = none
 	vitality: number, -- P5: Verdant charges, 0 = none
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
+	-- P9: enemies: what it will do this round (telegraphs) or a charge winding up, e.g. "Next: Frost Lance at you"
+	intent: string?,
+	intentDanger: boolean, -- P9: a charged attack goes off this round (the HUD can make it stand out)
 	energy: number,
 	ready: boolean,
 	connected: boolean,
@@ -274,6 +277,12 @@ function BattleState.applyHand(state: State, hand: PrivateHandSnapshot, now: num
 	end
 end
 
+-- P9: a name as the object of a sentence ("at you").
+local function targetName(state: State, id: string?): string
+	local name = nameOf(state, id)
+	return if name == "You" then "you" else name
+end
+
 local function possessive(name: string): string
 	return if name == "You" then "Your" else `{name}'s`
 end
@@ -351,6 +360,12 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} energy is already full`
 		end
 		return `{who} gained {e.amount} energy`
+	elseif e.kind == "ChargeStarted" then
+		-- P9
+		return `{nameOf(state, e.casterId)} winds up {spellName(e.spellId)} at {targetName(state, e.targetId)}`
+	elseif e.kind == "ChargeBroken" then
+		local how = if e.reason == "Freeze" then "frozen" else "interrupted"
+		return `{possessive(nameOf(state, e.casterId))} {spellName(e.spellId)} is broken ({how})` -- P9
 	elseif e.kind == "Cleansed" then
 		-- P9
 		local who = nameOf(state, e.targetId)
@@ -765,6 +780,26 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		end
 		table.sort(weakTo)
 	end
+	-- P9: telegraphs. A charged attack landing this round comes first; then the rest of the plan; else a charge
+	-- still winding up.
+	local intentParts = {}
+	local danger = false
+	for _, telegraph in p.intents or {} do
+		local who = targetName(state, telegraph.targetId)
+		local spell = SpellConfig.ById[telegraph.spellId]
+		if telegraph.charged then
+			danger = true
+			table.insert(intentParts, 1, `{spellName(telegraph.spellId)} lands on {who} this round!`)
+		elseif spell and spell.charge then
+			table.insert(intentParts, `winds up {spellName(telegraph.spellId)} at {who}`)
+		else
+			table.insert(intentParts, `{spellName(telegraph.spellId)} at {who}`)
+		end
+	end
+	local intent: string? = if #intentParts > 0 then "Next: " .. table.concat(intentParts, ", ") else nil
+	if not intent and p.charging and p.health > 0 then
+		intent = `Charging {spellName(p.charging.spellId)} at {targetName(state, p.charging.targetId)}`
+	end
 	return {
 		id = p.id,
 		name = if p.id == state.myId then `{p.displayName} (you)` else p.displayName,
@@ -785,6 +820,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		bondTurns = bondTurns,
 		vitality = vitality,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
+		intent = intent,
+		intentDanger = danger,
 		energy = p.energy,
 		ready = p.hasActed,
 		connected = p.connected,

@@ -436,6 +436,9 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.weakTo then
 		table.insert(parts, `Weak to {data.weakTo}`)
 	end
+	if data.intent then
+		table.insert(parts, 1, (if data.intentDanger then "⚠ " else "") .. data.intent) -- P9: telegraph first
+	end
 	row.status.Text = table.concat(parts, "  ·  ")
 	row.stroke.Enabled = data.targetable
 	row.button.BackgroundTransparency = if data.defeated then 0.6 else 0.1

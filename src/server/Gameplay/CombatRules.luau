@@ -8,6 +8,7 @@ local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local Deck = require("./Deck")
 local EnemyAI = require("./EnemyAI")
+local Initiative = require("./Initiative")
 local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
 local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
@@ -223,6 +224,9 @@ function CombatRules.new(): Battle.Rules
 		return nil
 	end
 
+	-- Lands a spell: picks its targets now, pays (`pay`, nil for a released charge, already paid) and applies its effects.
+	local land: (Battle, Participant, SpellConfig.Spell, string, (() -> ())?) -> { PresentationEvent }
+
 	local function resolveCast(battle: Battle, caster: Participant, intent: CastIntent): { PresentationEvent }
 		local index = Deck.findInHand(caster, intent.cardId)
 		if not index then
@@ -246,6 +250,59 @@ function CombatRules.new(): Battle.Rules
 			return { { kind = "StatusTick", targetId = caster.id, status = "Interrupt", amount = 0 } }
 		end
 
+		-- P9: a charged spell is paid now and only winds up; it lands when released (resolveRelease), `charge` rounds on.
+		if spell.charge then
+			caster.energy -= spell.cost
+			Deck.discardFromHand(caster, intent.cardId)
+			caster.charging = { spellId = spell.id, targetId = intent.targetId, round = battle.round + spell.charge }
+			return {
+				{
+					kind = "ChargeStarted",
+					casterId = caster.id,
+					spellId = spell.id,
+					targetId = intent.targetId,
+					landsRound = battle.round + spell.charge,
+				},
+			}
+		end
+		return land(battle, caster, spell, intent.targetId, function()
+			caster.energy -= spell.cost
+			Deck.discardFromHand(caster, intent.cardId)
+		end)
+	end
+
+	-- P9: a charge winding up this round goes off: unless a freeze or interrupt breaks it first (then it is lost).
+	local function resolveRelease(battle: Battle, caster: Participant): { PresentationEvent }
+		local charging = caster.charging
+		if not charging then
+			return {}
+		end
+		caster.charging = nil
+		local spell = SpellConfig.ById[charging.spellId]
+		local frozen = caster.frozenRound == battle.round
+		local interrupted = caster.interruptRound == battle.round and caster.interruptShown ~= battle.round
+		if frozen or interrupted then
+			if interrupted then
+				caster.interruptShown = battle.round
+			else
+				caster.frozenShown = battle.round
+			end
+			return {
+				{
+					kind = "ChargeBroken",
+					casterId = caster.id,
+					spellId = charging.spellId,
+					reason = if frozen then "Freeze" else "Interrupt",
+				},
+			}
+		end
+		if not spell then
+			return {}
+		end
+		return land(battle, caster, spell, charging.targetId, nil)
+	end
+
+	function land(battle: Battle, caster: Participant, spell: SpellConfig.Spell, targetId: string, pay: (() -> ())?)
 		-- Targets, re-checked now: someone may have fallen earlier this round.
 		local targets: { Participant } = {}
 		if spell.targeting == "AllEnemies" then
@@ -253,7 +310,7 @@ function CombatRules.new(): Battle.Rules
 		elseif spell.targeting == "AllAllies" then
 			targets = Battle.targetable(battle, caster.team) -- the caster and every ally still in the fight (G27)
 		else
-			local target = Battle.participant(battle, intent.targetId)
+			local target = Battle.participant(battle, targetId)
 			if not isValidTarget(spell, caster, target) then
 				if spell.targeting == "FallenAlly" then
 					-- G44: whoever it was for is back or gone; another fallen ally, or nothing (and nothing is paid).
@@ -286,8 +343,9 @@ function CombatRules.new(): Battle.Rules
 			return {}
 		end
 
-		caster.energy -= spell.cost
-		Deck.discardFromHand(caster, intent.cardId)
+		if pay then
+			pay()
+		end
 
 		local events: { PresentationEvent } = {
 			{ kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = targets[1].id },
@@ -729,6 +787,8 @@ function CombatRules.new(): Battle.Rules
 		checkCast = checkCast,
 		chooseEnemyActions = chooseEnemyActions,
 		resolveCast = resolveCast,
+		resolveRelease = resolveRelease, -- P9
+		orderActions = Initiative.order, -- P9: player-first until initiative is switched on
 		endRound = endRound,
 		cardCost = cardCost,
 	}

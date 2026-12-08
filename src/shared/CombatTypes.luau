@@ -88,6 +88,9 @@ export type StatusEffect = {
 }
 
 -- Server -> all participants. Public information only.
+-- P9: an enemy action shown ahead of time. `charged`: a charged spell going off this round (planned rounds ago).
+export type Telegraph = { spellId: SpellId, targetId: ParticipantId, charged: boolean? }
+
 export type ParticipantPublic = {
 	id: ParticipantId,
 	kind: ParticipantKind,
@@ -105,6 +108,11 @@ export type ParticipantPublic = {
 	hasActed: boolean, -- planning only: whether an action was accepted this round
 	connected: boolean,
 	revived: boolean?, -- G44: already brought back once this battle (can't be again)
+	-- P9: enemies during Planning: what they will do this round, in order (their targets can still change if the
+	-- target falls or a taunt draws the attack). nil otherwise.
+	intents: { Telegraph }?,
+	-- P9: a charged spell winding up and the round it lands (shown until it goes off or breaks).
+	charging: { spellId: SpellId, targetId: ParticipantId, landsRound: number }?,
 }
 
 export type BattleSnapshot = {
@@ -163,6 +171,10 @@ export type PresentationEvent =
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
 	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.
 	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
+	-- P9: a charged spell was paid and winds up; it lands in `landsRound` (as a SpellCast then) unless broken first.
+	| { kind: "ChargeStarted", casterId: ParticipantId, spellId: SpellId, targetId: ParticipantId, landsRound: number }
+	-- P9: a freeze or an interrupt broke the charge before it went off; the spell is lost.
+	| { kind: "ChargeBroken", casterId: ParticipantId, spellId: SpellId, reason: "Freeze" | "Interrupt" }
 	-- P9: a cleanse removed `burns` burns, `weakness` percent of weakness and (`freeze`) a freeze still to come.
 	| {
 		kind: "Cleansed",

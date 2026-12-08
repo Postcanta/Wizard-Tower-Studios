@@ -10,12 +10,11 @@
 -- It plans every action up front, spending energy and cards in its head, so it never plans what it can't pay for.
 
 local Battle = require("../Combat/Battle")
-local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
 type Participant = Battle.Participant
-type ActionIntent = CombatTypes.ActionIntent
+type ServerAction = Battle.ServerAction
 
 local EnemyAI = {}
 
@@ -91,13 +90,18 @@ local function pickTarget(
 end
 
 -- Returns up to `actions` intents for this round.
-function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { ActionIntent }
+function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { ServerAction }
 	local energy = enemy.energy
 	local shielded = enemy.shield > 0
 	local used: { [string]: boolean } = {}
-	local plan: { ActionIntent } = {}
+	local plan: { ServerAction } = {}
 	local planned: { [string]: number } = {} -- P9: damage already aimed at each player this round
 
+	-- P9: a charged spell due this round goes off first, as one of its actions.
+	if enemy.charging and enemy.charging.round <= battle.round and actions > 0 then
+		table.insert(plan, { kind = "Release", battleId = battle.id, round = battle.round })
+		actions -= 1
+	end
 	for _ = 1, actions do
 		local players = Battle.targetable(battle, "Players") -- never a disconnected player
 		if #players == 0 then
@@ -107,7 +111,8 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Ac
 		local bestCard: Battle.Card?, bestValue = nil, 0
 		for _, card in enemy.hand do
 			local spell = SpellConfig.ById[card.spellId]
-			if not used[card.cardId] and spell and spell.cost <= energy then
+			-- P9: one charge at a time.
+			if not used[card.cardId] and spell and spell.cost <= energy and not (spell.charge and enemy.charging) then
 				local value = EnemyAI.averageDamage(spell)
 				for _, effect in spell.effects do
 					if effect.kind == "Weaken" then

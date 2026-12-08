@@ -19,6 +19,12 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 
 type ActionIntent = CombatTypes.ActionIntent
+-- P9: what a participant does this round, server side: a client intent, or an enemy releasing a charged spell (never
+-- sent by clients; CombatValidation only accepts Cast and Pass).
+export type ReleaseAction = { kind: "Release", battleId: string, round: number }
+export type ServerAction = ActionIntent | ReleaseAction
+-- P9: a charged spell winding up: paid and telegraphed, it lands in `round` (CombatRules.resolveRelease).
+export type Charging = { spellId: string, targetId: string, round: number }
 type CastIntent = CombatTypes.CastIntent
 type ClientRequest = CombatTypes.ClientRequest
 type RejectReason = CombatTypes.RejectReason
@@ -72,7 +78,9 @@ export type Participant = {
 	connected: boolean,
 	defeated: boolean, -- Defeated event already sent
 	revived: boolean, -- G44: brought back once this battle (never again)
-	actions: { ActionIntent }, -- accepted this round (players: at most one)
+	actions: { ServerAction }, -- accepted this round (players: at most one); enemies: planned at the round's start (P9)
+	charging: Charging?, -- P9: a charged spell winding up (enemies); nil: none
+	initiative: number?, -- P9: character initiative modifier (Initiative; unused while initiative is off)
 	requestTimes: { number },
 	wantsRematch: boolean,
 	loadout: Loadout?, -- players: what they bring from their profile (T20)
@@ -87,7 +95,12 @@ export type Rules = {
 	-- Can this caster cast this card at this target right now? nil = yes.
 	checkCast: (battle: Battle, caster: Participant, intent: CastIntent) -> RejectReason?,
 	-- Enemy AI: the enemy's actions for this round, in order.
-	chooseEnemyActions: (battle: Battle, enemy: Participant) -> { ActionIntent },
+	chooseEnemyActions: (battle: Battle, enemy: Participant) -> { ServerAction },
+	-- P9: an enemy's charged spell goes off (or is broken). Optional: rules without charges leave it out.
+	resolveRelease: ((battle: Battle, caster: Participant) -> { PresentationEvent })?,
+	-- P9: the order actions resolve in this round. Optional: without it, each participant in turn order (players
+	-- first), each one's actions in order. Must be deterministic.
+	orderActions: ((battle: Battle) -> { { actor: Participant, action: ServerAction } })?,
 	-- Apply one cast (pay energy, move the card, apply effects). Must cope with a target defeated earlier this
 	-- round (retarget or skip).
 	resolveCast: (battle: Battle, caster: Participant, intent: CastIntent) -> { PresentationEvent },
@@ -307,6 +320,23 @@ local function nextSeq(battle: Battle): number
 	return battle.seq
 end
 
+-- P9: an enemy's planned actions as the players see them (passes are left out).
+local function telegraphs(p: Participant): { CombatTypes.Telegraph }
+	local result: { CombatTypes.Telegraph } = {}
+	for _, action in p.actions do
+		if action.kind == "Cast" then
+			for _, card in p.hand do
+				if card.cardId == action.cardId then
+					table.insert(result, { spellId = card.spellId, targetId = action.targetId })
+				end
+			end
+		elseif action.kind == "Release" and p.charging then
+			table.insert(result, { spellId = p.charging.spellId, targetId = p.charging.targetId, charged = true })
+		end
+	end
+	return result
+end
+
 function Battle.snapshot(battle: Battle): BattleSnapshot
 	local participants = {}
 	for _, p in battle.order do
@@ -365,6 +395,10 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			hasActed = battle.phase == "Planning" and p.kind == "Player" and #p.actions > 0,
 			revived = if p.revived then true else nil, -- G44
 			connected = p.connected,
+			intents = if p.kind == "Enemy" and battle.phase == "Planning" then telegraphs(p) else nil, -- P9
+			charging = if p.charging
+				then { spellId = p.charging.spellId, targetId = p.charging.targetId, landsRound = p.charging.round }
+				else nil,
 		})
 	end
 	return {
@@ -482,6 +516,12 @@ local function startPlanning(battle: Battle, shownBefore: number?)
 	local phaseChanged = { kind = "PhaseChanged", phase = "Planning", round = battle.round, deadline = 0 }
 	local events: { PresentationEvent } = { phaseChanged :: PresentationEvent }
 	append(events, battle.rules.startRound(battle))
+	-- P9: enemies commit to this round's actions now, so the snapshot can telegraph them while players plan.
+	for _, p in battle.order do
+		if p.kind == "Enemy" and p.health > 0 then
+			p.actions = battle.rules.chooseEnemyActions(battle, p)
+		end
+	end
 	-- The timer starts once clients have shown the last round and this round's start (burns, U23).
 	-- P5: a round can resolve while clients still show the one before (everyone acted at once), so that backlog counts too.
 	local backlog = math.max(0, (battle.shownUntil or 0) - battle.clock())
@@ -513,12 +553,23 @@ local function finish(battle: Battle, outcome: Outcome, events: { PresentationEv
 	end
 end
 
+-- The order without initiative: each participant in turn order (players, then enemies), each one's actions in order.
+function Battle.defaultOrder(battle: Battle): { { actor: Participant, action: ServerAction } }
+	local result = {}
+	for _, actor in battle.order do
+		for _, action in actor.actions do
+			table.insert(result, { actor = actor, action = action })
+		end
+	end
+	return result
+end
+
 local function resolve(battle: Battle)
 	battle.phase = "Resolve"
 	battle.deadline = nil
 	local events: { PresentationEvent } = { { kind = "PhaseChanged", phase = "Resolve", round = battle.round } }
 
-	-- Players who never acted pass; enemies choose now, after players have locked in.
+	-- Players who never acted pass; enemies planned at the round's start (P9), or now if they somehow have nothing.
 	for _, p in battle.order do
 		if p.health > 0 and #p.actions == 0 then
 			if p.kind == "Player" then
@@ -530,13 +581,20 @@ local function resolve(battle: Battle)
 	end
 
 	local outcome: Outcome? = nil
-	for _, actor in battle.order do
-		for _, action in actor.actions do
-			if outcome or actor.health <= 0 then
-				break
-			end
+	local ordered = if battle.rules.orderActions then battle.rules.orderActions(battle) else Battle.defaultOrder(battle)
+	for _, entry in ordered do
+		local actor, action = entry.actor, entry.action
+		if outcome then
+			break
+		end
+		if actor.health > 0 then
 			if action.kind == "Pass" then
 				table.insert(events, { kind = "Passed", participantId = actor.id })
+			elseif action.kind == "Release" then
+				local release = battle.rules.resolveRelease
+				if release then
+					append(events, release(battle, actor))
+				end
 			else
 				append(events, battle.rules.resolveCast(battle, actor, action))
 			end
@@ -592,6 +650,7 @@ local function restart(battle: Battle)
 		p.regen = nil
 		p.bond = nil
 		p.vitality = 0
+		p.charging = nil -- P9
 		p.interruptRound = nil
 		p.interruptShown = nil
 		p.frozenRound = nil
