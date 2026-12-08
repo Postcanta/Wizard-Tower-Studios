@@ -68,6 +68,8 @@ ProgressionConfig.Unlocks = table.freeze({
 	tempest_static_hex = table.freeze({ own = 3, other = 5 }),
 	-- G35: dispel.
 	tempest_spellbreaker = table.freeze({ own = 5, other = 7 }),
+	-- G36: trap.
+	ember_wildfire_mark = table.freeze({ own = 5, other = 7 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

@@ -554,4 +554,28 @@ return function(T)
 		T.equal(e.shield, 0)
 		T.equal(e.charm, 0)
 	end)
+
+	T.test("G36: Wildfire Mark hits, then marks; the next spell damage from anyone is bigger once", function()
+		local h = start(1)
+		quietEnemy(h)
+		local p, e = get(h, "P1"), get(h, "E1")
+		p.energy = 5
+		local before = e.health
+		T.equal(castSpell(h, "P1", "ember_wildfire_mark", "E1"), nil)
+		T.equal(before - e.health, 30, "its own hit doesn't use the mark (listed after Damage)")
+		T.equal(e.mark, 50)
+		e.mark = 30
+		T.equal(castSpell(h, "P1", "ember_wildfire_mark", "E1"), nil)
+		T.equal(e.mark, 50, "a stronger mark replaces a weaker one, and the hit used the old one")
+		e.burns = { { damagePerTurn = 20, turnsLeft = 1 } }
+		T.equal(castSpell(h, "P1", "glacier_crystal_barrier", "P1"), nil)
+		local ticks = resolveEvents(h)
+		T.equal(e.mark, 50, "burn ticks don't set it off")
+		T.equal(find(ticks, "StatusTick", "E1").status, "Burn", "the burn ticked")
+		before = e.health
+		T.equal(castSpell(h, "P1", "glacier_frost_lance", "E1"), nil)
+		local expected = BattleRules.schoolDamage(BattleRules.Enemy, "Glacier", math.floor(160 * 1.5))
+		T.equal(before - e.health, expected, "50% more, then the Sentinel's weakness")
+		T.equal(e.mark, 0, "used up")
+	end)
 end

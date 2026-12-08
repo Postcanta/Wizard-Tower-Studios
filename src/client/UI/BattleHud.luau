@@ -415,6 +415,9 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.weakness and data.weakness > 0 then
 		table.insert(parts, `Next spell -{data.weakness}%`)
 	end
+	if data.mark and data.mark > 0 then
+		table.insert(parts, `Marked +{data.mark}%`)
+	end
 	if data.weakTo then
 		table.insert(parts, `Weak to {data.weakTo}`)
 	end

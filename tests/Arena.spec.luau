@@ -465,6 +465,7 @@ return function(T)
 		-- Lasting looks: each status shows its own, never burn flames for a charm or weakness.
 		T.equal(EffectPlan.auraKey({ kind = "Charm", amount = 40 }), "Charm")
 		T.equal(EffectPlan.auraKey({ kind = "Weakness", amount = 40 }), "Weakness")
+		T.equal(EffectPlan.auraKey({ kind = "Mark", amount = 50 }), "Mark", "G36")
 		T.equal(EffectPlan.auraKey({ kind = "Freeze", amount = 0, turnsLeft = 1 }), "Freeze")
 		T.equal(EffectPlan.auraKey({ kind = "Burn", amount = 20, turnsLeft = 2 }), "VfxBurn")
 		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 60 }), "VfxGlacierShield")
