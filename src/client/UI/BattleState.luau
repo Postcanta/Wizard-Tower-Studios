@@ -65,6 +65,8 @@ export type RowView = {
 	taunting: boolean, -- G37: enemies must aim single-target spells at it
 	reflect: number, -- G38: damage it can still send back, 0 = none
 	regenTurns: number, -- G41: rounds of healing left, 0 = none
+	bondTurns: number, -- P5: rounds a Life Bond holds on it, 0 = none
+	vitality: number, -- P5: Verdant charges, 0 = none
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	energy: number,
 	ready: boolean,
@@ -310,6 +312,10 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 				else `{who} is stunned: its next spell this round fizzles` -- G43
 		elseif e.status == "Regen" then
 			return `{who} {if who == "You" then "glow" else "glows"} warmly: {e.amount} healing a round for {e.turns} rounds` -- G41
+		elseif e.status == "Bond" then
+			return `{possessive(who)} life is bound to an ally: {e.amount}% of the spell damage on it is shared for {e.turns} rounds` -- P5
+		elseif e.status == "Vitality" then
+			return `{who} {if who == "You" then "have" else "has"} {e.amount} Vitality` -- P5
 		elseif e.status == "Reflect" then
 			return `{who} {if who == "You" then "are" else "is"} warded by mirror ice (reflects up to {e.amount})`
 		end
@@ -320,6 +326,11 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} spell fizzles` -- G43
 	elseif e.kind == "StatusTick" and e.status == "Reflect" then
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
+	elseif e.kind == "StatusTick" and e.status == "Bond" then
+		return `Life Bond shares {e.amount} of {possessive(nameOf(state, e.targetId))} damage` -- P5
+	elseif e.kind == "StatusTick" and e.status == "Vitality" then
+		local who = nameOf(state, e.targetId)
+		return `{who} {if who == "You" then "spend" else "spends"} {e.amount} Vitality` -- P5
 	elseif e.kind == "StatusTick" and e.status == "Mark" then
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
 	elseif e.kind == "Reaction" and e.reaction == "ThermalShatter" then
@@ -444,6 +455,10 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			setStatus(p, "Burn", event.amount, event.turns)
 		elseif event.status == "Regen" then
 			setStatus(p, "Regen", event.amount, event.turns) -- G41
+		elseif event.status == "Bond" then
+			setStatus(p, "Bond", event.amount, event.turns) -- P5
+		elseif event.status == "Vitality" then
+			setStatus(p, "Vitality", event.amount) -- P5: the charges it has now
 		elseif event.status == "Taunt" then
 			setStatus(p, "Taunt", 0, event.turns) -- G37
 		elseif event.status == "Freeze" then
@@ -473,6 +488,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		end
 	elseif event.kind == "StatusTick" and event.status == "Reflect" and event.targetId == p.id then
 		setStatus(p, "Reflect", math.max(0, statusAmount(p, "Reflect") - event.amount)) -- G38
+	elseif event.kind == "StatusTick" and event.status == "Vitality" and event.targetId == p.id then
+		setStatus(p, "Vitality", 0) -- P5: all spent
 	elseif event.kind == "StatusTick" and event.status == "Mark" and event.targetId == p.id then
 		setStatus(p, "Mark", 0) -- G36: used up
 	elseif event.kind == "Reaction" and event.reaction == "ThermalShatter" and event.targetId == p.id then
@@ -676,6 +693,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local taunting = false
 	local reflect = 0
 	local regenTurns = 0
+	local bondTurns, vitality = 0, 0
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -695,6 +713,10 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			reflect = math.max(reflect, status.amount)
 		elseif status.kind == "Regen" then
 			regenTurns = math.max(regenTurns, status.turnsLeft or 1)
+		elseif status.kind == "Bond" then
+			bondTurns = math.max(bondTurns, status.turnsLeft or 1) -- P5
+		elseif status.kind == "Vitality" then
+			vitality = status.amount -- P5
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -725,6 +747,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		taunting = taunting,
 		reflect = reflect,
 		regenTurns = regenTurns,
+		bondTurns = bondTurns,
+		vitality = vitality,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		energy = p.energy,
 		ready = p.hasActed,

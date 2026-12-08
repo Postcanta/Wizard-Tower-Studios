@@ -86,6 +86,14 @@ ProgressionConfig.Unlocks = table.freeze({
 	-- P3: Tempest.
 	tempest_chain_surge = table.freeze({ own = 3, other = 6 }),
 	tempest_conductive_mark = table.freeze({ own = 5, other = 8 }),
+	-- P5: Verdant.
+	verdant_natures_touch = table.freeze({ own = 1, other = 5 }),
+	verdant_bloom = table.freeze({ own = 1, other = 4 }),
+	verdant_renewal = table.freeze({ own = 2, other = 6 }),
+	verdant_life_bond = table.freeze({ own = 3, other = 7 }),
+	verdant_sanctuary = table.freeze({ own = 4, other = 8 }),
+	verdant_ancient_guardian = table.freeze({ own = 5, other = 9 }),
+	verdant_rebirth = table.freeze({ own = 7, other = 10 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

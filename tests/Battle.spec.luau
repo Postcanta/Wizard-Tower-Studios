@@ -275,10 +275,19 @@ return function(T)
 		Battle.start(h.battle)
 		T.equal(h.battle.deadline, 1000 + 4 + 30, "round 1: its start is shown first")
 		T.equal(pass(h, "P1"), nil)
-		T.equal(h.battle.deadline, 1000 + 4 + 4 + 30, "round 2: the resolve and the next start are shown first")
+		-- P5: P1 passed at once, while round 1's start (4) was still showing: that, the resolve and the next start come first.
+		T.equal(
+			h.battle.deadline,
+			1000 + 4 + 4 + 4 + 30,
+			"round 2: the rest of round 1, the resolve and the next start"
+		)
 		T.equal(cast(h, "P1", "E1"), nil)
 		T.equal(h.battle.phase, "Finished")
-		T.equal(h.battle.deadline, 1000 + 4 + Battle.DefaultRematchSeconds, "rematch window opens after the final blow")
+		T.equal(
+			h.battle.deadline,
+			1000 + 4 + 4 + 4 + 4 + Battle.DefaultRematchSeconds,
+			"rematch window opens after everything sent so far, final blow included"
+		)
 		T.truthy(asked >= 4, "asked about every batch")
 	end)
 

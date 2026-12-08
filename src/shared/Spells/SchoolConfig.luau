@@ -16,8 +16,8 @@ local SpellConfig = require("./SpellConfig")
 
 export type School = SpellConfig.School
 
--- A school's own resource (like a charge meter), for schools that need one. No school has one yet: the battle rules
--- don't read it, so a school that adds one also adds the rule that uses it.
+-- A school's own resource (a charge meter), for schools that need one: so far Verdant's Vitality (P5). The battle rules
+-- read it by id, so a school that adds one also adds the rule that uses it.
 export type Resource = { id: string, displayName: string, max: number }
 
 export type Entry = {
@@ -75,6 +75,20 @@ local ALL: { Entry } = {
 		sound = "SfxCastTempest",
 		attack = { effect = "Strike", template = "VfxTempestStrike" },
 	},
+	-- P5: healing and team support. Its resource, Vitality, is in BattleRules.Vitality.
+	{
+		id = "Verdant",
+		displayName = "Verdant",
+		description = "Living magic. Heal and shield your friends, and grow stronger with every life you mend.",
+		role = "healing, restoration and team support; little burst damage",
+		color = "#2FBF71", -- emerald
+		glow = "#F4EFD8", -- ivory
+		title = "Master of Verdant",
+		starterDeck = { verdant_natures_touch = 3, verdant_bloom = 2, ember_cinder_bolt = 2 },
+		sound = "SfxCastVerdant",
+		attack = { effect = "Projectile", template = "VfxEmberProjectile" }, -- tinted emerald
+		resource = { id = "Vitality", displayName = "Vitality", max = 3 },
+	},
 }
 
 local byId: { [string]: Entry } = {}
@@ -83,6 +97,9 @@ for _, entry in ALL do
 	assert(not byId[entry.id], `school {entry.id} listed twice`)
 	table.freeze(entry.starterDeck)
 	table.freeze(entry.attack)
+	if entry.resource then
+		table.freeze(entry.resource)
+	end
 	table.freeze(entry)
 	byId[entry.id] = entry
 	table.insert(ids, entry.id)

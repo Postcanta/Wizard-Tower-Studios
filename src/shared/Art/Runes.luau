@@ -37,6 +37,11 @@ Runes.BySchool = table.freeze({
 	Tempest = stroke("Bolt", {
 		{ 0.4, 1 }, { -0.35, 0.15 }, { 0.3, 0.1 }, { -0.4, -1 }, { -0.1, -0.55 },
 	}),
+	-- P5: a leaf: up one side from the stem to the tip, down the other, then the vein back up the middle.
+	Verdant = stroke("Leaf", {
+		{ 0, -1 }, { 0, -0.7 }, { -0.5, -0.35 }, { -0.6, 0.15 }, { -0.35, 0.6 }, { 0, 0.95 },
+		{ 0.35, 0.6 }, { 0.6, 0.15 }, { 0.5, -0.35 }, { 0, -0.7 }, { 0, 0.75 },
+	}),
 } :: { [SpellConfig.School]: Rune })
 
 -- Length of the stroke in rune units (the tip moves at a steady speed along it).

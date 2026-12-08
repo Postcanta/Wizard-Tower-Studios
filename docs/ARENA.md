@@ -45,6 +45,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
   - **Phoenix Rite (G44, resurrection):** an ember arcs to the fallen ally, then a ring of fire opens on their dais, a pillar of flame rises through them, and it burns out in a shower of embers.
   - **Chain Surge (P3, afflicted bonus):** a heavy lightning strike; the bigger hit on an afflicted enemy shows only as a bigger number.
   - **Conductive Mark (P3, mark every enemy):** a small lightning strike on each enemy, then the usual Mark brackets close in. The brackets use the Mark (Ember) colors, not Tempest violet.
+  - **Verdant (P5):** its spells use the Ember bolt template tinted emerald and the leaf rune; Life Bond uses the shield look. Bond aura: a ring of emerald leaves circles the ally's waist. Bond placed: green motes spiral up; a shared hit flashes green on the ally before the caster takes their part. Vitality gained: leaves drift up from the dais; spent: a green-ivory flash. Its cast sound (SfxCastVerdant) is still needed. Verdant Hall stands in the free campus diagonal with a plain roof and no generated signature art yet; it is in the blueprint but the Studio world has not been rebuilt.
 - Statuses stay on whoever has them until they run out:
   - Shield: a bubble. Burn: flames.
   - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.
