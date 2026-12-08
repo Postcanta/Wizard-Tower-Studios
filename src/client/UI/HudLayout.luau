@@ -33,6 +33,9 @@ export type Layout = {
 	cards: { Rect },
 	pass: Rect,
 	compact: boolean, -- phone-sized screen
+	-- P8d: how much room text gets (1 = default). The player's Text Size setting asks for more; it is lowered as far
+	-- as needed (never below 1) for the side panels to fit above the hand and leave a usable hint line.
+	textScale: number,
 }
 
 local HudLayout = {}
@@ -50,7 +53,8 @@ HudLayout.Rules = table.freeze({
 	CompactHeight = 500, -- below this screen height: phone layout
 	MinTextSize = 14,
 	InspectMaxWidth = 460, -- P8a
-	InspectHeight = 168, -- P8a: title, header and up to seven 14 px lines
+	MinHintWidth = 240, -- P8d: with bigger text the hint keeps this much room between the panels (ALL11 phone width)
+	InspectHeight = 190, -- P8a: title, header and up to eight 14 px lines (P8d: nine at the largest text size)
 	LogPanelMaxWidth = 560, -- P8c
 })
 
@@ -62,18 +66,27 @@ local function clamp(value: number, low: number, high: number): number
 	return math.max(low, math.min(high, value))
 end
 
+-- P8d: room to give text for each Roblox Text Size setting (GuiService.PreferredTextSize). Roblox doesn't publish its
+-- factors, so these are our estimates; the engine scales the text itself and these keep the boxes around it big enough.
+HudLayout.TextScales = table.freeze({
+	Medium = 1,
+	Large = 1.15,
+	Larger = 1.3,
+	Largest = 1.5,
+} :: { [string]: number })
+
 function HudLayout.compute(
 	width: number,
 	height: number,
 	insets: Insets,
 	partySize: number?,
-	enemyCount: number?
+	enemyCount: number?,
+	textScale: number?
 ): Layout
 	local rules = HudLayout.Rules
 	local compact = height < rules.CompactHeight
 	local margin = if compact then 8 else 16
 	local gap = if compact then 6 else 10
-	local rowHeight = if compact then rules.CompactRowHeight else 56
 
 	local left = insets.left + margin
 	local top = insets.top + margin
@@ -81,10 +94,6 @@ function HudLayout.compute(
 	local bottom = height - insets.bottom - margin
 	local usableW = right - left
 	local usableH = bottom - top
-
-	-- Top bar: round, phase and timer.
-	local topBarH = if compact then 36 else 48
-	local topBar = rect(left + usableW * 0.3, top, usableW * 0.4, topBarH)
 
 	-- Pass button, bottom right.
 	local passW = if compact then 84 else 120
@@ -111,11 +120,31 @@ function HudLayout.compute(
 		table.insert(cards, rect(handX + (i - 1) * (cardW + gap), bottom - cardH, cardW, cardH))
 	end
 
-	-- Party (left) and enemy (right) panels under the top bar.
-	local panelW = clamp(usableW * 0.24, rules.MinPanelWidth, 300)
+	-- P8d: the biggest text room (up to the player's setting) whose panels fit above the hand with a usable hint.
+	local rowCount = math.max(partySize or 2, enemyCount or 1)
+	local function sizes(s: number): (number, number, number, number)
+		local rowH = math.floor((if compact then rules.CompactRowHeight else 56) * s)
+		local barH = math.floor((if compact then 36 else 48) * s)
+		local panel = clamp(usableW * 0.24, rules.MinPanelWidth * s, 300 * s)
+		local hintHeight = math.floor((if compact then 24 else 32) * s)
+		return rowH, barH, panel, hintHeight
+	end
+	local scale = math.max(1, textScale or 1)
+	while scale > 1 do
+		local rowH, barH, panel = sizes(scale)
+		local panelsEnd = top + barH + gap + rowCount * rowH + (rowCount - 1) * gap
+		local hintW = usableW - 2 * (panel + gap)
+		if panelsEnd <= hand.y - gap and hintW >= rules.MinHintWidth then
+			break
+		end
+		scale = math.max(1, scale - 0.05)
+	end
+	local rowHeight, topBarH, panelW, hintH = sizes(scale)
+
+	-- Top bar: round, phase and timer.
+	local topBar = rect(left + usableW * 0.3, top, usableW * 0.4, topBarH)
 
 	-- Hint line above the hand, between the side panels so two party rows never run into it on short phones.
-	local hintH = if compact then 24 else 32
 	local hint = rect(left + panelW + gap, hand.y - gap - hintH, usableW - 2 * (panelW + gap), hintH)
 
 	local panelTop = top + topBarH + gap
@@ -139,7 +168,7 @@ function HudLayout.compute(
 		inspect = rect(left, top, usableW, hand.y - gap - top)
 	else
 		local inspectW = math.min(hint.w, rules.InspectMaxWidth)
-		local inspectH = math.min(rules.InspectHeight, hint.y - gap - viewTop)
+		local inspectH = math.min(math.floor(rules.InspectHeight * scale), hint.y - gap - viewTop)
 		inspect = rect(hint.x + (hint.w - inspectW) / 2, hint.y - gap - inspectH, inspectW, inspectH)
 	end
 
@@ -169,6 +198,7 @@ function HudLayout.compute(
 		cards = cards,
 		pass = pass,
 		compact = compact,
+		textScale = scale,
 	}
 end
 

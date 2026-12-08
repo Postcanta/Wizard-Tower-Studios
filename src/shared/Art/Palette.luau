@@ -23,6 +23,7 @@ local HEX = {
 	Shield = "#7FD4F0",
 	Burn = "#FF8A3D",
 	Enemy = "#B83B5E", -- enemy nameplates and target rings
+	EnemyLight = "#F08AA6", -- P8d: enemy names as text on panels (Enemy itself is too dark to read there)
 
 	-- World (A20): the academy, the wood and the ruins
 	Grass = "#3E6B48", -- forest floor
