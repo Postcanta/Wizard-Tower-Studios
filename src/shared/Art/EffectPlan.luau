@@ -230,6 +230,22 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.5,
 		sound = "SfxCastEmber",
 	}),
+	-- P3: a heavy strike; it hits as one Damage event, doubled or not.
+	tempest_chain_surge = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 1.3,
+		travel = 0,
+		sound = "SfxCastTempest",
+	}),
+	-- P3: a spark at each enemy; the mark's brackets close in after it lands (the G36 Mark look).
+	tempest_conductive_mark = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 0.5,
+		travel = 0,
+		sound = "SfxCastTempest",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.

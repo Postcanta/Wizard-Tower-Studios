@@ -129,9 +129,18 @@ local function botRequest(battle: Battle, p: Participant): any
 		if weaken and target.weakness == 0 then
 			total += ENEMY_TURN * weaken.percent / 100
 		end
+		local hit = effectOf(spell, "Damage")
+		if hit and hit.afflictedBonus and CombatRules.afflicted(battle, target) then
+			total += damage * hit.afflictedBonus / 100 -- P3: Chain Surge on a set-up target
+		end
 		local trap = effectOf(spell, "Trap")
-		if trap and target.mark < trap.percent then
-			total += bestDamage * (trap.percent - target.mark) / 100 * 0.8 -- G36: part of the next hit (often an ally's)
+		if trap then
+			-- G36: part of the next hit (often an ally's); P3: Conductive Mark charges every enemy
+			for _, foe in (if spell.targeting == "AllEnemies" then foes else { target }) do
+				if foe.mark < trap.percent then
+					total += bestDamage * (trap.percent - foe.mark) / 100 * 0.8
+				end
+			end
 		end
 		return total
 	end

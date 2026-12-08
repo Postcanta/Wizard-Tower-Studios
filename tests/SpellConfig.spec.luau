@@ -22,9 +22,9 @@ end
 
 return function(T)
 	T.test(
-		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one, G44 one",
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one, G44 one, P3 two",
 		function()
-			T.equal(#SpellConfig.All, 23, "spell count")
+			T.equal(#SpellConfig.All, 25, "spell count")
 			T.equal(
 				table.concat(BattleRules.Player.PrototypeSpells, ","),
 				table.concat(CombatFixtures.SpellIds, ","),
@@ -88,6 +88,7 @@ return function(T)
 					or effect.kind == "Dispel"
 					or effect.kind == "Trap"
 					or effect.kind == "Interrupt" -- G35, G36, G43
+					or (effect.kind == "Damage" and effect.afflictedBonus ~= nil) -- P3: half its worth is the bonus
 			end
 			if perEnergy > 0 and not controls then
 				-- Against one target. Spells that hit every enemy may sit lower: they pay off against packs (G24, G27).

@@ -898,4 +898,78 @@ return function(T)
 		T.equal(#h.battle.rules.resolveCast(h.battle, p1, intent("P2")), 0, "nothing to do")
 		T.equal(p1.energy, 4, "not paid")
 	end)
+
+	T.test("P3: Chain Surge hits 50% harder on an afflicted enemy; Conductive Mark marks every enemy", function()
+		local h = start(1)
+		local p, enemy = get(h, "P1"), get(h, "E1")
+		local n = 0
+		local function cast(spellId: string): { any }
+			n += 1
+			p.energy = 2
+			p.hand[1] = { cardId = `c{n}`, spellId = spellId }
+			return h.battle.rules.resolveCast(h.battle, p, {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `c{n}`,
+				targetId = "E1",
+			})
+		end
+		local function surge(): number
+			enemy.health = enemy.maxHealth
+			return find(cast("tempest_chain_surge"), "Damage", "E1").amount
+		end
+		local plain = surge()
+		T.truthy(plain >= 130 and plain <= 150, `plain {plain}`)
+		local afflictions = {
+			burning = function()
+				enemy.burns = { { damagePerTurn = 10, turnsLeft = 2, casterId = "P1" } }
+			end,
+			frozen = function()
+				enemy.frozenRound = h.battle.round + 1
+			end,
+			stunned = function()
+				enemy.interruptRound = h.battle.round
+			end,
+			weakened = function()
+				enemy.weakness = 20
+			end,
+		}
+		for name, apply in afflictions do
+			apply()
+			local hit = surge()
+			T.truthy(hit >= 195 and hit <= 225, `{name}: {hit}`)
+			table.clear(enemy.burns)
+			enemy.frozenRound, enemy.interruptRound, enemy.weakness = nil, nil, 0
+		end
+		enemy.frozenRound = h.battle.round - 1
+		local thawed = surge()
+		T.truthy(thawed <= 150, "a freeze that is over doesn't count")
+		-- A mark counts too, and still goes off on the same hit.
+		enemy.mark = 40
+		local marked = surge()
+		T.truthy(marked >= 247 and marked <= 285, `marked {marked}`)
+		T.equal(enemy.mark, 0)
+
+		local h2 = start(1, {
+			{ id = "E1", displayName = "Thornling 1", kind = "thornling" },
+			{ id = "E2", displayName = "Thornling 2", kind = "thornling" },
+		})
+		local caster = get(h2, "P1")
+		caster.energy = 2
+		caster.hand[1] = { cardId = "cm", spellId = "tempest_conductive_mark" }
+		local events = h2.battle.rules.resolveCast(h2.battle, caster, {
+			kind = "Cast",
+			battleId = "b1",
+			round = h2.battle.round,
+			cardId = "cm",
+			targetId = "E1",
+		})
+		for _, id in { "E1", "E2" } do
+			local applied = find(events, "StatusApplied", id)
+			T.truthy(applied and applied.status == "Mark" and applied.amount == 40, `{id} marked`)
+			T.equal(get(h2, id).mark, 40)
+		end
+		T.equal(caster.energy, 0, "paid")
+	end)
 end

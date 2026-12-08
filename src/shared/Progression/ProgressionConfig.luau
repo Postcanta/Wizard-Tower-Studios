@@ -82,6 +82,9 @@ ProgressionConfig.Unlocks = table.freeze({
 	tempest_thunderclap = table.freeze({ own = 7, other = 9 }),
 	-- G44: resurrection.
 	ember_phoenix_rite = table.freeze({ own = 8, other = 10 }),
+	-- P3: Tempest.
+	tempest_chain_surge = table.freeze({ own = 3, other = 6 }),
+	tempest_conductive_mark = table.freeze({ own = 5, other = 8 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

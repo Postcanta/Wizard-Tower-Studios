@@ -6,7 +6,9 @@ export type School = "Ember" | "Glacier" | "Tempest"
 export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "AllAllies" | "FallenAlly" -- AllAllies: G27. FallenAlly: G44
 
 export type Effect =
-	{ kind: "Damage", min: number, max: number } -- uniform roll, inclusive
+	-- uniform roll, inclusive. afflictedBonus (P3): percent more if the target is burning, marked, frozen, stunned or
+	-- weakened when it lands
+	{ kind: "Damage", min: number, max: number, afflictedBonus: number? }
 	| { kind: "Shield", amount: number }
 	| { kind: "Burn", damagePerTurn: number, turns: number }
 	| { kind: "Heal", amount: number } -- G29: health back, up to max; never on someone who has fallen
@@ -256,6 +258,26 @@ local SPELLS: { Spell } = {
 		cost = 4,
 		targeting = "FallenAlly",
 		effects = { { kind = "Revive", percent = 30 } },
+	},
+	-- P3: Tempest burst that pays off a setup (anyone's burn, mark, freeze, stun or weaken).
+	{
+		id = "tempest_chain_surge",
+		school = "Tempest",
+		displayName = "Chain Surge",
+		description = "Lightning strikes for 130-150 damage, 50% more if the enemy is already burning, marked, frozen, stunned or weakened.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 130, max = 150, afflictedBonus = 50 } },
+	},
+	-- P3: a Tempest trap for packs: every enemy marked at once (the G36 Mark).
+	{
+		id = "tempest_conductive_mark",
+		school = "Tempest",
+		displayName = "Conductive Mark",
+		description = "Charge every enemy: the next spell to hit each of them deals 40% more.",
+		cost = 2,
+		targeting = "AllEnemies",
+		effects = { { kind = "Trap", percent = 40 } },
 	},
 }
 
