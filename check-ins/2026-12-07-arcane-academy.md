@@ -461,6 +461,7 @@ the place. The game's Studio place is **Wizards**.
 - 2026-12-08: P9b enemy debuffs + cleanse merged (f667eaa, Wizards v65): Hollow Curse (weaken 20), Smoldering Thorns (burn), Cleanse effect, Purify / Purifying Flame / Winter's Grace. 239 tests pass; matrix mostly within 5 points, Verdant solo L10 vs Thornlings 70 -> 62%. Not playtested.
 - 2026-12-08: P9c telegraphs merged (623e96f, Wizards v66): enemies plan at round start and the HUD shows it; charged attacks (Hollow Slam, not in decks yet) broken by freeze/interrupt; Initiative order layer built, OFF (player-first kept). 244 tests pass; matrix identical. HUD text not seen in Studio.
 - 2026-12-08: P9d Hollow Sentinel boss merged (d73bb71, Wizards v67): separate encounter at the Hollow Altar (built in Studio, one undo step); phases at 67% (Bramble Sprouts) and 34% (Hollow Fury + Hollow Slam). 245 tests pass; boss L10 solo 40-59% (Verdant 13%), pairs 70-84%. Not playtested.
+- 2026-12-08: P9e Stormbound Colossus merged (4a5eb58, Wizards v68): second boss at the Storm Spire (built in Studio, one undo step; Sentinel figure stands in); Offense/Guard stances (-40% while guarding), storm meter -> charged Stormbreak on every player, then Vulnerable (+50%, no actions). 247 tests pass; matrix identical; boss L10 solo 38-70%, pairs 75-78%. Not playtested.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
