@@ -16,6 +16,7 @@ local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionCo
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SpellDetails = require("@game/ReplicatedStorage/Shared/Spells/SpellDetails")
 local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
+local StatusChips = require("./StatusChips")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
 type PrivateHandSnapshot = CombatTypes.PrivateHandSnapshot
@@ -41,6 +42,8 @@ export type State = {
 	selectedCardId: string?,
 	hoverCardId: string?, -- P8a: desktop: the card under the mouse (its details show)
 	holdCardId: string?, -- P8a: the card held down by touch (phones show details only this way)
+	hoverRowId: string?, -- P8b: desktop: the panel row under the mouse (that fighter's details show)
+	holdRowId: string?, -- P8b: the panel row held down by touch
 	submitted: boolean, -- request sent this round, waiting for the server
 	rematchRequested: boolean,
 	leaving: boolean, -- Leave sent: waiting for the server to close the battle for us
@@ -63,6 +66,8 @@ export type RowView = {
 	healthText: string,
 	shield: number,
 	burnTurns: number, -- most turns left on any burn, 0 = not burning
+	burnDamage: number, -- P8b: damage all its burns deal each round
+	isEnemy: boolean, -- P8b
 	frozen: boolean, -- G29: loses (or will lose) its turn to a freeze
 	charm: number, -- G29: percent more on its next damaging spell, 0 = none
 	weakness: number, -- G29: percent less on its next damaging spell, 0 = none
@@ -87,6 +92,7 @@ export type RowView = {
 	connected: boolean,
 	defeated: boolean,
 	targetable: boolean,
+	chips: { StatusChips.Chip }, -- P8b: its statuses as short chips, most important first
 }
 
 export type CardView = {
@@ -114,8 +120,9 @@ export type View = {
 	hint: string,
 	log: { string },
 	-- P8a: details of the card being inspected: the hovered card (desktop), else the selected one (taps)
+	-- P8b: or of a fighter: the held row, else the hovered row (after cards: see BattleState.view)
 	inspect: SpellDetails.Details?,
-	inspectHeld: boolean, -- P8a: it is the held card (phones show the panel only then)
+	inspectHeld: boolean, -- P8a: it is held down (phones show the panel only then)
 	banner: { outcome: CombatTypes.Outcome, rematchText: string, rematchEnabled: boolean, leaveEnabled: boolean }?,
 }
 
@@ -150,6 +157,8 @@ function BattleState.new(): State
 		selectedCardId = nil,
 		hoverCardId = nil,
 		holdCardId = nil,
+		hoverRowId = nil,
+		holdRowId = nil,
 		submitted = false,
 		rematchRequested = false,
 		leaving = false,
@@ -796,6 +805,15 @@ function BattleState.holdCard(state: State, cardId: string?)
 	state.holdCardId = cardId
 end
 
+-- P8b: the mouse is over a panel row (nil: over none), or a row is held down by touch. Details only.
+function BattleState.hoverRow(state: State, participantId: string?)
+	state.hoverRowId = participantId
+end
+
+function BattleState.holdRow(state: State, participantId: string?)
+	state.holdRowId = participantId
+end
+
 function BattleState.tapTarget(state: State, participantId: string): ClientRequest?
 	if not BattleState.canAct(state) or not BattleState.validTargets(state)[participantId] then
 		return nil
@@ -835,7 +853,7 @@ end
 -- View --------------------------------------------------------------------------------------------------------------
 
 local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
-	local shield, burnTurns = 0, 0
+	local shield, burnTurns, burnDamage = 0, 0, 0
 	local frozen, charm, weakness, mark = false, 0, 0, 0
 	local taunting = false
 	local reflect = 0
@@ -849,6 +867,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			shield += status.amount
 		elseif status.kind == "Burn" then
 			burnTurns = math.max(burnTurns, status.turnsLeft or 1)
+			burnDamage += status.amount -- P8b
 		elseif status.kind == "Freeze" then
 			frozen = true
 		elseif status.kind == "Charm" then
@@ -921,7 +940,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	if not intent and p.charging and p.health > 0 then
 		intent = `Charging {spellName(p.charging.spellId)} at {targetName(state, p.charging.targetId)}`
 	end
-	return {
+	local row: RowView = {
 		id = p.id,
 		name = if p.id == state.myId then `{p.displayName} (you)` else p.displayName,
 		isMe = p.id == state.myId,
@@ -931,6 +950,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		healthText = `{p.health} / {p.maxHealth}`,
 		shield = shield,
 		burnTurns = burnTurns,
+		burnDamage = burnDamage,
+		isEnemy = p.team ~= "Players",
 		frozen = frozen,
 		charm = charm,
 		weakness = weakness,
@@ -954,7 +975,10 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		connected = p.connected,
 		defeated = p.health <= 0,
 		targetable = targets[p.id] == true,
+		chips = {},
 	}
+	row.chips = StatusChips.forRow(row)
+	return row
 end
 
 local function waitingFor(state: State): string
@@ -1033,21 +1057,52 @@ function BattleState.view(state: State, now: number): View
 		end
 	end
 
-	-- P8a: card inspection: the held card, else the hovered one (so a desktop player can read before choosing), else
-	-- the selected one.
-	if hand and hand.battleId == snapshot.battleId and snapshot.phase ~= "Finished" then
-		local shown: string? = nil
-		for _, id in { state.holdCardId, state.hoverCardId, state.selectedCardId } do
-			for _, card in hand.cards do
-				if not shown and card.cardId == id then
-					shown = card.spellId
-					view.inspectHeld = id == state.holdCardId
+	-- P8a, P8b: inspection, first found: a held card, a held row, a hovered card (so a desktop player can read before
+	-- choosing), a hovered row, the selected card. No cards once the battle is over (the HUD hides the panel then).
+	local function cardDetails(id: string?): SpellDetails.Details?
+		if not id or not hand or hand.battleId ~= snapshot.battleId or snapshot.phase == "Finished" then
+			return nil
+		end
+		for _, card in hand.cards do
+			local spell = if card.cardId == id then SpellConfig.get(card.spellId) else nil
+			if spell then
+				return SpellDetails.describe(spell, { initiative = snapshot.initiative == true })
+			end
+		end
+		return nil
+	end
+	local function rowDetails(id: string?): SpellDetails.Details?
+		for _, list in { view.party, view.enemies } do
+			for _, row in list do
+				if id and row.id == id then
+					return StatusChips.details(row)
 				end
 			end
 		end
-		local spell = if shown then SpellConfig.get(shown) else nil
-		if spell then
-			view.inspect = SpellDetails.describe(spell, { initiative = snapshot.initiative == true })
+		return nil
+	end
+	local candidates: { () -> (SpellDetails.Details?, boolean) } = {
+		function()
+			return cardDetails(state.holdCardId), true
+		end,
+		function()
+			return rowDetails(state.holdRowId), true
+		end,
+		function()
+			return cardDetails(state.hoverCardId), false
+		end,
+		function()
+			return rowDetails(state.hoverRowId), false
+		end,
+		function()
+			return cardDetails(state.selectedCardId), false
+		end,
+	}
+	for _, candidate in candidates do
+		local details, held = candidate()
+		if details then
+			view.inspect, view.inspectHeld = details, held
+			break
 		end
 	end
 

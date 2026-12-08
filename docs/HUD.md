@@ -6,12 +6,14 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | Region | Shows | Input |
 |---|---|---|
 | Top bar | Round number, phase, countdown from `phaseDeadline` | none |
-| Party panel (left) | Each player: name, health bar, shield, burn icon, Frozen / Next spell +N% or -N% (G29), energy pips, "ready" tick once acted, disconnected badge | tap a row to target an ally |
-| Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, shield, burn, Frozen / Next spell ±N%, "Weak to X" (its weak schools, G29) | tap a row to target |
+| Party panel (left) | Each player: name with "Energy N", "ready" tick once acted, away badge; health bar; a line of status chips (P8b) | tap a row to target an ally; hover (desktop) or hold (touch) for that player's details |
+| Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, then status chips with its telegraph first and "Weak to X" last (G29, P9) | tap a row to target; hover or hold for its details |
 | Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap or click a figure to target it, like its panel row (U22) |
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
 | Hand | Up to 5 cards: name, cost, school color, and short effect text on bigger screens. Unplayable cards dimmed, with the reason on tap ("Needs 3 energy") | tap to select, tap again to deselect |
 | Pass | Ends your turn without casting | tap |
+| Status chips (P8b) | Short labels with a color bar, most important first: telegraph, burn, frozen, weak, mark, vulnerable, shield, veil/deflect, reflect, taunt, guard, boost, regen, bond, haste/delay, Momentum, Vitality, storm, weak-to (`StatusChips.forRow`). What doesn't fit becomes "+N". Rows under 240 px (phones) use shorter words ("Mom 2", "Veil 1") | none of their own (the row's) |
+| Fighter details (P8b) | The details panel for a row: name (gold for players, red for enemies), health (and energy for players), the enemy's full plan, one sentence per status, and team-ups its statuses allow ("Burning: an ally's Glacier spell can set off Thermal Shatter") | desktop: hover a row; touch: hold a row, let go to close; a hold doesn't target |
 | Card details (P8a) | The inspected card: name (school glow color), "School · cost · targets" (and Fast / Slow in initiative battles), one line per effect with its numbers and rounds, charge and school-resource lines (Momentum, Vitality), then the team-ups it can set off or set up (`SpellDetails`). Bigger screens: a panel above the hint, for the hovered card, else the selected one. Phones: covers everything above the hand, only while a card is held down | desktop: hover a card; touch: hold a card (0.35 s), let go to close; a hold doesn't select |
 
 ## Interaction rules
@@ -44,6 +46,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H11 | 2 players | One player disconnects | Disconnected badge on their row; the battle continues; enemies stop attacking them |
 | H12 | Any | Win, then lose (`finishedSnapshot`) | Correct banner; Rematch waits for all players; Leave closes the battle for you only |
 | H13 | Desktop 1920x1080 | Same as H1, with mouse; hover each card, then select one and move off it | Same layout, larger. Hovering shows that card's details above the hint (unaffordable cards too); off the cards, the selected card's details stay; none after the battle ends (P8a) |
+| H16 | Desktop | Hover each row, then put several statuses on one enemy (burn, mark, weaken, telegraph) | Chips appear in order with the telegraph first; extras fold into "+N"; hovering shows the details panel with a sentence for every chip and team-up hints for burns (P8b) |
+| H17 | Phone 705x338 | With shield and Momentum, then hold your row | Your row shows "Energy N" on the name line and short chips ("Shield 120", "Mom 2"); holding shows your details over the screen; letting go doesn't target you (P8b) |
 | H15 | Phone | Hold a card for half a second, then let go; then tap it | Held: its details cover the screen above the hand and nothing is selected; let go: they close; a tap selects as before and shows no panel, so targets stay visible (P8a) |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 

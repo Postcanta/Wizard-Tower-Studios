@@ -1,0 +1,175 @@
+--!strict
+-- P8b: status chips on the battle rows, and the fighter details panel.
+local BattleState = require("../src/client/UI/BattleState")
+local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
+local HudLayout = require("../src/client/UI/HudLayout")
+local StatusChips = require("../src/client/UI/StatusChips")
+
+local NOW = (CombatFixtures.planningSnapshot().phaseDeadline :: number) - 24
+
+local function ready(): BattleState.State
+	local state = BattleState.new()
+	BattleState.applySnapshot(state, CombatFixtures.planningSnapshot())
+	BattleState.applyHand(state, CombatFixtures.privateHand())
+	return state
+end
+
+local function keys(chips: { StatusChips.Chip }): string
+	local list = {}
+	for _, chip in chips do
+		table.insert(list, chip.key)
+	end
+	return table.concat(list, ",")
+end
+
+-- Estimate like the HUD's measure: Gotham 14 px is about 7.2 px a character, plus the chip padding.
+local function estimate(text: string): number
+	return math.ceil((utf8.len(text) :: number) * 7.2) + 11
+end
+
+-- A row with every status at once.
+local function everything(): any
+	return {
+		id = "X",
+		name = "Everything",
+		healthText = "300 / 700",
+		connected = true,
+		defeated = false,
+		isEnemy = true,
+		intent = "Next: Hollow Slam lands on you this round!",
+		intentDanger = true,
+		burnTurns = 2,
+		burnDamage = 110,
+		frozen = true,
+		weakness = 20,
+		mark = 50,
+		vulnerable = 30,
+		shield = 120,
+		ward = "Veiled (1)",
+		reflect = 80,
+		taunting = true,
+		guard = 40,
+		charm = 20,
+		regenTurns = 3,
+		bondTurns = 2,
+		tempo = "Delayed -2 (2)",
+		momentum = 2,
+		vitality = 1,
+		storm = "4/6",
+		energy = 5,
+		weakTo = "Glacier",
+	}
+end
+
+return function(T)
+	T.test("P8b: rows carry chips: the burning enemy and the shielded player", function()
+		local view = BattleState.view(ready(), NOW)
+		local me, enemy = view.party[1], view.enemies[1]
+		T.equal(keys(me.chips), "Shield")
+		T.equal(me.chips[1].text, "Shield 60")
+		T.equal(enemy.burnDamage, 40)
+		T.equal(enemy.chips[1].key, "Burn")
+		T.equal(enemy.chips[1].text, "Burn 2")
+		T.truthy(string.find(enemy.chips[1].detail, "takes 40 damage", 1, true), enemy.chips[1].detail)
+	end)
+
+	T.test("P8b: every status has a chip and a sentence; the telegraph comes first", function()
+		local chips = StatusChips.forRow(everything())
+		T.equal(
+			keys(chips),
+			"Intent,Burn,Frozen,Weakness,Mark,Vulnerable,Shield,Ward,Reflect,Taunt,Guard,Charm,Regen,Bond,Tempo,Momentum,Vitality,Storm,WeakTo"
+		)
+		T.equal(chips[1].text, "⚠ Hollow Slam lands on you this round!")
+		for _, chip in chips do
+			T.truthy(#chip.detail > 10, `{chip.key} detail`)
+			T.truthy(chip.text ~= "", `{chip.key} text`)
+			T.truthy(#chip.short <= #chip.text, `{chip.key} short`)
+		end
+		local short = {}
+		for _, chip in chips do
+			short[chip.key] = chip.short
+		end
+		T.equal(short.Momentum, "Mom 2")
+		T.equal(short.Ward, "Veil 1")
+		T.equal(short.WeakTo, "Weak: Gla")
+	end)
+
+	T.test("P8b: chips fit the row; the rest fold into +N; a long first chip always shows", function()
+		local chips = StatusChips.forRow(everything())
+		local shown, hidden = StatusChips.fit(chips, 400, estimate, 4)
+		T.truthy(#shown >= 1 and hidden > 0, `{#shown} shown, {hidden} hidden`)
+		T.equal(#shown + hidden, #chips)
+		local used = 0
+		for _, chip in shown do
+			used += estimate(chip.text) + 4
+		end
+		T.truthy(used + estimate(`+{hidden}`) <= 400 + estimate(chips[1].text), "within the row")
+		local one, rest = StatusChips.fit(chips, 30, estimate, 4)
+		T.equal(#one, 1, "the telegraph stays")
+		T.equal(rest, #chips - 1)
+		local all, none = StatusChips.fit({ chips[2], chips[7] }, 400, estimate, 4)
+		T.equal(#all, 2)
+		T.equal(none, 0)
+		-- On the smallest phone a player's usual chips fit side by side.
+		local layout = HudLayout.compute(705, 338, { left = 0, top = 58, right = 0, bottom = 0 }, 2, 1)
+		local width = layout.partyRows[1].w - 16
+		local mine = StatusChips.forRow({
+			isEnemy = false,
+			burnTurns = 0,
+			shield = 120,
+			momentum = 2,
+			energy = 6,
+		})
+		for _, chip in mine do
+			chip.text = chip.short -- the HUD's narrow-row words
+		end
+		local fits, left = StatusChips.fit(mine, width, estimate, 4)
+		T.truthy(#fits >= 2, `{#fits} of {#mine} fit in {width} px (+{left})`)
+	end)
+
+	T.test("P8b: fighter details: health, a line per status, and the team-ups its statuses allow", function()
+		local details = StatusChips.details(everything())
+		T.equal(details.title, "Everything")
+		T.equal(details.titleColor, "Enemy")
+		T.equal(details.header, "Health 300 / 700")
+		T.equal(#details.lines, #StatusChips.forRow(everything()))
+		T.equal(details.lines[1], "Next: Hollow Slam lands on you this round!")
+		local hints = table.concat(details.teamUps, "|")
+		T.truthy(string.find(hints, "Burning: an ally's Glacier spell can set off Thermal Shatter", 1, true), hints)
+		T.truthy(string.find(hints, "Slowed: an ally's Tempest spell can set off Thunderstorm", 1, true), hints)
+		local calm = StatusChips.details({
+			name = "Calm",
+			healthText = "700 / 700",
+			connected = false,
+			defeated = false,
+			isEnemy = false,
+			burnTurns = 0,
+			shield = 0,
+			momentum = 1,
+			energy = 2,
+		})
+		T.equal(calm.header, "Health 700 / 700 · Energy 2 (+2 a round, up to 8) · Away")
+		T.equal(calm.titleColor, "Gold")
+		T.equal(calm.teamUps[1], "Momentum: an ally's Verdant spell can set off Second Wind")
+	end)
+
+	T.test("P8b: hovering or holding a row shows that fighter; held cards and rows come first", function()
+		local state = ready()
+		BattleState.hoverRow(state, "E1")
+		local view = BattleState.view(state, NOW)
+		T.equal((view.inspect :: any).title, "Hollow Sentinel")
+		T.equal(view.inspectHeld, false)
+		-- A hovered card beats a hovered row; a held row beats a hovered card.
+		local bolt = CombatFixtures.privateHand().cards[1].cardId
+		BattleState.hoverCard(state, bolt)
+		T.equal((BattleState.view(state, NOW).inspect :: any).title, "Cinder Bolt")
+		BattleState.holdRow(state, "P1")
+		view = BattleState.view(state, NOW)
+		T.equal((view.inspect :: any).title, "Player One (you)")
+		T.equal(view.inspectHeld, true)
+		BattleState.holdRow(state, nil)
+		BattleState.hoverCard(state, nil)
+		BattleState.hoverRow(state, nil)
+		T.equal(BattleState.view(state, NOW).inspect, nil)
+	end)
+end

@@ -4,8 +4,10 @@
 -- Built once, then updated in place every frame; re-laid out when the screen size or party size changes.
 
 local GuiService = game:GetService("GuiService")
+local TextService = game:GetService("TextService")
 
 local HudLayout = require("./HudLayout")
+local StatusChips = require("./StatusChips")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 
 type View = any -- BattleState.View (kept loose to avoid a require cycle through types)
@@ -14,14 +16,28 @@ export type Handlers = {
 	onCard: (cardId: string) -> (),
 	onHover: ((cardId: string?) -> ())?, -- P8a: desktop: the mouse entered (id) or left (nil) a card
 	onHold: ((cardId: string?) -> ())?, -- P8a: a card was held down (id) or let go (nil)
+	onHoverRow: ((participantId: string?) -> ())?, -- P8b: desktop: the mouse entered (id) or left (nil) a row
+	onHoldRow: ((participantId: string?) -> ())?, -- P8b: a row was held down (id) or let go (nil)
 	onTarget: (participantId: string) -> (),
 	onPass: () -> (),
 	onRematch: () -> (),
 	onLeave: () -> (),
 }
 
-type RowUi =
-	{ button: TextButton, name: TextLabel, fill: Frame, health: TextLabel, status: TextLabel, stroke: UIStroke }
+-- P8b: one status chip: a small panel with a color bar and short text.
+type ChipUi = { frame: Frame, bar: Frame, text: TextLabel }
+
+type RowUi = {
+	button: TextButton,
+	name: TextLabel,
+	fill: Frame,
+	health: TextLabel,
+	status: Frame, -- P8b: holds the chips
+	chips: { ChipUi },
+	stroke: UIStroke,
+	press: {}?, -- P8b: the current touch, until it ends
+	held: boolean, -- P8b: that touch became a hold: it doesn't target
+}
 type CardUi = {
 	button: TextButton,
 	name: TextLabel,
@@ -61,7 +77,11 @@ export type Hud = {
 
 local BattleHud = {}
 
-BattleHud.HoldSeconds = 0.35 -- P8a: a press this long inspects a card instead of choosing it
+BattleHud.HoldSeconds = 0.35 -- P8a: a press this long inspects a card (P8b: or a row) instead of choosing it
+BattleHud.ChipHeight = 17 -- P8b
+BattleHud.ChipGap = 4
+BattleHud.ShortChipsBelow = 240 -- P8b: rows narrower than this (px of chips) use the short words
+BattleHud.ChipPadding = 11 -- px around a chip's text: 3 for the color bar, 4 each side
 
 -- The player's "reduce motion" setting (U22): when on, no timer pulse and no card shake.
 local function motionAllowed(): boolean
@@ -154,23 +174,75 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextSize = 14,
 	})
-	local status = label({
+	local status: Frame = make("Frame", {
 		Parent = button,
-		Position = UDim2.new(0, 8, 1, -18),
-		Size = UDim2.new(1, -16, 0, 16),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = color("Mist"),
-		TextSize = 14,
+		Position = UDim2.new(0, 8, 1, -19),
+		Size = UDim2.new(1, -16, 0, BattleHud.ChipHeight),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
 	})
+	local row: RowUi
 	button.Activated:Connect(function()
+		if row.held then -- P8b: a hold only inspects
+			row.held = false
+			return
+		end
 		local id = hud.rowIds[button]
 		if id then
 			hud.handlers.onTarget(id)
 		end
 	end)
+	-- P8b: desktop hover and touch hold show the fighter's details.
+	button.MouseEnter:Connect(function()
+		local onHover, id = hud.handlers.onHoverRow, hud.rowIds[button]
+		if onHover and id then
+			onHover(id)
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		local onHover = hud.handlers.onHoverRow
+		if onHover then
+			onHover(nil)
+		end
+	end)
+	button.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local press = {}
+		row.press, row.held = press, false
+		task.delay(BattleHud.HoldSeconds, function()
+			local onHold, id = hud.handlers.onHoldRow, hud.rowIds[button]
+			if row.press == press and onHold and id then
+				row.held = true
+				onHold(id)
+			end
+		end)
+	end)
+	button.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		row.press = nil
+		local onHold = hud.handlers.onHoldRow
+		if row.held and onHold then
+			onHold(nil)
+		end
+	end)
 	-- Names make the HUD readable in the Explorer and reachable by automated playtests.
 	name.Name, bar.Name, fill.Name, health.Name, status.Name = "Name", "HealthBar", "HealthFill", "Health", "Status"
-	return { button = button, name = name, fill = fill, health = health, status = status, stroke = stroke }
+	row = {
+		button = button,
+		name = name,
+		fill = fill,
+		health = health,
+		status = status,
+		chips = {},
+		stroke = stroke,
+		press = nil,
+		held = false,
+	}
+	return row
 end
 
 local function makeCard(hud: Hud, index: number): CardUi
@@ -510,71 +582,103 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	rows(hud.enemies, layout.enemyRows, "EnemyRow")
 end
 
+-- P8b: a chip's width for its text at the chip text size (cached: the HUD redraws every frame).
+local chipWidths: { [string]: number } = {}
+local function chipWidth(text: string): number
+	local cached = chipWidths[text]
+	if cached then
+		return cached
+	end
+	local size = TextService:GetTextSize(text, 14, Enum.Font.Gotham, Vector2.new(1000, BattleHud.ChipHeight))
+	local width = math.ceil(size.X) + BattleHud.ChipPadding
+	chipWidths[text] = width
+	return width
+end
+
+local function makeChip(parent: Instance): ChipUi
+	local frame: Frame = make("Frame", {
+		Parent = parent,
+		BackgroundColor3 = color("SlateLight"),
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(40, BattleHud.ChipHeight),
+	}, { corner(4) })
+	local bar: Frame = make("Frame", {
+		Parent = frame,
+		Size = UDim2.new(0, 3, 1, 0),
+		BorderSizePixel = 0,
+	})
+	local text: TextLabel = label({
+		Parent = frame,
+		Position = UDim2.fromOffset(7, 0),
+		Size = UDim2.new(1, -11, 1, 0),
+		TextSize = 14,
+		TextColor3 = color("Parchment"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	frame.Name, bar.Name, text.Name = "Chip", "Bar", "Text"
+	return { frame = frame, bar = bar, text = text }
+end
+
+-- P8b: the row's chips that fit, then "+N" for the rest (their words are in the details panel).
+local function drawChips(row: RowUi, chips: { StatusChips.Chip })
+	local width = row.status.AbsoluteSize.X
+	if width < 1 then
+		width = HudLayout.Rules.MinPanelWidth - 16
+	end
+	local gap = BattleHud.ChipGap
+	-- Narrow rows (phones) use the shorter words.
+	local narrow = width < BattleHud.ShortChipsBelow
+	local list = chips
+	if narrow then
+		list = {}
+		for _, chip in chips do
+			local copy = table.clone(chip)
+			copy.text = chip.short
+			table.insert(list, copy)
+		end
+	end
+	local shown, hidden = StatusChips.fit(list, width, chipWidth, gap)
+	local items: { { text: string, color: string } } = {}
+	for _, chip in shown do
+		table.insert(items, { text = chip.text, color = chip.color })
+	end
+	if hidden > 0 then
+		table.insert(items, { text = `+{hidden}`, color = "Mist" })
+	end
+	while #row.chips < #items do
+		table.insert(row.chips, makeChip(row.status))
+	end
+	local x = 0
+	for index, ui in row.chips do
+		local item = items[index]
+		ui.frame.Visible = item ~= nil
+		if item then
+			local w = chipWidth(item.text)
+			-- A long first chip (a telegraph) gives way to the "+N" chip after it.
+			if index == 1 and hidden > 0 and #items == 2 then
+				w = math.min(w, width - gap - chipWidth(items[2].text))
+			end
+			w = math.max(0, math.min(w, width - x))
+			ui.frame.Position = UDim2.fromOffset(x, 0)
+			ui.frame.Size = UDim2.fromOffset(w, BattleHud.ChipHeight)
+			ui.bar.BackgroundColor3 = color(item.color)
+			ui.text.Text = item.text
+			x += w + gap
+		end
+	end
+end
+
 local function drawRow(hud: Hud, row: RowUi, data: any)
 	hud.rowIds[row.button] = data.id
-	row.name.Text = data.name .. (if data.ready then "  ✓" else "") .. (if data.connected then "" else "  (away)")
+	row.name.Text = data.name
+		.. (if data.ready then "  ✓" else "")
+		.. (if data.connected then "" else "  (away)")
+		.. (if data.isEnemy then "" else `  ·  Energy {data.energy}`) -- P8b: energy moved up from the status line
 	row.health.Text = data.healthText
 	row.fill.Size = UDim2.fromScale(data.healthFraction, 1)
 	row.fill.BackgroundColor3 = color(if data.healthFraction < 0.3 then "HealthLow" else "Health")
-	local parts = { `Energy {data.energy}` }
-	if data.shield > 0 then
-		table.insert(parts, `Shield {data.shield}`)
-	end
-	if data.burnTurns > 0 then
-		table.insert(parts, `Burning ({data.burnTurns})`)
-	end
-	if data.taunting then
-		table.insert(parts, "Taunting") -- G37
-	end
-	if data.reflect and data.reflect > 0 then
-		table.insert(parts, `Reflect {data.reflect}`) -- G38
-	end
-	if data.regenTurns and data.regenTurns > 0 then
-		table.insert(parts, `Regen ({data.regenTurns})`) -- G41
-	end
-	if data.bondTurns and data.bondTurns > 0 then
-		table.insert(parts, `Bonded ({data.bondTurns})`) -- P5
-	end
-	if data.vitality and data.vitality > 0 then
-		table.insert(parts, `Vitality {data.vitality}`) -- P5
-	end
-	if data.momentum and data.momentum > 0 then
-		table.insert(parts, `Momentum {data.momentum}`) -- P6
-	end
-	if data.ward then
-		table.insert(parts, data.ward) -- P6
-	end
-	if data.frozen then
-		table.insert(parts, "Frozen")
-	end
-	if data.charm and data.charm > 0 then
-		table.insert(parts, `Next spell +{data.charm}%`)
-	end
-	if data.weakness and data.weakness > 0 then
-		table.insert(parts, `Next spell -{data.weakness}%`)
-	end
-	if data.mark and data.mark > 0 then
-		table.insert(parts, `Marked +{data.mark}%`)
-	end
-	if data.guard and data.guard > 0 then
-		table.insert(parts, `Guarding -{data.guard}%`) -- P9
-	end
-	if data.vulnerable and data.vulnerable > 0 then
-		table.insert(parts, `Vulnerable +{data.vulnerable}%`) -- P9
-	end
-	if data.storm then
-		table.insert(parts, `Storm {data.storm}`) -- P9
-	end
-	if data.tempo then
-		table.insert(parts, data.tempo) -- G42
-	end
-	if data.weakTo then
-		table.insert(parts, `Weak to {data.weakTo}`)
-	end
-	if data.intent then
-		table.insert(parts, 1, (if data.intentDanger then "⚠ " else "") .. data.intent) -- P9: telegraph first
-	end
-	row.status.Text = table.concat(parts, "  ·  ")
+	drawChips(row, data.chips)
 	row.stroke.Enabled = data.targetable
 	row.button.BackgroundTransparency = if data.defeated then 0.6 else 0.1
 	row.button.Active = data.targetable
@@ -645,7 +749,7 @@ function BattleHud.render(hud: Hud, view: View)
 	if inspect then
 		local school = Palette.Schools[inspect.school]
 		hud.inspectTitle.Text = inspect.title
-		hud.inspectTitle.TextColor3 = color(if school then school.glow else "Gold")
+		hud.inspectTitle.TextColor3 = color(inspect.titleColor or (if school then school.glow else "Gold"))
 		hud.inspectHeader.Text = inspect.header
 		local body = table.clone(inspect.lines)
 		for _, line in inspect.teamUps do
