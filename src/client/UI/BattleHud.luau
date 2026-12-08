@@ -22,6 +22,7 @@ export type Handlers = {
 	onPass: () -> (),
 	onRematch: () -> (),
 	onLeave: () -> (),
+	onLog: (() -> ())?, -- P8c: open or close the full battle log
 }
 
 -- P8b: one status chip: a small panel with a color bar and short text.
@@ -56,6 +57,13 @@ export type Hud = {
 	topBar: TextLabel,
 	hint: TextLabel,
 	log: TextLabel,
+	logToggle: TextButton, -- P8c: invisible, over the top bar
+	logPanel: Frame, -- P8c: the full log
+	logScroll: ScrollingFrame,
+	logText: TextLabel,
+	logClose: TextButton,
+	logCount: number, -- P8c: lines shown in logText (scrolls to the end when it grows)
+	summary: TextLabel, -- P8c: the banner's numbers
 	inspect: Frame, -- P8a: card details panel
 	inspectTitle: TextLabel,
 	inspectHeader: TextLabel,
@@ -390,6 +398,24 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 			TextSize = 14,
 			TextStrokeTransparency = 0.4,
 		}),
+		logToggle = make("TextButton", {
+			Parent = root,
+			Text = "",
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+		}),
+		logPanel = make("Frame", {
+			Parent = root,
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = 0.05,
+			Visible = false,
+			ZIndex = 3,
+		}, { corner(10) }),
+		logScroll = nil :: any,
+		logText = nil :: any,
+		logClose = nil :: any,
+		logCount = 0,
+		summary = nil :: any,
 		inspect = make("Frame", {
 			Parent = root,
 			BackgroundColor3 = color("Night"),
@@ -431,6 +457,9 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		compact = false,
 	}
 	corner(6).Parent = hud.topBar
+	-- P8c: "· Log ▾" makes the line longer: shrink to fit, never below 14 px.
+	hud.topBar.TextScaled = true
+	make("UITextSizeConstraint", { Parent = hud.topBar, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 })
 	-- The hint sits between the side panels, which is narrow on phones: long hints shrink down to 14 px, never below.
 	hud.hint.TextScaled = true
 	make("UITextSizeConstraint", { Parent = hud.hint, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 })
@@ -516,6 +545,80 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	)
 	hud.inspect.Name, hud.inspectTitle.Name = "Inspect", "InspectTitle"
 	hud.inspectHeader.Name, hud.inspectBody.Name = "InspectHeader", "InspectBody"
+	-- P8c: the full log: a title, Close, and every line so far in a scrolling list.
+	label({
+		Parent = hud.logPanel,
+		Position = UDim2.fromOffset(10, 4),
+		Size = UDim2.new(1, -70, 0, 36),
+		Text = "Battle log",
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		TextColor3 = color("Gold"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 4,
+	}).Name =
+		"LogTitle"
+	hud.logClose = make("TextButton", {
+		Parent = hud.logPanel,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 0),
+		Size = UDim2.fromOffset(56, HudLayout.Rules.MinTouchTarget),
+		Text = "Close",
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextColor3 = color("Parchment"),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
+	})
+	hud.logScroll = make("ScrollingFrame", {
+		Parent = hud.logPanel,
+		Position = UDim2.fromOffset(10, HudLayout.Rules.MinTouchTarget),
+		Size = UDim2.new(1, -16, 1, -HudLayout.Rules.MinTouchTarget - 6),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = 4,
+	})
+	hud.logText = label({
+		Parent = hud.logScroll,
+		Size = UDim2.new(1, -10, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		TextSize = 14,
+		TextWrapped = true,
+		TextColor3 = color("Parchment"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 4,
+	})
+	hud.logToggle.Name, hud.logPanel.Name, hud.logClose.Name = "LogToggle", "LogPanel", "LogClose"
+	hud.logScroll.Name, hud.logText.Name = "LogScroll", "LogText"
+	hud.logToggle.Activated:Connect(function()
+		local onLog = handlers.onLog
+		if onLog then
+			onLog()
+		end
+	end)
+	hud.logClose.Activated:Connect(function()
+		local onLog = handlers.onLog
+		if onLog then
+			onLog()
+		end
+	end)
+	-- P8c: the banner's numbers, between the title and the buttons.
+	hud.summary = label({
+		Parent = hud.banner,
+		Position = UDim2.fromOffset(12, 74),
+		Size = UDim2.new(1, -24, 0, 0),
+		TextSize = 14,
+		TextWrapped = true,
+		TextColor3 = color("Parchment"),
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 6,
+	})
+	hud.summary.Name = "Summary"
 	hud.bannerText.Name, hud.rematch.Name = "BannerText", "RematchButton"
 	hud.leave.Name = "LeaveButton"
 
@@ -551,6 +654,8 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	place(hud.topBar, layout.topBar)
 	place(hud.hint, layout.hint)
 	place(hud.inspect, layout.inspect)
+	place(hud.logToggle, layout.logToggle) -- P8c
+	place(hud.logPanel, layout.logPanel)
 	place(hud.pass, layout.pass)
 	local view = layout.battleView
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
@@ -692,7 +797,7 @@ function BattleHud.render(hud: Hud, view: View)
 	relayout(hud, math.max(1, #view.party), math.max(1, #view.enemies))
 
 	local timer = if view.secondsLeft then `  ·  {view.secondsLeft}s` else ""
-	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}`
+	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}  ·  Log {if view.logOpen then "▴" else "▾"}` -- P8c
 	hud.topBar.TextColor3 = color(if view.urgency == "Normal" then "Parchment" else "Gold")
 	local motion = motionAllowed()
 	hud.topBar.TextTransparency = if motion and view.urgency == "Critical" and os.clock() % 1 < 0.5 then 0.35 else 0
@@ -761,10 +866,32 @@ function BattleHud.render(hud: Hud, view: View)
 	hud.pass.Active = view.passEnabled
 	hud.pass.BackgroundTransparency = if view.passEnabled then 0 else 0.5
 
+	-- P8c: the full log, kept scrolled to the newest line as lines arrive.
+	hud.logPanel.Visible = view.logOpen
+	if view.logOpen then
+		if #view.history ~= hud.logCount then
+			hud.logCount = #view.history
+			hud.logText.Text = if #view.history > 0 then table.concat(view.history, "\n") else "Nothing yet."
+			task.defer(function()
+				hud.logScroll.CanvasPosition = Vector2.new(0, math.max(0, hud.logScroll.AbsoluteCanvasSize.Y))
+			end)
+		end
+	else
+		hud.logCount = -1
+	end
+
 	local banner = view.banner
 	hud.banner.Visible = banner ~= nil
 	if banner then
 		hud.bannerText.Text = if banner.outcome == "Victory" then "Victory!" else "Defeat"
+		-- P8c: the numbers, and room for them: 18 px a line between the title and the buttons.
+		local lines = #banner.summary
+		hud.summary.Text = table.concat(banner.summary, "\n")
+		hud.summary.Size = UDim2.new(1, -24, 0, lines * 18)
+		local buttonsY = 74 + lines * 18 + 8
+		hud.rematch.Position = UDim2.new(0.5, -76, 0, buttonsY)
+		hud.leave.Position = UDim2.new(0.5, 76, 0, buttonsY)
+		hud.banner.Size = UDim2.fromOffset(math.min(420, hud.root.AbsoluteSize.X - 16), buttonsY + 52 + 12)
 		hud.rematch.Text = banner.rematchText
 		hud.rematch.Active = banner.rematchEnabled
 		hud.rematch.BackgroundTransparency = if banner.rematchEnabled then 0 else 0.5

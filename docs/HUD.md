@@ -5,7 +5,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 ## Regions
 | Region | Shows | Input |
 |---|---|---|
-| Top bar | Round number, phase, countdown from `phaseDeadline` | none |
+| Top bar | Round number, phase, countdown from `phaseDeadline`, "Log ▾" (P8c) | tap to open or close the full battle log (its tap area is at least 44 px tall) |
+| Full log (P8c) | Every log line this battle (up to 200), newest at the bottom, scrolled there as lines land; "— Rematch —" between fights. Bigger screens: the middle of the battle view; phones: everything above the hand | scroll; Close (or the top bar) closes it |
 | Party panel (left) | Each player: name with "Energy N", "ready" tick once acted, away badge; health bar; a line of status chips (P8b) | tap a row to target an ally; hover (desktop) or hold (touch) for that player's details |
 | Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, then status chips with its telegraph first and "Weak to X" last (G29, P9) | tap a row to target; hover or hold for its details |
 | Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap or click a figure to target it, like its panel row (U22) |
@@ -20,7 +21,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 - Selecting a card that needs a target highlights valid targets only; everything else dims. Single-target spells cast on target tap. All-enemy spells confirm with a second tap on the card.
 - After your action is accepted: the hand locks, and the hint changes to "Waiting for …". Rejected (server says no): the card shakes for a moment and the hint shows the reason (U22). A card you can't afford shakes too.
 - The timer turns Gold under 10 s and pulses under 5 s. At 0 the server treats it as a pass.
-- Victory or Defeat: banner with **Rematch** and **Leave**. Rematch shows "Waiting for the others..." until everyone has accepted. Leave (T21) closes the battle for that player at once and puts them back where they started the fight; the others keep their rematch. With neither, the battle closes on its own after the rematch window.
+- Victory or Defeat: banner with **Rematch** and **Leave**, and a summary (P8c): "Won in 6 rounds" / "Lost after 6 rounds", then a line per player (you first): damage to enemies (spells and team-ups, not burn ticks), healing, shielding, team-ups set off, spells cast. Counted on the client from the events as they land; a rematch starts the numbers again. Rematch shows "Waiting for the others..." until everyone has accepted. Leave (T21) closes the battle for that player at once and puts them back where they started the fight; the others keep their rematch. With neither, the battle closes on its own after the rematch window.
 - **Changes land with the effects (U23):** health, shields, statuses and battle-log lines change when each spell's effect reaches its target, not when the round is decided. The panels keep the state from before the round and apply each event at its landing time (`EffectPlan.plan`).
   - A round's effects play after the previous round's.
   - The next round's state, hand and the result banner wait until everything has been shown.
@@ -48,6 +49,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H13 | Desktop 1920x1080 | Same as H1, with mouse; hover each card, then select one and move off it | Same layout, larger. Hovering shows that card's details above the hint (unaffordable cards too); off the cards, the selected card's details stay; none after the battle ends (P8a) |
 | H16 | Desktop | Hover each row, then put several statuses on one enemy (burn, mark, weaken, telegraph) | Chips appear in order with the telegraph first; extras fold into "+N"; hovering shows the details panel with a sentence for every chip and team-up hints for burns (P8b) |
 | H17 | Phone 705x338 | With shield and Momentum, then hold your row | Your row shows "Energy N" on the name line and short chips ("Shield 120", "Mom 2"); holding shows your details over the screen; letting go doesn't target you (P8b) |
+| H18 | Any | Play a few rounds, tap the top bar, scroll, tap Close; then win and lose a fight | The full log opens with every line, newest at the bottom, and closes; the banner shows the rounds and each player's numbers, and Rematch / Leave sit under them (P8c) |
 | H15 | Phone | Hold a card for half a second, then let go; then tap it | Held: its details cover the screen above the hand and nothing is selected; let go: they close; a tap selects as before and shows no panel, so targets stay visible (P8a) |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 

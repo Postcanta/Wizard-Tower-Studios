@@ -25,6 +25,16 @@ type PresentationEvent = CombatTypes.PresentationEvent
 type ParticipantPublic = CombatTypes.ParticipantPublic
 type ClientRequest = CombatTypes.ClientRequest
 
+-- P8c: what one player did this battle (from the events as they land).
+export type Tally = {
+	damage: number, -- spell, burn-free damage to enemies (shields included)
+	healing: number,
+	shielding: number,
+	spells: number,
+	teamUps: number,
+	biggestHit: number,
+}
+
 -- U23: a batch being shown, with the moment (same clock as `now`) each event lands.
 type Playing = { battleId: string, events: { PresentationEvent }, landsAt: { number } }
 
@@ -53,6 +63,10 @@ export type State = {
 	shakeCardId: string?,
 	shakeUntil: number,
 	log: { string },
+	history: { string }, -- P8c: every log line this battle (up to BattleState.HistoryLines), for the full log
+	logOpen: boolean, -- P8c: the full log is showing
+	tallies: { [string]: Tally }, -- P8c: per player, reset when a battle or rematch starts
+	lastCasterId: string?, -- P8c: who cast the spell whose events are landing (shields name no caster)
 	closed: boolean, -- battle cleaned up: hide the HUD
 }
 
@@ -119,16 +133,25 @@ export type View = {
 	passEnabled: boolean,
 	hint: string,
 	log: { string },
+	logOpen: boolean, -- P8c
+	history: { string }, -- P8c: the full log, oldest first (empty while closed)
 	-- P8a: details of the card being inspected: the hovered card (desktop), else the selected one (taps)
 	-- P8b: or of a fighter: the held row, else the hovered row (after cards: see BattleState.view)
 	inspect: SpellDetails.Details?,
 	inspectHeld: boolean, -- P8a: it is held down (phones show the panel only then)
-	banner: { outcome: CombatTypes.Outcome, rematchText: string, rematchEnabled: boolean, leaveEnabled: boolean }?,
+	banner: {
+		outcome: CombatTypes.Outcome,
+		rematchText: string,
+		rematchEnabled: boolean,
+		leaveEnabled: boolean,
+		summary: { string }, -- P8c: "Won in 8 rounds", then a line per player
+	}?,
 }
 
 local BattleState = {}
 
 BattleState.LogLines = 4
+BattleState.HistoryLines = 200 -- P8c: the full log keeps this many lines
 BattleState.NoticeSeconds = 3
 BattleState.ShakeSeconds = 0.4 -- a refused or unaffordable card shakes this long (U22)
 
@@ -168,6 +191,10 @@ function BattleState.new(): State
 		shakeCardId = nil,
 		shakeUntil = 0,
 		log = {},
+		history = {},
+		logOpen = false,
+		tallies = {},
+		lastCasterId = nil,
 		closed = false,
 	}
 end
@@ -263,7 +290,17 @@ function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot, now: 
 		state.notice = nil
 		state.noticeUntil = 0
 		state.log = {}
+		state.history = {} -- P8c
+		state.logOpen = false
+		state.tallies = {}
+		state.lastCasterId = nil
 	elseif current.round ~= snapshot.round or current.phase ~= snapshot.phase then
+		-- P8c: a rematch starts the numbers again; the full log keeps going with a divider.
+		if current.phase == "Finished" and snapshot.phase ~= "Finished" and snapshot.phase ~= "Cleanup" then
+			state.tallies = {}
+			state.lastCasterId = nil
+			table.insert(state.history, "— Rematch —")
+		end
 		state.selectedCardId = nil
 		state.submitted = false
 		if snapshot.phase ~= "Finished" then
@@ -474,7 +511,111 @@ local function pushLog(state: State, line: string?)
 		while #state.log > BattleState.LogLines do
 			table.remove(state.log, 1)
 		end
+		table.insert(state.history, line) -- P8c
+		while #state.history > BattleState.HistoryLines do
+			table.remove(state.history, 1)
+		end
 	end
+end
+
+-- P8c: counts what players did, as each event lands. Only players get a tally.
+local function tally(state: State, event: PresentationEvent)
+	local function of(id: string?): Tally?
+		local p = participant(state, id)
+		if not p or p.kind ~= "Player" or not id then
+			return nil
+		end
+		local t = state.tallies[id]
+		if not t then
+			t = { damage = 0, healing = 0, shielding = 0, spells = 0, teamUps = 0, biggestHit = 0 }
+			state.tallies[id] = t
+		end
+		return t
+	end
+	local e = event :: any
+	if e.kind == "SpellCast" then
+		state.lastCasterId = e.casterId
+		local t = of(e.casterId)
+		if t then
+			t.spells += 1
+		end
+	elseif e.kind == "Damage" and e.sourceId then
+		local target = participant(state, e.targetId)
+		local t = of(e.sourceId)
+		if t and target and target.team ~= "Players" then
+			local hit = e.amount + e.absorbed
+			t.damage += hit
+			t.biggestHit = math.max(t.biggestHit, hit)
+		end
+	elseif e.kind == "Healed" and e.sourceId then
+		local t = of(e.sourceId)
+		if t then
+			t.healing += e.amount
+		end
+	elseif e.kind == "ShieldGained" then
+		local t = of(state.lastCasterId)
+		if t then
+			t.shielding += e.amount
+		end
+	elseif e.kind == "Reaction" then
+		local t = of(e.sourceId)
+		if t then
+			t.teamUps += 1
+		end
+	elseif e.kind == "PhaseChanged" then
+		state.lastCasterId = nil -- end-of-round shields (none yet) and ticks name nobody
+	end
+end
+
+-- P8c: open or close the full battle log.
+function BattleState.toggleLog(state: State)
+	state.logOpen = not state.logOpen
+end
+
+local function number(n: number): string
+	local text = tostring(math.floor(n))
+	local out = string.reverse((string.gsub(string.reverse(text), "(%d%d%d)", "%1,")))
+	return (string.gsub(out, "^,", ""))
+end
+
+-- P8c: the banner's numbers: the result and its rounds, then each player's line (you first).
+function BattleState.summary(state: State): { string }
+	local snapshot = state.snapshot
+	if not snapshot then
+		return {}
+	end
+	local rounds = if snapshot.round == 1 then "1 round" else `{snapshot.round} rounds`
+	local lines = { if snapshot.outcome == "Victory" then `Won in {rounds}` else `Lost after {rounds}` }
+	local players = {}
+	for _, p in snapshot.participants do
+		if p.kind == "Player" then
+			table.insert(players, p)
+		end
+	end
+	table.sort(players, function(a, b)
+		if (a.id == state.myId) ~= (b.id == state.myId) then
+			return a.id == state.myId
+		end
+		return a.id < b.id
+	end)
+	for _, p in players do
+		local t = state.tallies[p.id]
+			or { damage = 0, healing = 0, shielding = 0, spells = 0, teamUps = 0, biggestHit = 0 }
+		local parts = { `{number(t.damage)} damage` }
+		if t.healing > 0 then
+			table.insert(parts, `{number(t.healing)} healed`)
+		end
+		if t.shielding > 0 then
+			table.insert(parts, `{number(t.shielding)} shielded`)
+		end
+		if t.teamUps > 0 then
+			table.insert(parts, if t.teamUps == 1 then "1 team-up" else `{t.teamUps} team-ups`)
+		end
+		table.insert(parts, if t.spells == 1 then "1 spell" else `{t.spells} spells`)
+		local who = if p.id == state.myId then "You" else p.displayName
+		table.insert(lines, `{who}: {table.concat(parts, " · ")}`)
+	end
+	return lines
 end
 
 -- Queues a round's events to be shown (U23) and returns how many seconds from `now` its effects start playing:
@@ -483,6 +624,7 @@ function BattleState.applyPresentation(state: State, batch: PresentationBatch, n
 	if not now then
 		for _, event in batch.events do
 			pushLog(state, BattleState.describe(state, event))
+			tally(state, event) -- P8c
 		end
 		return 0
 	end
@@ -506,6 +648,7 @@ function BattleState.advance(state: State, now: number): boolean
 	while state.pendingLog[1] and state.pendingLog[1].at <= now do
 		local item = table.remove(state.pendingLog, 1) :: any
 		pushLog(state, BattleState.describe(state, item.event))
+		tally(state, item.event) -- P8c
 	end
 	if now < state.playbackEnd then
 		return false
@@ -1008,6 +1151,8 @@ function BattleState.view(state: State, now: number): View
 		passEnabled = BattleState.canAct(state),
 		hint = "",
 		log = table.clone(state.log),
+		logOpen = state.logOpen,
+		history = if state.logOpen then table.clone(state.history) else {},
 		inspect = nil,
 		inspectHeld = false,
 		banner = nil,
@@ -1112,6 +1257,7 @@ function BattleState.view(state: State, now: number): View
 			rematchText = if state.rematchRequested then "Waiting for the others..." else "Rematch",
 			rematchEnabled = not state.rematchRequested and not state.leaving,
 			leaveEnabled = not state.leaving,
+			summary = BattleState.summary(state),
 		}
 	end
 
