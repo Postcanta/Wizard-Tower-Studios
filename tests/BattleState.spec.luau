@@ -468,4 +468,31 @@ return function(T)
 		)
 		T.truthy(none and string.find(none, "nothing to cleanse", 1, true), "nothing")
 	end)
+
+	T.test("P9: an enemy row telegraphs its plan, and a charge landing this round comes first", function()
+		local state = BattleState.new()
+		local snapshot = CombatFixtures.planningSnapshot() :: any
+		snapshot.participants[3].intents = {
+			{ spellId = "enemy_frost_lance", targetId = "P2" },
+			{ spellId = "enemy_hollow_slam", targetId = "P1", charged = true },
+		}
+		BattleState.applySnapshot(state, snapshot)
+		BattleState.applyHand(state, CombatFixtures.privateHand())
+		local row = BattleState.view(state, NOW).enemies[1]
+		T.equal(row.intent, "Next: Hollow Slam lands on you this round!, Frost Lance at Player Two")
+		T.equal(row.intentDanger, true)
+		-- After planning: only a charge still winding up shows.
+		local later = CombatFixtures.planningSnapshot() :: any
+		later.seq += 1
+		later.participants[3].charging = { spellId = "enemy_hollow_slam", targetId = "P1", landsRound = 3 }
+		BattleState.applySnapshot(state, later)
+		row = BattleState.view(state, NOW).enemies[1]
+		T.equal(row.intent, "Charging Hollow Slam at you")
+		T.equal(row.intentDanger, false)
+		local line = BattleState.describe(
+			state,
+			{ kind = "ChargeBroken", casterId = "E1", spellId = "enemy_hollow_slam", reason = "Interrupt" } :: any
+		)
+		T.equal(line, "Hollow Sentinel's Hollow Slam is broken (interrupted)")
+	end)
 end

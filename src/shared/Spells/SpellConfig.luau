@@ -38,6 +38,10 @@ export type Spell = {
 	looksLike: string?, -- G33: enemy spells: the player spell whose effects and sound they use
 	-- P5: percent more damage and healing per Vitality charge the caster has; casting it spends them all
 	empower: number?,
+	-- P9: enemy spells: paid and telegraphed this round, it lands `charge` rounds later (BattleRules: Charged attacks)
+	charge: number?,
+	-- P9: initiative priority (BattleRules.Initiative; only used once initiative is switched on). nil: by its effects.
+	priority: number?,
 }
 
 local SPELLS: { Spell } = {
@@ -425,6 +429,19 @@ local ENEMY_SPELLS: { Spell } = {
 		targeting = "SingleAlly",
 		effects = { { kind = "Shield", amount = 120 } },
 		looksLike = "glacier_crystal_barrier",
+	},
+	-- P9: a charged attack (for the Sentinel's phases): telegraphed a round ahead, so it can be shielded, healed through,
+	-- or broken by a freeze or interrupt before it lands.
+	{
+		id = "enemy_hollow_slam",
+		school = "Tempest",
+		displayName = "Hollow Slam",
+		description = "Winds up for a round, then crashes down for 300-340 damage. A freeze or interrupt breaks it.",
+		cost = 3,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 300, max = 340 } },
+		looksLike = "tempest_thunder_drake",
+		charge = 1,
 	},
 	-- P9: enemies' first debuffs (what cleanses remove).
 	{

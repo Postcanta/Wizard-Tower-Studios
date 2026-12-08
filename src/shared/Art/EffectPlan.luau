@@ -681,6 +681,20 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterStatus
+		elseif event.kind == "ChargeStarted" or event.kind == "ChargeBroken" then
+			-- P9: power gathers on the enemy (its school's charge look); a broken charge fizzles out like an interrupt.
+			local spell = SpellConfig.ById[event.spellId]
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.casterId,
+				color = if spell then spell.school else "Tempest",
+				scale = 1.2,
+				duration = T.StatusSeconds,
+				status = if event.kind == "ChargeStarted" then "Energy" else "Interrupt",
+			})
+			landed = t
+			t += T.AfterStatus
 		elseif event.kind == "Cleansed" and (event.burns > 0 or event.weakness > 0 or event.freeze) then
 			-- P9: a bright wash lifts the burns and hex off (the regrowth look, in the caster's school color for now).
 			local caster = SpellConfig.ById[lastSpellId or ""]
