@@ -21,6 +21,14 @@ export type Details = {
 	teamUps: { string }, -- e.g. "Sets off Wildfire: ...", "Sets up Thunderstorm: ..."
 }
 
+-- P8a2: what a card face says, in as few words as will do: "School · targets", a short line per effect, then which
+-- team-ups it sets off or up (the grown card only).
+export type Face = {
+	header: string, -- e.g. "Zephyr · 1 enemy · Fast"
+	lines: { string }, -- e.g. "140-160 damage", "+1 Momentum"
+	teamUps: { string }, -- e.g. "Sets off: Wildfire", "Sets up: Second Wind"
+}
+
 export type Options = {
 	initiative: boolean?, -- show Fast / Slow (only matters in initiative battles)
 }
@@ -33,6 +41,15 @@ SpellDetails.TargetText = table.freeze({
 	SingleAlly = "One ally or you",
 	AllAllies = "Your whole team",
 	FallenAlly = "A fallen ally",
+} :: { [string]: string })
+
+-- P8a2: targets in card words.
+SpellDetails.ShortTarget = table.freeze({
+	SingleEnemy = "1 enemy",
+	AllEnemies = "All enemies",
+	SingleAlly = "Ally or you",
+	AllAllies = "Whole team",
+	FallenAlly = "Fallen ally",
 } :: { [string]: string })
 
 local function rounds(n: number): string
@@ -101,6 +118,61 @@ function SpellDetails.effectLine(effect: Effect, spell: Spell): string?
 		return `Deflect: the next single-target enemy spell at {if onEnemy then "it" else "them"} {window(effect.rounds)} hits another enemy instead`
 	elseif effect.kind == "Bond" then
 		return `Life Bond: {effect.percent}% of the spell damage they take goes to you, {window(effect.rounds)}`
+	end
+	return nil
+end
+
+-- P8a2: card words for one effect: the effect's name and numbers, no rules (the fighter details explain a status
+-- once it is on someone). Every Effect kind must have a branch (SpellDetails.spec checks).
+function SpellDetails.shortLine(effect: Effect, spell: Spell): string?
+	local onEnemy = spell.targeting == "SingleEnemy" or spell.targeting == "AllEnemies"
+	local its = if onEnemy then "its" else "their"
+	if effect.kind == "Damage" then
+		local text = `{effect.min}-{effect.max} damage`
+		if effect.afflictedBonus then
+			text ..= `, +{effect.afflictedBonus}% if afflicted`
+		end
+		return text
+	elseif effect.kind == "Shield" then
+		return `Shield {effect.amount}`
+	elseif effect.kind == "Burn" then
+		return `Burn {effect.damagePerTurn} × {rounds(effect.turns)}`
+	elseif effect.kind == "Heal" then
+		return `Heal {effect.amount}`
+	elseif effect.kind == "Freeze" then
+		return "Freeze: skips a turn"
+	elseif effect.kind == "Charm" then
+		return `Boost: next hit +{effect.percent}%`
+	elseif effect.kind == "Weaken" then
+		return `Weaken: next hit -{effect.percent}%`
+	elseif effect.kind == "Dispel" then
+		return "Breaks shield and boost"
+	elseif effect.kind == "Trap" then
+		return `Mark: takes +{effect.percent}% next`
+	elseif effect.kind == "Taunt" then
+		return `Taunt for {rounds(effect.rounds + 1)}`
+	elseif effect.kind == "Reflect" then
+		return `Reflect {BattleRules.ReflectPercent}%, up to {effect.amount}`
+	elseif effect.kind == "Energy" then
+		return `+{effect.amount} energy`
+	elseif effect.kind == "Regen" then
+		return `Regen {effect.healPerTurn} × {rounds(effect.turns)}`
+	elseif effect.kind == "Interrupt" then
+		return `Stops {its} next action`
+	elseif effect.kind == "Revive" then
+		return `Revive at {effect.percent}% health`
+	elseif effect.kind == "Cleanse" then
+		return "Cures burns, weakness, freeze"
+	elseif effect.kind == "Haste" then
+		return `Haste +{effect.amount} for {rounds(effect.rounds)}`
+	elseif effect.kind == "Delay" then
+		return `Delay -{effect.amount} for {rounds(effect.rounds)}`
+	elseif effect.kind == "Evade" then
+		return "Veil: dodges the next spell"
+	elseif effect.kind == "Deflect" then
+		return "Deflect the next spell"
+	elseif effect.kind == "Bond" then
+		return `Life Bond: you take {effect.percent}%`
 	end
 	return nil
 end
@@ -210,6 +282,51 @@ function SpellDetails.describe(spell: Spell, options: Options?): Details
 		lines = lines,
 		teamUps = teamUps,
 	}
+end
+
+-- P8a2: the card face (see Face).
+function SpellDetails.face(spell: Spell, options: Options?): Face
+	local header = `{spell.school} · {SpellDetails.ShortTarget[spell.targeting] or spell.targeting}`
+	if options and options.initiative then
+		local speed = SpellSpeed.label(spell)
+		if speed then
+			header ..= ` · {speed}`
+		end
+	end
+	local lines = {}
+	if spell.charge then
+		table.insert(lines, if spell.charge == 1 then "Lands next round" else `Lands in {spell.charge} rounds`)
+	end
+	for _, effect in spell.effects do
+		local line = SpellDetails.shortLine(effect, spell)
+		if line then
+			table.insert(lines, line)
+		end
+	end
+	local resource = resourceOf(spell.school)
+	if spell.empower and resource then
+		table.insert(lines, `Spends {resource}: +{spell.empower}% each`)
+	end
+	if spell.momentum then
+		table.insert(lines, `+{spell.momentum} Momentum`)
+	end
+	local setsOff, setsUp = {}, {}
+	for _, reaction in ReactionConfig.All do
+		local trigger, setup = SpellDetails.Triggers[reaction.id], SpellDetails.Setups[reaction.id]
+		if trigger and trigger(spell) then
+			table.insert(setsOff, reaction.displayName)
+		elseif setup and setup(spell) then
+			table.insert(setsUp, reaction.displayName)
+		end
+	end
+	local teamUps = {}
+	if #setsOff > 0 then
+		table.insert(teamUps, "Sets off: " .. table.concat(setsOff, ", "))
+	end
+	if #setsUp > 0 then
+		table.insert(teamUps, "Sets up: " .. table.concat(setsUp, ", "))
+	end
+	return { header = header, lines = lines, teamUps = teamUps }
 end
 
 return table.freeze(SpellDetails)

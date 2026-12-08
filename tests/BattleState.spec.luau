@@ -542,16 +542,15 @@ return function(T)
 		end
 	)
 
-	T.test("P8a2: hovering or picking a card grows it with its details; a tap drops a stale hover", function()
+	T.test("P8a2: hovering or picking a card grows it; a tap drops a stale hover", function()
 		local state = ready()
 		local function zoomed(): any
 			local found = nil
 			for _, card in BattleState.view(state, NOW).cards do
+				T.truthy(card.face, `{card.name} has its card words`)
 				if card.zoomed then
 					T.truthy(found == nil, "one card at most")
 					found = card
-				else
-					T.equal(card.details, nil, "details on the grown card only")
 				end
 			end
 			return found
@@ -559,18 +558,18 @@ return function(T)
 		T.equal(zoomed(), nil, "nothing picked")
 		BattleState.hoverCard(state, cardId("ember_flame_serpent"))
 		local card = zoomed()
-		T.truthy(card and card.details.title == "Flame Serpent", "hovered (even when it can't be afforded)")
+		T.truthy(card and card.name == "Flame Serpent", "hovered (even when it can't be afforded)")
 		BattleState.hoverCard(state, nil)
 		T.equal(zoomed(), nil)
 		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
-		T.equal(zoomed().details.title, "Cinder Bolt", "picked")
+		T.equal(zoomed().name, "Cinder Bolt", "picked")
 		BattleState.hoverCard(state, cardId("ember_flame_serpent"))
-		T.equal(zoomed().details.title, "Flame Serpent", "hover wins")
+		T.equal(zoomed().name, "Flame Serpent", "hover wins")
 		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW) -- deselects, and drops the hover
 		T.equal(zoomed(), nil)
 		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
 		BattleState.hoverCard(state, "gone")
-		T.equal(zoomed().details.title, "Cinder Bolt", "a hover on a card no longer in the hand doesn't count")
+		T.equal(zoomed().name, "Cinder Bolt", "a hover on a card no longer in the hand doesn't count")
 		T.equal(BattleState.view(state, NOW).inspect, nil, "cards no longer use the details panel")
 	end)
 

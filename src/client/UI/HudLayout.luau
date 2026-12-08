@@ -25,11 +25,12 @@ export type Layout = {
 	-- P8b: the fighter details panel (P8a's card details moved onto the card: see zoomLane). Bigger screens: above the
 	-- hint between the side panels. Phones: everything above the hand, shown only while a row is held down.
 	inspect: Rect,
-	-- P8a2: a picked card (or, with a mouse, the card under it) grows in place to show its details, as tall as they
-	-- need (HudLayout.zoomRect): within `zoomLane` (between the side panels, below the log toggle, down to the hand's
-	-- bottom) and `zoomWidth` wide, so it never covers the panels, the top bar or Pass.
+	-- P8a2: a picked card (or, with a mouse, the card under it) keeps its shape and grows to zoomWidth x zoomHeight
+	-- (HudLayout.zoomRect), within `zoomLane` (between the side panels, below the log toggle, down to the hand's
+	-- bottom), so it never covers the panels, the top bar or Pass.
 	zoomLane: Rect,
 	zoomWidth: number,
+	zoomHeight: number,
 	-- P8c: tapping the top bar opens the full battle log; this is its tap area (the top bar, at least a touch target
 	-- tall, hanging into the open battle view on phones). The open log covers `logPanel`.
 	logToggle: Rect,
@@ -58,9 +59,8 @@ HudLayout.Rules = table.freeze({
 	CompactHeight = 500, -- below this screen height: phone layout
 	MinTextSize = 14,
 	InspectMaxWidth = 460, -- P8a
-	ZoomCardWidths = 1.8, -- P8a2: an enlarged card is this many cards wide, within the two limits below (px at text 1)
-	ZoomMinWidth = 220,
-	ZoomMaxWidth = 340,
+	ZoomScale = 1.6, -- P8a2: a picked card grows this many times, keeping its shape...
+	ZoomMinWidth = 200, -- ...to at least this wide (px at text 1: room for its words on phones' small cards)
 	MinHintWidth = 240, -- P8d: with bigger text the hint keeps this much room between the panels (ALL11 phone width)
 	InspectHeight = 190, -- P8a, P8b: title, header and up to eight 14 px lines (P8d: nine at the largest text size)
 	LogPanelMaxWidth = 560, -- P8c
@@ -187,11 +187,9 @@ function HudLayout.compute(
 	-- P8a2: room for an enlarged card.
 	local laneTop = math.max(viewTop, logToggle.y + logToggle.h + gap)
 	local zoomLane = rect(hint.x, laneTop, hint.w, bottom - laneTop)
-	-- Phones: as wide as the lane allows, so long details take fewer lines (the lane is narrow there).
-	local wanted = if compact
-		then rules.ZoomMaxWidth * scale
-		else clamp(cardW * rules.ZoomCardWidths, rules.ZoomMinWidth * scale, rules.ZoomMaxWidth * scale)
-	local zoomWidth = math.floor(math.min(zoomLane.w, wanted))
+	local grow = math.max(rules.ZoomScale, rules.ZoomMinWidth * scale / cardW)
+	grow = math.min(grow, zoomLane.w / cardW, zoomLane.h / cardH)
+	local zoomWidth, zoomHeight = math.floor(cardW * grow), math.floor(cardH * grow)
 	local logPanel
 	if compact then
 		logPanel = inspect
@@ -213,6 +211,7 @@ function HudLayout.compute(
 		logPanel = logPanel,
 		zoomLane = zoomLane,
 		zoomWidth = zoomWidth,
+		zoomHeight = zoomHeight,
 		hand = hand,
 		cards = cards,
 		pass = pass,
@@ -221,18 +220,11 @@ function HudLayout.compute(
 	}
 end
 
--- P8a2: an enlarged card's height for `textHeight` px of header and details at text room `scale`: 10 px above the
--- name, its line, 2 px, the text, then 12 px below (BattleHud.drawZoom lays it out the same way).
-function HudLayout.zoomHeight(textHeight: number, scale: number): number
-	return math.ceil(10 + 22 * scale + textHeight + 12)
-end
-
--- P8a2: card `index` enlarged to `height` (at least the card, at most the lane), standing on the hand's bottom and
--- centered over its slot: within the hand while it stays below the side panels, else within the lane between them.
-function HudLayout.zoomRect(layout: Layout, index: number, height: number): Rect
-	local card, lane, w = layout.cards[index], layout.zoomLane, layout.zoomWidth
-	local h = clamp(height, card.h, lane.h)
-	local top = lane.y + lane.h - h
+-- P8a2: card `index` grown, standing on the hand's bottom and centered over its slot: within the hand while it stays
+-- below the side panels, else within the lane between them.
+function HudLayout.zoomRect(layout: Layout, index: number): Rect
+	local card, lane, w, h = layout.cards[index], layout.zoomLane, layout.zoomWidth, layout.zoomHeight
+	local top = card.y + card.h - h
 	local panels = math.max(layout.party.y + layout.party.h, layout.enemy.y + layout.enemy.h)
 	local low, high = lane.x, lane.x + lane.w
 	if top > panels and layout.hand.w >= w then

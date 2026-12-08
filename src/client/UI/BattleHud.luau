@@ -45,7 +45,6 @@ type CardUi = {
 	name: TextLabel,
 	cost: TextLabel,
 	text: TextLabel,
-	header: TextLabel, -- P8a2: "School · cost · targets", on the enlarged card only
 	stripe: Frame,
 	stroke: UIStroke,
 }
@@ -89,6 +88,7 @@ export type Hud = {
 
 local BattleHud = {}
 
+BattleHud.ZoomTextSize = 22 -- P8a2: the grown card's words at their largest (px at text 1)
 BattleHud.HoldSeconds = 0.35 -- P8b: a press this long on a row shows the fighter's details instead of targeting
 BattleHud.ChipHeight = 17 -- P8b
 BattleHud.ChipGap = 4
@@ -323,25 +323,18 @@ local function makeCard(hud: Hud, index: number): CardUi
 		Parent = button,
 		Position = UDim2.new(0, 6, 0.42, 0),
 		Size = UDim2.new(1, -12, 0.56, 0),
-		TextColor3 = color("Slate"),
+		TextColor3 = color("Night"),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 12, -- card detail text, shown on bigger screens only
+		TextSize = 12, -- card text, shown small on bigger screens only (phones: on the grown card)
+		RichText = true, -- P8a2: the "School · targets" line in Slate, the rest in Night
 	})
-	-- P8a2: on the grown card, details that don't fit at full size shrink to fit, never below 14 px (like P8b's panel).
+	-- P8a2: on the grown card the words shrink to fit if they must, never below 14 px (like P8b's panel).
 	hud.textSizes[make(
 		"UITextSizeConstraint",
-		{ Parent = text, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = HudLayout.Rules.MinTextSize }
+		{ Parent = text, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = BattleHud.ZoomTextSize }
 	)] =
-		HudLayout.Rules.MinTextSize
-	local header = label({
-		Parent = button,
-		TextColor3 = color("Slate"),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 14,
-		Visible = false,
-	})
+		BattleHud.ZoomTextSize
 	-- P8a2: a tap picks the card (it grows to show its details); tapping the grown card is tapping that card.
 	button.Activated:Connect(function()
 		local id = hud.cardIds[index]
@@ -367,13 +360,12 @@ local function makeCard(hud: Hud, index: number): CardUi
 		end
 	end)
 	button.Name = `Card{index}`
-	name.Name, cost.Name, text.Name, stripe.Name, header.Name = "Name", "Cost", "Description", "Stripe", "Header"
+	name.Name, cost.Name, text.Name, stripe.Name = "Name", "Cost", "Description", "Stripe"
 	return {
 		button = button,
 		name = name,
 		cost = cost,
 		text = text,
-		header = header,
 		stripe = stripe,
 		stroke = stroke,
 	}
@@ -692,36 +684,60 @@ local function textHeight(text: string, size: number, font: Enum.Font, width: nu
 	return height
 end
 
--- P8a2: the zoomed card, grown in place: name and cost, "School · cost · targets", then every effect and team-up
--- line, all 14 px or larger, as tall as they need (HudLayout.zoomHeight). Returns where it now stands.
-local function drawZoom(ui: CardUi, details: any, layout: HudLayout.Layout, index: number): HudLayout.Rect
-	local s = layout.textScale
-	local width = layout.zoomWidth - 16
-	local body = table.clone(details.lines)
-	for _, line in details.teamUps do
-		table.insert(body, line)
+-- P8a2: a card face as rich text: "School · targets" in Slate, the effect lines, then (grown card only) the team-ups
+-- in Slate. Made once per face and size: faces are shared per spell.
+local smallTexts: { [any]: string } = {}
+local grownTexts: { [any]: string } = {}
+local function escape(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+local function faceText(face: any, grown: boolean): string
+	local cache = if grown then grownTexts else smallTexts
+	local cached = cache[face]
+	if cached then
+		return cached
 	end
-	local bodyText = table.concat(body, "\n")
-	local headerH = textHeight(details.header, 14, Enum.Font.Gotham, width)
-	local bodyH = textHeight(bodyText, 14, Enum.Font.Gotham, width)
-	local zoom = HudLayout.zoomRect(layout, index, HudLayout.zoomHeight(headerH + 4 + bodyH, s))
+	local slate = color("Slate"):ToHex()
+	local parts = { `<font color="#{slate}">{escape(face.header)}</font>` }
+	for _, line in face.lines do
+		table.insert(parts, escape(line))
+	end
+	if grown then
+		for _, line in face.teamUps do
+			table.insert(parts, `<font color="#{slate}">{escape(line)}</font>`)
+		end
+	end
+	local text = table.concat(parts, "\n")
+	cache[face] = text
+	return text
+end
+
+-- P8a2: the picked card, grown: the same card, bigger (HudLayout.zoomRect), its words up to ZoomTextSize and never
+-- below 14 px, team-ups included. Returns where it now stands.
+local function drawZoom(ui: CardUi, card: any, layout: HudLayout.Layout, index: number): HudLayout.Rect
+	local s = layout.textScale
+	local zoom = HudLayout.zoomRect(layout, index)
 	place(ui.button, zoom)
 	ui.button.ZIndex = 2 -- over the other cards and the hint; under the log and the fighter details
-	local nameH = math.floor(22 * s)
-	ui.name.Position = UDim2.fromOffset(8, 10)
-	ui.name.Size = UDim2.new(1, -44, 0, nameH)
-	ui.name.TextSize = 16
-	ui.header.Visible = true
-	ui.header.Text = details.header
-	ui.header.Position = UDim2.fromOffset(8, 10 + nameH + 2)
-	ui.header.Size = UDim2.new(1, -16, 0, headerH)
+	local badge = math.floor(32 * s)
+	ui.cost.Position = UDim2.new(1, -(badge + 8), 0, 14)
+	ui.cost.Size = UDim2.fromOffset(badge, badge)
+	ui.cost.TextSize = 20
+	local nameW = zoom.w - badge - 26
+	local nameSize = if layout.compact then 20 else 24 -- a little bigger than the words below it
+	local nameH = math.max(badge, textHeight(card.name, nameSize, Enum.Font.GothamBold, nameW))
+	ui.name.Position = UDim2.fromOffset(10, 14)
+	ui.name.Size = UDim2.fromOffset(nameW, nameH)
+	ui.name.TextSize = nameSize
+	-- Where the small card's words start, below the name if it needs two lines (phones' small cards have no words: right
+	-- below the name).
+	local below = 14 + nameH + 8
+	local top = if layout.compact then below else math.max(math.floor(zoom.h * 0.42), below)
 	ui.text.Visible = true
-	ui.text.Text = bodyText
-	ui.text.Position = UDim2.fromOffset(8, 10 + nameH + 2 + headerH + 4)
-	ui.text.Size = UDim2.new(1, -16, 1, -(10 + nameH + 2 + headerH + 4 + 6))
-	ui.text.TextSize = 14
-	ui.text.TextScaled = true -- full size when it fits (its MaxTextSize is 14 x the text room), else down to 14 px
-	ui.text.TextColor3 = color("Night")
+	ui.text.Text = if card.face then faceText(card.face, true) else card.description
+	ui.text.Position = UDim2.fromOffset(10, top)
+	ui.text.Size = UDim2.new(1, -20, 1, -(top + 10))
+	ui.text.TextScaled = true -- full size when it fits, else smaller, never below 14 px (its UITextSizeConstraint)
 	return zoom
 end
 
@@ -932,15 +948,15 @@ function BattleHud.render(hud: Hud, view: View)
 		end
 	end
 	-- Cards in the hand: lift the selected one a little, shake a refused one (U22). P8a2: the zoomed card grows in
-	-- place with its details, and the hint moves up above it.
+	-- place, keeping its shape, and the hint moves up above it.
 	local layout = hud.layout
 	if layout then
 		local hint = layout.hint
 		for index, ui in hud.cards do
 			local card = view.cards[index]
 			local rect = layout.cards[index]
-			if card and rect and card.zoomed and card.details then
-				local zoom = drawZoom(ui, card.details, layout, index)
+			if card and rect and card.zoomed then
+				local zoom = drawZoom(ui, card, layout, index)
 				if zoom.y < hint.y + hint.h and zoom.x < hint.x + hint.w and hint.x < zoom.x + zoom.w then
 					local gap = if layout.compact then 6 else 10
 					hint = {
@@ -957,7 +973,9 @@ function BattleHud.render(hud: Hud, view: View)
 					{ x = rect.x + shakeX, y = rect.y - (if card.selected then 12 else 0), w = rect.w, h = rect.h }
 				)
 				ui.button.ZIndex = 1
-				ui.header.Visible = false
+				ui.cost.Position = UDim2.new(1, -30, 0, 10)
+				ui.cost.Size = UDim2.fromOffset(24, 24)
+				ui.cost.TextSize = 16
 				-- Phones: the name goes under the cost badge and gets the full card width; detail text is hidden there.
 				if layout.compact then
 					ui.name.Position = UDim2.fromOffset(6, 36)
@@ -968,13 +986,13 @@ function BattleHud.render(hud: Hud, view: View)
 				end
 				ui.name.TextSize = 14
 				-- P8d: the school in words as well as the stripe color (bigger screens; phones: pick it to read it).
-				ui.text.Text = `{card.school}. {card.description}`
+				-- P8a2: in short: "School · targets", then a line per effect.
+				ui.text.Text = if card.face then faceText(card.face, false) else `{card.school}. {card.description}`
 				ui.text.Visible = not layout.compact -- phones: name and cost only, keeping phone text 14 px or larger
 				ui.text.Position = UDim2.new(0, 6, 0.42, 0)
 				ui.text.Size = UDim2.new(1, -12, 0.56, 0)
 				ui.text.TextSize = 12
 				ui.text.TextScaled = false
-				ui.text.TextColor3 = color("Slate")
 			end
 		end
 		place(hud.hint, hint)

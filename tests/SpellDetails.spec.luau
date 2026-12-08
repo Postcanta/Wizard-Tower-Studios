@@ -78,6 +78,39 @@ return function(T)
 		T.truthy(contains(sovereign.lines, "Spends all your Momentum: +20% per charge"), "empower")
 	end)
 
+	T.test("P8a2: card words: every effect kind has them, and every card says it in a few short lines", function()
+		local probe = SpellConfig.get("ember_cinder_bolt") :: SpellConfig.Spell
+		for _, effect in EVERY_KIND do
+			T.truthy(SpellDetails.shortLine(effect, probe), effect.kind)
+		end
+		for _, spell in SpellConfig.All do
+			if not spell.id:match("^enemy_") then
+				local face = SpellDetails.face(spell, { initiative = true })
+				T.truthy(SpellDetails.ShortTarget[spell.targeting], `{spell.id} targeting`)
+				T.truthy(#face.lines >= #spell.effects, `{spell.id}: a line per effect`)
+				T.truthy(1 + #face.lines + #face.teamUps <= 6, `{spell.id}: six lines at most`)
+				for _, line in face.lines do
+					T.truthy(utf8.len(line) :: number <= 34, `{spell.id}: "{line}" is short`)
+				end
+			end
+		end
+	end)
+
+	T.test("P8a2: Wind Blade's card: school, targets, damage, Momentum and team-ups in short", function()
+		local face = SpellDetails.face(SpellConfig.get("zephyr_wind_blade") :: SpellConfig.Spell)
+		T.equal(face.header, "Zephyr · 1 enemy")
+		T.truthy(contains(face.lines, "140-160 damage"), "damage")
+		T.truthy(contains(face.lines, "+1 Momentum"), "momentum")
+		T.truthy(contains(face.teamUps, "Sets off: Wildfire"), "Wildfire")
+		T.truthy(contains(face.teamUps, "Sets up: Second Wind"), "Second Wind")
+		local guard =
+			SpellDetails.face(SpellConfig.get("glacier_frozen_guard") :: SpellConfig.Spell, { initiative = true })
+		T.equal(guard.header, "Glacier · Ally or you · Fast")
+		T.truthy(contains(guard.lines, "Taunt for 2 rounds"), "taunt: this round and 1 more")
+		local serpent = SpellDetails.face(SpellConfig.get("ember_flame_serpent") :: SpellConfig.Spell)
+		T.truthy(contains(serpent.lines, "Burn 70 × 2 rounds"), "burn")
+	end)
+
 	T.test("P8a: every reaction can be set off and set up by some player spell", function()
 		for _, reaction in ReactionConfig.All do
 			local trigger, setup = SpellDetails.Triggers[reaction.id], SpellDetails.Setups[reaction.id]

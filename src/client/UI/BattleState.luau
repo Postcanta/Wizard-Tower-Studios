@@ -117,10 +117,10 @@ export type CardView = {
 	playable: boolean,
 	selected: boolean,
 	shaking: boolean, -- refused or unaffordable just now: the HUD shakes it (U22)
-	-- P8a2: the card shown enlarged with its details on it: the one under the mouse (desktop), else the selected one.
-	-- At most one card, never once the battle is over.
+	-- P8a2: the card shown grown, team-ups and all: the one under the mouse (desktop), else the selected one. At most
+	-- one card, never once the battle is over.
 	zoomed: boolean,
-	details: SpellDetails.Details?, -- the zoomed card's only
+	face: SpellDetails.Face?, -- P8a2: what the card says, in short (nil for an unknown spell)
 }
 
 export type View = {
@@ -1131,6 +1131,18 @@ local function waitingFor(state: State): string
 	return if #names > 0 then `Waiting for {table.concat(names, ", ")}...` else "Waiting for the round to resolve..."
 end
 
+-- P8a2: card faces, made once per spell (the view is rebuilt every frame; spells never change in a session).
+local faces: { [string]: SpellDetails.Face } = {}
+local function faceOf(spell: SpellConfig.Spell, initiative: boolean): SpellDetails.Face
+	local key = `{spell.id}:{initiative}`
+	local face = faces[key]
+	if not face then
+		face = SpellDetails.face(spell, { initiative = initiative })
+		faces[key] = face
+	end
+	return face
+end
+
 function BattleState.view(state: State, now: number): View
 	local snapshot = state.snapshot
 	local targets = BattleState.validTargets(state)
@@ -1191,7 +1203,6 @@ function BattleState.view(state: State, now: number): View
 		end
 		for _, card in hand.cards do
 			local spell = SpellConfig.get(card.spellId)
-			local zoomed = card.cardId == zoomId
 			table.insert(view.cards, {
 				cardId = card.cardId,
 				name = if spell then spell.displayName else card.spellId,
@@ -1206,10 +1217,8 @@ function BattleState.view(state: State, now: number): View
 				playable = card.playable,
 				selected = card.cardId == state.selectedCardId,
 				shaking = card.cardId == state.shakeCardId and now < state.shakeUntil,
-				zoomed = zoomed,
-				details = if zoomed and spell
-					then SpellDetails.describe(spell, { initiative = snapshot.initiative == true })
-					else nil,
+				zoomed = card.cardId == zoomId,
+				face = if spell then faceOf(spell, snapshot.initiative == true) else nil,
 			})
 		end
 	end
