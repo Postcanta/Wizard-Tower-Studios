@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41) or "Interrupt" (G43)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43) or "Revive" (G44)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -222,6 +222,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
+	-- G44: an ember arcs to the fallen ally; the rebirth plays on the Revived event.
+	ember_phoenix_rite = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.8,
+		travel = 0.5,
+		sound = "SfxCastEmber",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -247,6 +255,7 @@ EffectPlan.Timing = table.freeze({
 	FrozenSeconds = 0.6, -- A31: a frozen participant's ice shivers as its turn is lost
 	AfterStatus = 0.4,
 	ShatterSeconds = 0.3, -- G40: the shatter's ice closes over the flames before it bursts and the damage lands
+	ReviveSeconds = 1.4, -- G44: the rebirth pillar
 })
 
 -- G29: the color of each status's looks (Palette names).
@@ -489,6 +498,19 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				landed = t
 				t += T.AfterBurnFlare
 			end
+		elseif event.kind == "Revived" then
+			-- G44: a pillar of fire rises from the ally's dais and they stand back up in it.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Ember",
+				scale = 1,
+				duration = T.ReviveSeconds,
+				status = "Revive",
+			})
+			landed = t
+			t += T.ReviveSeconds
 		elseif event.kind == "Reaction" and event.reaction == "ThermalShatter" then
 			-- G40: the flames freeze and burst into ice, embers and steam; its damage (the next event) lands with it.
 			add({

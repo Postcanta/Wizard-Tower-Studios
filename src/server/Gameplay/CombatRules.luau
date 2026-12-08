@@ -106,6 +106,16 @@ function CombatRules.interrupt(battle: Battle, target: Participant): boolean
 end
 
 local function isValidTarget(spell: Spell, caster: Participant, target: Participant?): boolean
+	if spell.targeting == "FallenAlly" then
+		-- G44: a teammate who has fallen (and been reported), is still here and hasn't been brought back before.
+		return target ~= nil
+			and target ~= caster
+			and target.team == caster.team
+			and target.health <= 0
+			and target.defeated
+			and not target.revived
+			and (target.kind ~= "Player" or target.connected)
+	end
 	if not target or target.health <= 0 then
 		return false
 	end
@@ -231,7 +241,15 @@ function CombatRules.new(): Battle.Rules
 		else
 			local target = Battle.participant(battle, intent.targetId)
 			if not isValidTarget(spell, caster, target) then
-				if spell.targeting == "SingleAlly" then
+				if spell.targeting == "FallenAlly" then
+					-- G44: whoever it was for is back or gone; another fallen ally, or nothing (and nothing is paid).
+					target = nil
+					for _, p in battle.order do
+						if not target and isValidTarget(spell, caster, p) then
+							target = p
+						end
+					end
+				elseif spell.targeting == "SingleAlly" then
 					target = caster
 				else
 					local foes = foesOf(battle, caster)
@@ -270,10 +288,27 @@ function CombatRules.new(): Battle.Rules
 		for _, target in targets do
 			local kind = kindOf(target)
 			for _, effect in spell.effects do
-				if target.health <= 0 then
+				if target.health <= 0 and effect.kind ~= "Revive" then
 					break
 				end
-				if effect.kind == "Damage" then
+				if effect.kind == "Revive" then
+					-- G44: back with a clean slate (no shield, burns or other effects), once per battle.
+					if target.health <= 0 and not target.revived then
+						target.health = math.max(1, math.floor(target.maxHealth * effect.percent / 100))
+						target.defeated = false
+						target.revived = true
+						target.shield = 0
+						table.clear(target.burns)
+						target.charm, target.weakness, target.mark, target.reflect = 0, 0, 0, 0
+						target.regen, target.tauntRound, target.frozenRound, target.interruptRound = nil, nil, nil, nil
+						table.insert(events, {
+							kind = "Revived",
+							sourceId = caster.id,
+							targetId = target.id,
+							health = target.health,
+						})
+					end
+				elseif effect.kind == "Damage" then
 					local amount = CombatRules.boosted(caster, Battle.randomInt(battle, effect.min, effect.max))
 					-- G36: a mark on the target goes off on the first spell damage it takes, from anyone, then is gone.
 					local mark = target.mark

@@ -359,7 +359,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Revive" (G44), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -759,6 +759,50 @@ function StatusVisuals.burst(
 		end
 		local l = light(holder, "Tempest", if resisted then 1 else 2.5, 10 * f)
 		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Revive" then
+		-- G44 Phoenix Rite: a ring of fire on the dais, then a pillar of flame rises through the ally and burns out in a
+		-- shower of embers.
+		local fireRing = newPart(model, "FireRing", "Ember")
+		fireRing.Shape = Enum.PartType.Cylinder
+		fireRing.Transparency = 0.3
+		fireRing.Size = Vector3.new(0.12, 1 * f, 1 * f)
+		fireRing.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		tween(fireRing, seconds * 0.25, { Size = Vector3.new(0.12, 4.4 * f, 4.4 * f) })
+		local pillar = newPart(model, "Pillar", "EmberGlow")
+		pillar.Shape = Enum.PartType.Cylinder
+		pillar.Transparency = 0.35
+		pillar.Size = Vector3.new(0.1, 2.4 * f, 2.4 * f)
+		pillar.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.rad(90))
+		task.delay(seconds * 0.2, function()
+			if pillar.Parent then
+				local h = height * 3.2
+				tween(pillar, seconds * 0.35, {
+					Size = Vector3.new(h, 2.4 * f, 2.4 * f),
+					CFrame = CFrame.new(ground + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+				})
+			end
+		end)
+		task.delay(seconds * 0.6, function()
+			if pillar.Parent then
+				tween(pillar, seconds * 0.4, { Transparency = 1, Size = pillar.Size * Vector3.new(1, 0.4, 0.4) })
+				tween(fireRing, seconds * 0.4, { Transparency = 1 })
+				emitter(holder, {
+					from = "EmberGlow",
+					to = "Burn",
+					rate = 0,
+					life = NumberRange.new(0.7, 1.2),
+					speed = NumberRange.new(5, 9),
+					size = 0.4,
+					accel = Vector3.new(0, -8, 0),
+					spread = 70,
+				}):Emit(30)
+			end
+		end)
+		local l = light(holder, "Ember", 0, 16 * f)
+		tween(l, seconds * 0.5, { Brightness = 5 })
+		task.delay(seconds * 0.5, function()
+			tween(l, seconds * 0.5, { Brightness = 0 })
+		end)
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.
 		local column = newPart(model, "Column", "Health")

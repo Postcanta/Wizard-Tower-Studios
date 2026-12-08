@@ -102,6 +102,7 @@ export type ParticipantPublic = {
 	discardCount: number,
 	hasActed: boolean, -- planning only: whether an action was accepted this round
 	connected: boolean,
+	revived: boolean?, -- G44: already brought back once this battle (can't be again)
 }
 
 export type BattleSnapshot = {
@@ -165,6 +166,8 @@ export type PresentationEvent =
 	-- G40: a reaction went off on the target (sourceId: whose spell set it off). ThermalShatter: a Glacier hit on a
 	-- burning target ends its burns; a Damage event with `reaction` follows (amount 0 if the burns had nothing left).
 	| { kind: "Reaction", reaction: ReactionKind, sourceId: ParticipantId, targetId: ParticipantId }
+	-- G44: a fallen participant was brought back with `health`; its old statuses are gone.
+	| { kind: "Revived", sourceId: ParticipantId, targetId: ParticipantId, health: number }
 	| { kind: "Defeated", participantId: ParticipantId }
 	| { kind: "BattleEnded", outcome: Outcome }
 

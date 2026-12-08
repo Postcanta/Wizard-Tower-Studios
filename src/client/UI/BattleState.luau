@@ -324,6 +324,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
 	elseif e.kind == "Reaction" and e.reaction == "ThermalShatter" then
 		return `Thermal Shatter! Frost shatters {possessive(nameOf(state, e.targetId))} flames` -- G40
+	elseif e.kind == "Revived" then
+		return `{nameOf(state, e.targetId)} {if e.targetId == state.myId then "rise" else "rises"} from the ashes with {e.health} health` -- G44
 	elseif e.kind == "EnergyGained" then
 		-- G39
 		local who = nameOf(state, e.targetId)
@@ -480,6 +482,10 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 				table.remove(p.statuses, i)
 			end
 		end
+	elseif event.kind == "Revived" and event.targetId == p.id then
+		p.health = event.health -- G44: back with a clean slate
+		p.revived = true
+		table.clear(p.statuses)
 	elseif event.kind == "EnergyGained" and event.targetId == p.id then
 		p.energy += event.amount -- G39
 	elseif event.kind == "Dispelled" and event.targetId == p.id then
@@ -566,7 +572,12 @@ function BattleState.validTargets(state: State): { [string]: boolean }
 		return result
 	end
 	for _, p in snapshot.participants do
-		if p.health > 0 then
+		if spell.targeting == "FallenAlly" then
+			-- G44: only fallen teammates who are still here and haven't been brought back before
+			if p.health <= 0 and p.team == mine.team and p.id ~= mine.id and p.connected and not p.revived then
+				result[p.id] = true
+			end
+		elseif p.health > 0 then
 			local ally = p.team == mine.team
 			if (spell.targeting == "SingleAlly" or spell.targeting == "AllAllies") == ally then
 				result[p.id] = true

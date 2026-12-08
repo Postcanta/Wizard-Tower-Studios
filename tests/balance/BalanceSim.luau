@@ -69,7 +69,17 @@ local function botRequest(battle: Battle, p: Participant): any
 	for _, card in p.hand do
 		bestDamage = math.max(bestDamage, EnemyAI.averageDamage(SpellConfig.ById[card.spellId]))
 	end
+	-- G44: a fallen teammate who can still be brought back (first in turn order).
+	local fallen: Participant? = nil
+	for _, other in battle.order do
+		if not fallen and other ~= p and other.team == p.team and other.defeated and not other.revived then
+			fallen = other
+		end
+	end
 	local function value(spell: SpellConfig.Spell): number
+		if spell.targeting == "FallenAlly" then
+			return if fallen then SHIELD_FIRST * 2 else 0 -- G44: a teammate back beats anything else
+		end
 		if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
 			local charge = effectOf(spell, "Energy")
 			if charge then
@@ -148,7 +158,10 @@ local function botRequest(battle: Battle, p: Participant): any
 		and not effectOf(spell, "Charm")
 		and not effectOf(spell, "Taunt")
 		and not effectOf(spell, "Energy") -- G37, G39: on itself
-	local targetId = if ally then (if toHurt then (hurt :: Participant).id else p.id) else target.id
+	local targetId = if spell.targeting == "FallenAlly" and fallen
+		then fallen.id -- G44
+		elseif ally then (if toHurt then (hurt :: Participant).id else p.id)
+		else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 

@@ -325,3 +325,17 @@ At 2 energy it was too strong. Swapped in for Static Hex, solo Tempest went from
 | Tempest + Tempest | 94% | 97% | 98% | 98% | 100% | 100% |
 
 It's still strong against a single boss that acts once a round, and a little weaker against packs. Revisit it in P9, when the Sentinel gets phases and more than one action. The level-10 Tempest deck in the matrix is full without it, so the matrix is unchanged.
+
+## G44: Phoenix Rite (resurrection)
+Ember, 4 energy, unlocks at level 8 (others 10). A fallen teammate who is still connected comes back with 30% health and a clean slate (no shield, burns or other effects). Each ally can be revived only once per battle, and you can't target yourself. If the ally is gone by the time it resolves, the rite costs nothing. The revived player acts again from the next round. The HUD only offers fallen teammates as targets.
+
+The level-10 Ember deck in the matrix is full without it, so the matrix is unchanged. Swapped in for Stoke (seed 1234, 1000 battles):
+
+| Party | L8 Sentinel, Stoke | L8 Sentinel, Rite | L10 Sentinel, Stoke | L10 Sentinel, Rite |
+|---|---|---|---|---|
+| Ember | 74% | 75% | 80% | 80% |
+| Ember + Ember | 88% | 96% | 91% | 96% |
+| Ember + Glacier | 96% | 98% | 97% | 98% |
+| Ember + Tempest | 95% | 95% | 97% | 98% |
+
+Solo it's a dead card, which is expected. In pairs it mostly lifts Ember + Ember, the weakest pair, into line with the others. Thornling results don't move (99-100% either way). The once-per-ally limit and 4 energy keep it from dragging fights out. The T30 round-flow test now always casts it when it can, and checks that the screen rebuilds a revive's health correctly (3 revives across its runs).
