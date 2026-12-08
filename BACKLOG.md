@@ -110,7 +110,8 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | G37 | Taunt with Frozen Guard (Glacier, 2 energy: 150 shield on an ally, who draws enemies' single-target spells this round and next) | G | Merged (fd7061f, Wizards v52) |
 | G38 | Reflect with Mirror Ice (Glacier, 2 energy: 100 shield on an ally; half of each spell hit goes back, up to 120) | G | Merged (8028a69, Wizards v53) |
 | G39 | Energy generation with Storm Charge (Tempest, 1 energy: you or an ally gains 3 energy now, up to the max) | G | Merged (4189ca3, Wizards v54) |
-| G40-G44 | cross-school reactions, regeneration, initiative, evasion/interrupt/redirect, resurrection; each with its first spell | G | Planned |
+| G40 | Cross-school reaction: Thermal Shatter (a Glacier hit on a burning target ends its burns and deals 125% of what was left at once) | G | Done (branch g/G40-thermal-shatter) |
+| G41-G44 | regeneration, initiative, evasion/interrupt/redirect, resurrection; each with its first spell | G | Planned |
 | P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
 | P5-P6 | Verdant (Life) and Zephyr (Air) schools | G, A, U | Planned |
