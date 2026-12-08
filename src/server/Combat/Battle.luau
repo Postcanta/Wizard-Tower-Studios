@@ -57,6 +57,9 @@ export type Participant = {
 	tauntRound: number?, -- G37: the last round its taunt holds (enemies' single-target attacks must hit it); nil: none
 	reflect: number, -- G38: damage it can still send back (BattleRules.ReflectPercent of each spell hit); 0: none
 	regen: Regen?, -- G41: healing at the end of each round (one at a time); nil: none
+	-- G43: the round an interrupt cost it an action (counts with freezes for the rest rule), and the round it was used.
+	interruptRound: number?,
+	interruptShown: number?,
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -560,6 +563,8 @@ local function restart(battle: Battle)
 		p.tauntRound = nil
 		p.reflect = 0
 		p.regen = nil
+		p.interruptRound = nil
+		p.interruptShown = nil
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

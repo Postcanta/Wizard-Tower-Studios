@@ -78,6 +78,8 @@ ProgressionConfig.Unlocks = table.freeze({
 	tempest_storm_charge = table.freeze({ own = 6, other = 8 }),
 	-- G41: regeneration.
 	ember_kindled_heart = table.freeze({ own = 6, other = 7 }),
+	-- G43: interrupt.
+	tempest_thunderclap = table.freeze({ own = 7, other = 9 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

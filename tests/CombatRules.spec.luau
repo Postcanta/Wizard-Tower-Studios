@@ -808,4 +808,53 @@ return function(T)
 		h.battle.rules.endRound(h.battle)
 		T.equal(p2.health, 0, "a fallen ally isn't healed")
 	end)
+
+	T.test(
+		"G43: Thunderclap makes the enemy's next spell this round fizzle; freezes and interrupts share one rest",
+		function()
+			local h = start(1)
+			local p, enemy = get(h, "P1"), get(h, "E1")
+			local function clap()
+				p.energy = 3
+				p.hand[1] = { cardId = `clap-{h.battle.round}`, spellId = "tempest_thunderclap" }
+				return h.battle.rules.resolveCast(h.battle, p, {
+					kind = "Cast",
+					battleId = "b1",
+					round = h.battle.round,
+					cardId = `clap-{h.battle.round}`,
+					targetId = "E1",
+				})
+			end
+			local function enemyCasts()
+				enemy.energy = 1
+				enemy.hand = { { cardId = `bolt-{h.battle.round}`, spellId = "enemy_cinder_bolt" } }
+				return h.battle.rules.resolveCast(h.battle, enemy, {
+					kind = "Cast",
+					battleId = "b1",
+					round = h.battle.round,
+					cardId = `bolt-{h.battle.round}`,
+					targetId = "P1",
+				})
+			end
+			local applied = find(clap(), "StatusApplied", "E1")
+			T.truthy(applied and applied.status == "Interrupt" and applied.turns == 1, "took")
+			local fizzled = enemyCasts()
+			T.equal(#fizzled, 1)
+			T.truthy(fizzled[1].kind == "StatusTick" and fizzled[1].status == "Interrupt", "its spell fizzles")
+			T.equal(enemy.energy, 1, "energy kept")
+			T.equal(#enemy.hand, 1, "card kept")
+			T.equal(p.health, p.maxHealth, "nothing landed")
+			T.truthy(find(enemyCasts(), "Damage", "P1"), "only one action: the next one goes ahead")
+			-- Next round it is resting: no second interrupt, and no freeze for the round after either.
+			h.battle.round += 1
+			T.equal(find(clap(), "StatusApplied", "E1").turns, 0, "shrugged off while resting")
+			T.truthy(find(enemyCasts(), "Damage", "P1"), "acts normally")
+			T.equal(CombatRules.freeze(h.battle, enemy), true, "a freeze for the round after is fine again")
+			-- A frozen enemy can't be interrupted the round after its freeze either.
+			h.battle.round += 2
+			T.equal(find(clap(), "StatusApplied", "E1").turns, 0, "resting from the freeze")
+			h.battle.round += 1
+			T.equal(find(clap(), "StatusApplied", "E1").turns, 1, "rested: it takes again")
+		end
+	)
 end

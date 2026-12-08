@@ -490,6 +490,15 @@ return function(T)
 		} :: { any })
 		T.truthy(shatter[1].effect == "Status" and shatter[1].status == "Shatter")
 		T.truthy(shatter[2].effect == "Impact" and shatter[2].at > shatter[1].at)
+		-- G43: a stun that took, one shrugged off (grey, like a resisted freeze), and the fizzle.
+		local stun = EffectPlan.plan({
+			{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 0, turns = 1 },
+			{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 0, turns = 0 },
+			{ kind = "StatusTick", targetId = "E1", status = "Interrupt", amount = 0 },
+		} :: { any })
+		T.truthy(stun[1].status == "Interrupt" and not stun[1].resisted and stun[1].color == "Tempest")
+		T.truthy(stun[2].resisted and stun[2].color == "Mist")
+		T.truthy(stun[3].status == "Interrupt" and stun[3].pulse)
 		T.equal(EffectPlan.auraKey({ kind = "Freeze", amount = 0, turnsLeft = 1 }), "Freeze")
 		T.equal(EffectPlan.auraKey({ kind = "Burn", amount = 20, turnsLeft = 2 }), "VfxBurn")
 		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 60 }), "VfxGlacierShield")

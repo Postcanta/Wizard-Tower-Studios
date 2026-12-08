@@ -311,3 +311,17 @@ At 80 a round, swapped in for Stoke (seed 1234, 1000 battles):
 | Ember + Ember | 85% | 77% | 91% | 84% | 100% | 100% |
 
 Solo Ember lasts longer and wins a little more against the Sentinel's big hits, and a little less against Thornling packs, where speed matters more. Ember + Ember drops at every heal amount I tried (60-100), because losing Stoke takes away the damage boost they give each other. That's about Stoke's value, not the heal, so it ships at 80. In a real deck it's a sustain option next to Hearthfire, not a replacement.
+
+## G43: Thunderclap (interrupt)
+Tempest, 3 energy, unlocks at level 7 (others 9). It hits for 40-50 and stuns: the enemy's next spell this round fizzles, and it keeps the card and energy. Enemies act after players, so it always lands first. Only one action per round can be cancelled. Freezes and interrupts share one rest: after either costs an enemy an action, it can't lose another to either the next round. That stops two players from taking turns freezing and interrupting so an enemy never acts.
+
+At 2 energy it was too strong. Swapped in for Static Hex, solo Tempest went from 84% to 94% at level 10 vs the Sentinel, because the Sentinel acts once a round and losing a turn hurts it a lot. At 3 energy (seed 1234, 1000 battles):
+
+| Party | L7 Sentinel, Hex | L7 Sentinel, Clap | L10 Sentinel, Hex | L10 Sentinel, Clap | L10 Thornlings, Hex | L10 Thornlings, Clap |
+|---|---|---|---|---|---|---|
+| Tempest | 82% | 86% | 84% | 92% | 90% | 88% |
+| Tempest + Ember | 86% | 89% | 91% | 93% | 100% | 100% |
+| Tempest + Glacier | 96% | 95% | 97% | 97% | 100% | 100% |
+| Tempest + Tempest | 94% | 97% | 98% | 98% | 100% | 100% |
+
+It's still strong against a single boss that acts once a round, and a little weaker against packs. Revisit it in P9, when the Sentinel gets phases and more than one action. The level-10 Tempest deck in the matrix is full without it, so the matrix is unchanged.

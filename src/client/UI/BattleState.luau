@@ -304,6 +304,10 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{who} is marked: the next spell to hit it deals {e.amount}% more`
 		elseif e.status == "Taunt" then
 			return if who == "You" then "You draw the enemies' attacks" else `{who} draws the enemies' attacks`
+		elseif e.status == "Interrupt" then
+			return if e.turns == 0
+				then `{who} shrugs off the stun`
+				else `{who} is stunned: its next spell this round fizzles` -- G43
 		elseif e.status == "Regen" then
 			return `{who} {if who == "You" then "glow" else "glows"} warmly: {e.amount} healing a round for {e.turns} rounds` -- G41
 		elseif e.status == "Reflect" then
@@ -312,6 +316,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{who} is burning`
 	elseif e.kind == "StatusTick" and e.status == "Freeze" then
 		return `{nameOf(state, e.targetId)} is frozen and loses the turn`
+	elseif e.kind == "StatusTick" and e.status == "Interrupt" then
+		return `{possessive(nameOf(state, e.targetId))} spell fizzles` -- G43
 	elseif e.kind == "StatusTick" and e.status == "Reflect" then
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
 	elseif e.kind == "StatusTick" and e.status == "Mark" then

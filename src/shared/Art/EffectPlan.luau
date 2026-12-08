@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40) or "Regen" (G41)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41) or "Interrupt" (G43)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -214,6 +214,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.5,
 		sound = "SfxCastEmber",
 	}),
+	-- G43: lightning cracks down on the enemy; the stun crackles round its head after the hit.
+	tempest_thunderclap = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 0.9,
+		travel = 0,
+		sound = "SfxCastTempest",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -250,6 +258,7 @@ EffectPlan.StatusColors = table.freeze({
 	Taunt = "Glacier", -- G37
 	Reflect = "Glacier", -- G38
 	Regen = "Health", -- G41
+	Interrupt = "Tempest", -- G43
 } :: { [string]: string })
 
 -- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
@@ -396,6 +405,20 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterHeal
+		elseif event.kind == "StatusTick" and event.status == "Interrupt" then
+			-- G43: the stunned enemy's spell fizzles in a puff of violet smoke.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Tempest",
+				scale = 1,
+				duration = T.FrozenSeconds,
+				status = "Interrupt",
+				pulse = true,
+			})
+			landed = t
+			t += T.AfterStatus
 		elseif event.kind == "StatusTick" and event.status == "Freeze" then
 			-- G29: frozen, the turn is lost: the ice shivers and chips fly (A31).
 			add({
@@ -439,7 +462,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
 			-- G29: freeze, charm or weakness lands (A31 looks); a resisted freeze cracks and falls apart in grey.
-			local resisted = event.status == "Freeze" and event.turns == 0
+			local resisted = (event.status == "Freeze" or event.status == "Interrupt") and event.turns == 0 -- G43
 			add({
 				at = t,
 				effect = "Status",

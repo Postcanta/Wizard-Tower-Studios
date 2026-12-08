@@ -359,7 +359,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -682,19 +682,82 @@ function StatusVisuals.burst(
 		end)
 	elseif kind == "Regen" then
 		-- G41: a ring of warm light rises from the dais and closes into a glow at the ally's chest.
-		local ring = newPart(model, "Ring", "EmberGlow")
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Transparency = 0.4
-		ring.Size = Vector3.new(0.1, 4 * f, 4 * f)
-		ring.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		local halo = newPart(model, "Ring", "EmberGlow")
+		halo.Shape = Enum.PartType.Cylinder
+		halo.Transparency = 0.4
+		halo.Size = Vector3.new(0.1, 4 * f, 4 * f)
+		halo.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		local chest = CFrame.new(ground + Vector3.new(0, height * 0.9, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		tween(ring, seconds * 0.7, { CFrame = chest, Size = Vector3.new(0.1, 0.6 * f, 0.6 * f), Transparency = 0.1 })
+		tween(halo, seconds * 0.7, { CFrame = chest, Size = Vector3.new(0.1, 0.6 * f, 0.6 * f), Transparency = 0.1 })
 		task.delay(seconds * 0.7, function()
-			if ring.Parent then
-				tween(ring, seconds * 0.3, { Transparency = 1 })
+			if halo.Parent then
+				tween(halo, seconds * 0.3, { Transparency = 1 })
 			end
 		end)
 		local l = light(holder, "EmberGlow", 2.5, 10 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Interrupt" then
+		-- G43 Thunderclap. Placed: violet sparks circle the enemy's head (grey and brief when it shrugs the stun off).
+		-- Its spell fizzling (pulse): a puff of violet smoke and a few dying sparks.
+		local head = ground + Vector3.new(0, height * 1.9, 0)
+		if pulse then
+			local smoke = emitter(holder, {
+				from = "Tempest",
+				to = "Mist",
+				rate = 0,
+				life = NumberRange.new(0.6, 1.1),
+				speed = NumberRange.new(1, 2.5),
+				size = 1.1 * f,
+				spread = 50,
+			})
+			smoke.LightEmission = 0.3
+			smoke.Parent = newPart(model, "Puff", "Tempest")
+			local puff = smoke.Parent :: Part
+			puff.Transparency = 1
+			puff.Size = Vector3.new(0.2, 0.2, 0.2)
+			puff.CFrame = CFrame.new(head)
+			smoke:Emit(10)
+			emitter(puff, {
+				from = "TempestGlow",
+				to = "Mist",
+				rate = 0,
+				life = NumberRange.new(0.3, 0.6),
+				speed = NumberRange.new(2, 4),
+				size = 0.2,
+				accel = Vector3.new(0, -10, 0),
+				spread = 180,
+			}):Emit(8)
+		else
+			local color = if resisted then "Mist" else "TempestGlow"
+			local count = if resisted then 3 else 5
+			local sparks = {}
+			for i = 1, count do
+				local spark = newPart(model, `Spark{i}`, color)
+				spark.Shape = Enum.PartType.Ball
+				spark.Size = Vector3.new(0.3, 0.3, 0.3) * f
+				table.insert(sparks, { part = spark, angle = (i / count) * math.pi * 2 })
+			end
+			local spin = Instance.new("NumberValue")
+			spin.Parent = holder
+			local function place()
+				for _, s in sparks do
+					local a = s.angle + spin.Value
+					s.part.Position = head
+						+ Vector3.new(math.cos(a) * 1.1 * f, math.sin(a * 2) * 0.15, math.sin(a) * 1.1 * f)
+				end
+			end
+			place()
+			spin.Changed:Connect(place)
+			tween(spin, seconds, { Value = math.pi * (if resisted then 1 else 3) }, Enum.EasingStyle.Linear)
+			for _, s in sparks do
+				task.delay(seconds * 0.7, function()
+					if s.part.Parent then
+						tween(s.part, seconds * 0.3, { Transparency = 1 })
+					end
+				end)
+			end
+		end
+		local l = light(holder, "Tempest", if resisted then 1 else 2.5, 10 * f)
 		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.

@@ -308,6 +308,9 @@ return function(T)
 						reaction = "ThermalShatter",
 					},
 					{ kind = "StatusApplied", targetId = "P1", status = "Regen", amount = 60, turns = 3 }, -- G41
+					{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 0, turns = 1 }, -- G43
+					{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 0, turns = 0 },
+					{ kind = "StatusTick", targetId = "E1", status = "Interrupt", amount = 0 },
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -329,6 +332,9 @@ return function(T)
 			T.equal(lines[15], "Thermal Shatter! Frost shatters Hollow Sentinel's flames")
 			T.equal(lines[16], "Hollow Sentinel took 212 damage (Thermal Shatter)")
 			T.equal(lines[17], "You glow warmly: 60 healing a round for 3 rounds")
+			T.equal(lines[18], "Hollow Sentinel is stunned: its next spell this round fizzles")
+			T.equal(lines[19], "Hollow Sentinel shrugs off the stun")
+			T.equal(lines[20], "Hollow Sentinel's spell fizzles")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1
