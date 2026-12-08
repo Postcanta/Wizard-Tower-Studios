@@ -50,8 +50,7 @@ export type State = {
 	hand: PrivateHandSnapshot?,
 	myId: string?,
 	selectedCardId: string?,
-	hoverCardId: string?, -- P8a: desktop: the card under the mouse (its details show)
-	holdCardId: string?, -- P8a: the card held down by touch (phones show details only this way)
+	hoverCardId: string?, -- P8a: desktop: the card under the mouse (it grows to show its details: P8a2)
 	hoverRowId: string?, -- P8b: desktop: the panel row under the mouse (that fighter's details show)
 	holdRowId: string?, -- P8b: the panel row held down by touch
 	submitted: boolean, -- request sent this round, waiting for the server
@@ -118,6 +117,10 @@ export type CardView = {
 	playable: boolean,
 	selected: boolean,
 	shaking: boolean, -- refused or unaffordable just now: the HUD shakes it (U22)
+	-- P8a2: the card shown enlarged with its details on it: the one under the mouse (desktop), else the selected one.
+	-- At most one card, never once the battle is over.
+	zoomed: boolean,
+	details: SpellDetails.Details?, -- the zoomed card's only
 }
 
 export type View = {
@@ -135,10 +138,9 @@ export type View = {
 	log: { string },
 	logOpen: boolean, -- P8c
 	history: { string }, -- P8c: the full log, oldest first (empty while closed)
-	-- P8a: details of the card being inspected: the hovered card (desktop), else the selected one (taps)
-	-- P8b: or of a fighter: the held row, else the hovered row (after cards: see BattleState.view)
+	-- P8b: details of a fighter: the held row, else the hovered row (P8a2: cards show theirs on the card itself)
 	inspect: SpellDetails.Details?,
-	inspectHeld: boolean, -- P8a: it is held down (phones show the panel only then)
+	inspectHeld: boolean, -- P8b: it is held down (phones show the panel only then)
 	banner: {
 		outcome: CombatTypes.Outcome,
 		rematchText: string,
@@ -179,7 +181,6 @@ function BattleState.new(): State
 		myId = nil,
 		selectedCardId = nil,
 		hoverCardId = nil,
-		holdCardId = nil,
 		hoverRowId = nil,
 		holdRowId = nil,
 		submitted = false,
@@ -904,7 +905,7 @@ end
 
 -- Tap a card: select it, deselect it, or (for all-enemy spells) cast it on a second tap.
 function BattleState.tapCard(state: State, cardId: string, now: number): ClientRequest?
-	-- P8a: a tap means the selection decides what's inspected (touch screens can leave a stale hover behind).
+	-- P8a: a tap means the selection decides what's shown (touch screens can leave a stale hover behind).
 	state.hoverCardId = nil
 	if not BattleState.canAct(state) then
 		return nil
@@ -938,14 +939,9 @@ function BattleState.tapCard(state: State, cardId: string, now: number): ClientR
 	return nil
 end
 
--- P8a: the mouse is over a card (nil: over none). Only changes what the details panel shows.
+-- P8a: the mouse is over a card (nil: over none). Only changes which card is shown enlarged (P8a2).
 function BattleState.hoverCard(state: State, cardId: string?)
 	state.hoverCardId = cardId
-end
-
--- P8a: a card is held down (nil: let go). Only changes what the details panel shows.
-function BattleState.holdCard(state: State, cardId: string?)
-	state.holdCardId = cardId
 end
 
 -- P8b: the mouse is over a panel row (nil: over none), or a row is held down by touch. Details only.
@@ -1182,8 +1178,20 @@ function BattleState.view(state: State, now: number): View
 
 	local hand = state.hand
 	if hand and hand.battleId == snapshot.battleId then
+		-- P8a2: the enlarged card: the hovered one if it is still in the hand, else the selected one.
+		local zoomId = nil
+		if snapshot.phase ~= "Finished" then
+			for _, id in { state.hoverCardId, state.selectedCardId } do
+				for _, card in hand.cards do
+					if zoomId == nil and card.cardId == id then
+						zoomId = id
+					end
+				end
+			end
+		end
 		for _, card in hand.cards do
 			local spell = SpellConfig.get(card.spellId)
+			local zoomed = card.cardId == zoomId
 			table.insert(view.cards, {
 				cardId = card.cardId,
 				name = if spell then spell.displayName else card.spellId,
@@ -1198,24 +1206,15 @@ function BattleState.view(state: State, now: number): View
 				playable = card.playable,
 				selected = card.cardId == state.selectedCardId,
 				shaking = card.cardId == state.shakeCardId and now < state.shakeUntil,
+				zoomed = zoomed,
+				details = if zoomed and spell
+					then SpellDetails.describe(spell, { initiative = snapshot.initiative == true })
+					else nil,
 			})
 		end
 	end
 
-	-- P8a, P8b: inspection, first found: a held card, a held row, a hovered card (so a desktop player can read before
-	-- choosing), a hovered row, the selected card. No cards once the battle is over (the HUD hides the panel then).
-	local function cardDetails(id: string?): SpellDetails.Details?
-		if not id or not hand or hand.battleId ~= snapshot.battleId or snapshot.phase == "Finished" then
-			return nil
-		end
-		for _, card in hand.cards do
-			local spell = if card.cardId == id then SpellConfig.get(card.spellId) else nil
-			if spell then
-				return SpellDetails.describe(spell, { initiative = snapshot.initiative == true })
-			end
-		end
-		return nil
-	end
+	-- P8b: a fighter's details: the held row, else the hovered one.
 	local function rowDetails(id: string?): SpellDetails.Details?
 		for _, list in { view.party, view.enemies } do
 			for _, row in list do
@@ -1226,30 +1225,8 @@ function BattleState.view(state: State, now: number): View
 		end
 		return nil
 	end
-	local candidates: { () -> (SpellDetails.Details?, boolean) } = {
-		function()
-			return cardDetails(state.holdCardId), true
-		end,
-		function()
-			return rowDetails(state.holdRowId), true
-		end,
-		function()
-			return cardDetails(state.hoverCardId), false
-		end,
-		function()
-			return rowDetails(state.hoverRowId), false
-		end,
-		function()
-			return cardDetails(state.selectedCardId), false
-		end,
-	}
-	for _, candidate in candidates do
-		local details, held = candidate()
-		if details then
-			view.inspect, view.inspectHeld = details, held
-			break
-		end
-	end
+	local held = rowDetails(state.holdRowId)
+	view.inspect, view.inspectHeld = held or rowDetails(state.hoverRowId), held ~= nil
 
 	if snapshot.phase == "Finished" and snapshot.outcome then
 		view.banner = {

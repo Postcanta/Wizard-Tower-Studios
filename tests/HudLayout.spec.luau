@@ -72,7 +72,7 @@ return function(T)
 			end
 		end)
 
-		T.test(`{tag}: the card details panel has room and leaves the cards free`, function()
+		T.test(`{tag}: the fighter details panel has room and leaves the cards free`, function()
 			local inspect = layout.inspect
 			T.truthy(inside(inspect, safe), "inside")
 			T.truthy(inspect.w >= rules.MinPanelWidth, `wide enough ({inspect.w})`)
@@ -82,21 +82,53 @@ return function(T)
 					T.truthy(not overlaps(inspect, r), name)
 				end
 			end
-			-- Every player spell's details fit (estimated: Gotham 14 px is about 7.2 px a character, 15 px a line;
-			-- bigger text takes the layout's text room more).
+		end)
+
+		T.test(`{tag}: a picked card grows to fit its details, clear of the panels, top bar and Pass`, function()
+			-- Every player spell's header and details (estimated: Gotham 14 px is about 7.2 px a character, 15 px a
+			-- line; bigger text takes the layout's text room more), at the card's full grown width.
 			local ts = layout.textScale
-			local perLine = math.floor((inspect.w - 20) / (7.2 * ts))
-			local capacity = math.floor((inspect.h - 12 - math.floor(40 * ts)) / (15 * ts))
+			local function count(text: string, perLine: number): number
+				return math.ceil(utf8.len(text) :: number / perLine)
+			end
+			local full = math.floor((layout.zoomWidth - 16) / (7.2 * ts))
+			local small = math.floor((layout.zoomWidth - 16) / 7.2)
+			local height, tallest = 0, ""
 			for _, spell in SpellConfig.All do
 				if not spell.id:match("^enemy_") then
 					local details = SpellDetails.describe(spell, { initiative = true })
-					local needed = 0
+					local headerLines, bodyFull, bodySmall = count(details.header, full), 0, 0
 					for _, list in { details.lines, details.teamUps } do
 						for _, line in list do
-							needed += math.ceil(utf8.len(line) :: number / perLine)
+							bodyFull += count(line, full)
+							bodySmall += count(line, small)
 						end
 					end
-					T.truthy(needed <= capacity, `{spell.id}: {needed} of {capacity} lines`)
+					-- Full size if it fits; else the details shrink to fit, never below 14 px (the header keeps its size).
+					local need = HudLayout.zoomHeight((headerLines + bodyFull) * 15 * ts + 4, ts)
+					if need > layout.zoomLane.h then
+						need = HudLayout.zoomHeight(headerLines * 15 * ts + 4 + bodySmall * 15, ts)
+					end
+					if need > height then
+						height, tallest = need, spell.id
+					end
+				end
+			end
+			T.truthy(height <= layout.zoomLane.h, `{tallest}: {height} of {layout.zoomLane.h} px`)
+			for i, card in layout.cards do
+				local zoom = HudLayout.zoomRect(layout, i, height)
+				T.truthy(inside(zoom, safe), `card {i} inside`)
+				T.truthy(zoom.w > card.w and zoom.h >= card.h, `card {i} grows ({zoom.w}x{zoom.h})`)
+				T.equal(zoom.y + zoom.h, card.y + card.h, `card {i} stands on the hand`)
+				for _, name in { "topBar", "party", "enemy", "pass" } do
+					T.truthy(not overlaps(zoom, regions[name]), `card {i} / {name}`)
+				end
+				T.truthy(not overlaps(zoom, layout.logToggle), `card {i} / log toggle`)
+				local short = HudLayout.zoomRect(layout, i, 0)
+				T.equal(short.h, card.h, `card {i}: a short card is never smaller than in the hand`)
+				T.truthy(overlaps(short, card), `card {i}: a short card grows over its own slot`)
+				for _, name in { "party", "enemy", "pass" } do
+					T.truthy(not overlaps(short, regions[name]), `card {i} short / {name}`)
 				end
 			end
 		end)

@@ -75,7 +75,10 @@ function SpellDetails.effectLine(effect: Effect, spell: Spell): string?
 	elseif effect.kind == "Trap" then
 		return `Mark: the next spell damage it takes +{effect.percent}%`
 	elseif effect.kind == "Taunt" then
-		return `Taunt: enemies' single-target spells must aim at {who} {window(effect.rounds)}`
+		-- P8a2: "aim at them" (was "aim at they").
+		return `Taunt: enemies' single-target spells must aim at {if onEnemy then "it" else "them"} {window(
+			effect.rounds
+		)}`
 	elseif effect.kind == "Reflect" then
 		return `Reflect: {BattleRules.ReflectPercent}% of each spell hit goes back to the attacker, up to {effect.amount}`
 	elseif effect.kind == "Energy" then
