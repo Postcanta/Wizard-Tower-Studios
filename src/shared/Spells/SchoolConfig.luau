@@ -1,0 +1,96 @@
+--!strict
+-- The school registry (P4, T33/G46). Owner: G. One entry per school holds everything about it that isn't a spell:
+-- its name, picker text, colors, starter deck, master title and its cast sound and default spell look. The other
+-- modules read their school lists from here (ProgressionConfig.Schools/Titles/StarterDecks, Palette.Schools,
+-- ProgressState.SchoolBlurbs, the school picker), so they keep their shapes.
+--
+-- To add a school:
+--   1. Add its name to SpellConfig.School (a Luau type can't be built from this list).
+--   2. Add an entry below. Its spells go in SpellConfig (school = its id) with unlocks in ProgressionConfig.Unlocks.
+--   3. Add its rune to Runes.BySchool and its sound and template to AssetRegistry. Spells without an EffectPlan.Visuals
+--      entry use the school's attack look.
+--   4. Run the tests: SchoolConfig.spec checks every one of these, and that the balance bot can play its deck.
+-- Spell effects are shared by all schools: a new school should reuse them, not add school-only rules.
+
+local SpellConfig = require("./SpellConfig")
+
+export type School = SpellConfig.School
+
+-- A school's own resource (like a charge meter), for schools that need one. No school has one yet: the battle rules
+-- don't read it, so a school that adds one also adds the rule that uses it.
+export type Resource = { id: string, displayName: string, max: number }
+
+export type Entry = {
+	id: School,
+	displayName: string,
+	description: string, -- one line for the school picker (original copy)
+	role: string, -- what the school is for, in a few words (design notes and future tooltips)
+	color: string, -- hex, the school's signature color (Palette name = id)
+	glow: string, -- hex, a lighter tint for glows and text (Palette name = id .. "Glow")
+	title: string, -- shown next to the level at MaxLevel (G27). Placeholder names.
+	starterDeck: { [string]: number }, -- spell id -> copies; only spells unlocked at level 1 for this school
+	sound: string, -- AssetRegistry key for its cast sound
+	-- the look of a spell of this school that has no EffectPlan.Visuals entry: a bolt that flies or a strike from above
+	attack: { effect: "Projectile" | "Strike", template: string },
+	resource: Resource?,
+	passives: { string }?, -- reserved for school passives (equipment and talents); none yet
+}
+
+local SchoolConfig = {}
+
+local ALL: { Entry } = {
+	{
+		id = "Ember",
+		displayName = "Ember",
+		description = "Fire that keeps burning. Hit hard, then let the flames finish the job.",
+		role = "damage over time and burst",
+		color = "#F2643A", -- warm orange-red
+		glow = "#FFB070",
+		title = "Master of Ember",
+		starterDeck = { ember_flame_serpent = 2, ember_cinder_bolt = 3, glacier_crystal_barrier = 2 },
+		sound = "SfxCastEmber",
+		attack = { effect = "Projectile", template = "VfxEmberProjectile" },
+	},
+	{
+		id = "Glacier",
+		displayName = "Glacier",
+		description = "Ice and crystal. Heavy single hits, and shields to protect your friends.",
+		role = "control and protection",
+		color = "#5EC8E8", -- cold cyan
+		glow = "#C8F1FF",
+		title = "Master of Glacier",
+		starterDeck = { glacier_frost_lance = 3, ember_cinder_bolt = 2, glacier_crystal_barrier = 2 },
+		sound = "SfxCastGlacier",
+		attack = { effect = "Projectile", template = "VfxGlacierProjectile" },
+	},
+	{
+		id = "Tempest",
+		displayName = "Tempest",
+		description = "Wild lightning. Big swings, and storms that strike every enemy.",
+		role = "swingy damage, hitting every enemy and tempo",
+		color = "#9A6CF0", -- electric violet
+		glow = "#E0CCFF",
+		title = "Master of Tempest",
+		starterDeck = { tempest_static_strike = 3, ember_cinder_bolt = 3, glacier_crystal_barrier = 1 },
+		sound = "SfxCastTempest",
+		attack = { effect = "Strike", template = "VfxTempestStrike" },
+	},
+}
+
+local byId: { [string]: Entry } = {}
+local ids: { School } = {}
+for _, entry in ALL do
+	assert(not byId[entry.id], `school {entry.id} listed twice`)
+	table.freeze(entry.starterDeck)
+	table.freeze(entry.attack)
+	table.freeze(entry)
+	byId[entry.id] = entry
+	table.insert(ids, entry.id)
+end
+
+-- In picker order.
+SchoolConfig.All = table.freeze(ALL)
+SchoolConfig.Ids = table.freeze(ids)
+SchoolConfig.ById = table.freeze(byId)
+
+return table.freeze(SchoolConfig)

@@ -13,6 +13,7 @@ local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
 local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
 
 type View = ProgressTypes.ProgressView
 type Request = ProgressTypes.Request
@@ -72,12 +73,12 @@ local ProgressState = {}
 
 ProgressState.ToastSeconds = 4
 
--- One line per school for the picker. Original copy.
-ProgressState.SchoolBlurbs = table.freeze({
-	Ember = "Fire that keeps burning. Hit hard, then let the flames finish the job.",
-	Glacier = "Ice and crystal. Heavy single hits, and shields to protect your friends.",
-	Tempest = "Wild lightning. Big swings, and storms that strike every enemy.",
-})
+-- One line per school for the picker (SchoolConfig, P4).
+local blurbs: { [string]: string } = {}
+for _, school in SchoolConfig.All do
+	blurbs[school.id] = school.description
+end
+ProgressState.SchoolBlurbs = table.freeze(blurbs)
 
 function ProgressState.new(): State
 	return {
