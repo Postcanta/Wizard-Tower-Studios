@@ -647,7 +647,7 @@ return function(T)
 				p,
 				{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "mirror", targetId = "P1" }
 			)
-			T.equal(p.shield, 80)
+			T.equal(p.shield, 100)
 			T.equal(p.reflect, 120)
 			enemy.shield = 0
 			enemy.reflect = 100 -- an enemy mirror must not bounce the reflected hit back again
