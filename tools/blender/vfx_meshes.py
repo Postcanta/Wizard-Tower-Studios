@@ -9,6 +9,7 @@ import random
 
 import bmesh
 import bpy
+from mathutils import Matrix
 
 REPO = globals().get("REPO") or os.getcwd()
 OUT = os.path.join(REPO, "art", "vfx")
@@ -193,6 +194,11 @@ def export(scene, made):
     window = bpy.context.window
     previous = window.scene
     window.scene = scene
+    # Roblox's importer turns mesh data half a turn about the up axis (it keeps the look by turning the part,
+    # which code overrides), so the file carries the opposite turn and the meshes arrive facing as authored.
+    turn = Matrix.Rotation(math.pi, 4, "Z")
+    for ob in made:
+        ob.data.transform(turn)
     try:
         for ob in scene.objects:
             ob.select_set(ob in made)
@@ -204,6 +210,8 @@ def export(scene, made):
             export_yup=True,
         )
     finally:
+        for ob in made:
+            ob.data.transform(turn.inverted())
         window.scene = previous
     bpy.data.libraries.write(os.path.join(OUT, "ArcaneVfx.blend"), {scene}, fake_user=True)
 

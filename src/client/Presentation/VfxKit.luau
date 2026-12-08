@@ -25,15 +25,15 @@ VfxKit.Textures = table.freeze({
 	Smoke = "rbxasset://textures/particles/smoke_main.dds",
 })
 
--- Each mesh's size in studs at scale 1 (Roblox axes), as tools/blender/vfx_meshes.py builds it. A crystal's tip, a
+-- Each mesh's size in studs at scale 1 (Roblox axes), as its uploaded MeshPart measures. A crystal's tip, a
 -- slash's cutting edge and a petal's tip point forward (-Z, a CFrame's LookVector); a flame rises along +Y.
 VfxKit.MeshSizes = table.freeze({
 	Ring = Vector3.new(2.1, 0.06, 2.1),
 	Slash = Vector3.new(3.94, 0.16, 1.65),
 	Shard = Vector3.new(0.33, 0.29, 1.12),
 	Lance = Vector3.new(0.62, 0.58, 4.15),
-	Petal = Vector3.new(0.47, 0.31, 1),
-	Flame = Vector3.new(0.62, 1.68, 0.46),
+	Petal = Vector3.new(0.49, 0.31, 1.01),
+	Flame = Vector3.new(0.62, 1.62, 0.46),
 })
 
 -- Parts shown so far. Parts of a cleaned-up effect are no longer in the workspace (they keep their parent model, so
