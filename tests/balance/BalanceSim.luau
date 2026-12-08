@@ -99,6 +99,10 @@ local function botRequest(battle: Battle, p: Participant): any
 		if weaken and target.weakness == 0 then
 			total += ENEMY_TURN * weaken.percent / 100
 		end
+		local trap = effectOf(spell, "Trap")
+		if trap and target.mark < trap.percent then
+			total += bestDamage * (trap.percent - target.mark) / 100 * 0.8 -- G36: part of the next hit (often an ally's)
+		end
 		return total
 	end
 	local best, bestValue = nil, 0

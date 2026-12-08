@@ -149,7 +149,7 @@ local function sigil(model: Model, ground: Vector3, radius: number, color: strin
 	return bars
 end
 
--- Lasting looks. Kinds: "Freeze", "Charm", "Weakness". Unknown kinds give nil.
+-- Lasting looks. Kinds: "Freeze", "Charm", "Weakness", "Mark" (G36). Unknown kinds give nil.
 function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Model?
 	local f = height / 3
 	local model = Instance.new("Model")
@@ -223,6 +223,34 @@ function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Mode
 		})
 		sparks.EmissionDirection = Enum.NormalId.Bottom
 		light(holder, "Tempest", 1.2, 8 * f)
+	elseif kind == "Mark" then
+		-- G36 Wildfire Mark: a burning diamond turns over the target's head, and four brackets on the ground aim in.
+		local diamond = newPart(model, "Diamond", "Burn")
+		diamond.Size = Vector3.new(0.7, 0.7, 0.7) * f
+		local top = ground + Vector3.new(0, height * 2.2, 0)
+		diamond.CFrame = CFrame.new(top) * CFrame.Angles(math.rad(45), 0, math.rad(45))
+		TweenService:Create(
+			diamond,
+			TweenInfo.new(1.6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+			{ CFrame = CFrame.new(top) * CFrame.Angles(math.rad(45), math.rad(180), math.rad(45)) }
+		):Play()
+		for i = 1, 4 do
+			local angle = (i / 4) * math.pi * 2 + math.rad(45)
+			local at = ground + Vector3.new(math.cos(angle) * 2.1 * f, 0.07, math.sin(angle) * 2.1 * f)
+			local bracket = newPart(model, `Bracket{i}`, "Ember")
+			bracket.Size = Vector3.new(0.3, 0.1, 0.9 * f)
+			bracket.CFrame = CFrame.lookAt(at, ground + Vector3.new(0, 0.07, 0))
+		end
+		emitter(diamond, {
+			from = "EmberGlow",
+			to = "Burn",
+			rate = 8,
+			life = NumberRange.new(0.5, 0.9),
+			speed = NumberRange.new(0.5, 1.2),
+			size = 0.3,
+			spread = 180,
+		})
+		light(holder, "Ember", 0.8, 7 * f)
 	else
 		model:Destroy()
 		return nil
@@ -235,7 +263,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -374,6 +402,39 @@ function StatusVisuals.burst(
 			})
 		end
 		local l = light(holder, "Tempest", 3, 12 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Mark" then
+		-- G36: placed, four brackets close in on the target; set off (pulse), the mark bursts into a flash of embers.
+		if not pulse then
+			for i = 1, 4 do
+				local angle = (i / 4) * math.pi * 2 + math.rad(45)
+				local function at(r: number): CFrame
+					local p = ground + Vector3.new(math.cos(angle) * r, 0.08, math.sin(angle) * r)
+					return CFrame.lookAt(p, ground + Vector3.new(0, 0.08, 0))
+				end
+				local bracket = newPart(model, `Bracket{i}`, "EmberGlow")
+				bracket.Size = Vector3.new(0.35, 0.12, 1.1 * f)
+				bracket.CFrame = at(4.5 * f)
+				tween(bracket, seconds * 0.5, { CFrame = at(2.1 * f) }, Enum.EasingStyle.Back)
+				task.delay(seconds * 0.6, function()
+					if bracket.Parent then
+						tween(bracket, seconds * 0.4, { Transparency = 1 })
+					end
+				end)
+			end
+		end
+		local sparks = emitter(holder, {
+			from = "EmberGlow",
+			to = "Burn",
+			rate = 0,
+			life = NumberRange.new(0.4, 0.8),
+			speed = NumberRange.new(5, 10),
+			size = 0.35,
+			accel = Vector3.new(0, -12, 0),
+			spread = 180,
+		})
+		sparks:Emit(if pulse then 30 else 10)
+		local l = light(holder, "Ember", if pulse then 4 else 2, 12 * f)
 		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.

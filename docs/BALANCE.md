@@ -223,3 +223,18 @@ Not tuned yet: at level 10, Glacier solo wins 94% vs Ember 81% and Tempest 85%. 
 
 ## G35: Spellbreaker (dispel)
 Tempest, 2 energy, unlocks at level 5 (others 7). It breaks the target's shield and boost, then strikes for 80-100. Level 1 is unchanged, because Spellbreaker isn't in any starter deck. At level 10, solo Tempest wins 84% vs the Sentinel (no change) and 90% vs Thornlings (was 94%). Thornlings never shield, so the card is weaker there. That's on purpose: it's a tool against shields, not raw damage.
+
+## G36: Wildfire Mark (trap)
+Ember, 1 energy, unlocks at level 5 (others 7). It hits for 30-40, then marks the target: the next spell damage it takes, from anyone, is 50% bigger. Burn ticks don't set the mark off, marks don't stack (the bigger one stays), and a mark lasts until it goes off.
+
+The level-10 Ember deck in the matrix is already full (16 cards) without it, so the matrix is unchanged. Swapping it in for Kindle (seed 1234, 1000 battles, level 10):
+
+| Party vs enemy | With Kindle | With Wildfire Mark |
+|---|---|---|
+| Ember vs Sentinel | 80%, 9.9 rounds | 85%, 9.7 rounds |
+| Ember + Ember vs Sentinel | 91% | 92% |
+| Ember + Glacier vs Sentinel | 98% | 98% |
+| Ember + Tempest vs Sentinel | 97% | 96% |
+| Ember vs Thornlings | 94%, 6.5 rounds | 94%, 6.3 rounds |
+
+It's a small gain that narrows the solo gap to Glacier (93%) without passing it. Level 1 is unchanged (it isn't in a starter deck).

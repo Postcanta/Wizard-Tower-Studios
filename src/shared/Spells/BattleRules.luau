@@ -44,8 +44,12 @@ BattleRules.Energy = table.freeze({
 --     up by that spell. A new one replaces a weaker one of the same kind (they don't add up).
 --   Freeze: the target loses its turn next round (all its actions; its cards and energy stay). After a freeze it
 --     can't be frozen again for FreezeResistRounds rounds, so two players can't keep an enemy frozen.
+--   Mark (trap, G36): the next spell damage the target takes, from anyone, is Mark% bigger; used up by that hit (only
+--     the first hit of a spell). Burn ticks don't set it off. A new mark replaces a weaker one (they don't add up).
+--     It lasts until it goes off; a dispel doesn't remove it.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
--- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken, then the target's school strength.
+-- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
+-- target's school strength.
 BattleRules.FreezeResistRounds = 1
 
 BattleRules.PlanningSeconds = 30

@@ -246,7 +246,16 @@ function CombatRules.new(): Battle.Rules
 				end
 				if effect.kind == "Damage" then
 					local amount = CombatRules.boosted(caster, Battle.randomInt(battle, effect.min, effect.max))
-					amount = BattleRules.schoolDamage(kind, spell.school, scaled(amount, modifier))
+					-- G36: a mark on the target goes off on the first spell damage it takes, from anyone, then is gone.
+					local mark = target.mark
+					if mark > 0 then
+						target.mark = 0
+						table.insert(
+							events,
+							{ kind = "StatusTick", targetId = target.id, status = "Mark", amount = mark }
+						)
+					end
+					amount = BattleRules.schoolDamage(kind, spell.school, scaled(amount, modifier + mark))
 					local lost, absorbed = CombatRules.applyDamage(target, amount)
 					table.insert(events, {
 						kind = "Damage",
@@ -298,6 +307,13 @@ function CombatRules.new(): Battle.Rules
 					target.shield = 0
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Trap" then
+					-- G36: marks don't stack; the bigger one stays. List it after Damage so it isn't used at once.
+					target.mark = math.max(target.mark, effect.percent)
+					table.insert(
+						events,
+						{ kind = "StatusApplied", targetId = target.id, status = "Mark", amount = effect.percent }
+					)
 				elseif effect.kind == "Charm" or effect.kind == "Weaken" then
 					local status: CombatTypes.StatusKind = if effect.kind == "Charm" then "Charm" else "Weakness"
 					if effect.kind == "Charm" then

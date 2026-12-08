@@ -61,6 +61,7 @@ export type RowView = {
 	frozen: boolean, -- G29: loses (or will lose) its turn to a freeze
 	charm: number, -- G29: percent more on its next damaging spell, 0 = none
 	weakness: number, -- G29: percent less on its next damaging spell, 0 = none
+	mark: number, -- G36: percent more on the next spell damage it takes, 0 = none
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	energy: number,
 	ready: boolean,
@@ -292,10 +293,14 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} next spell deals {e.amount}% more`
 		elseif e.status == "Weakness" then
 			return `{possessive(who)} next spell deals {e.amount}% less`
+		elseif e.status == "Mark" then
+			return `{who} is marked: the next spell to hit it deals {e.amount}% more`
 		end
 		return `{who} is burning`
 	elseif e.kind == "StatusTick" and e.status == "Freeze" then
 		return `{nameOf(state, e.targetId)} is frozen and loses the turn`
+	elseif e.kind == "StatusTick" and e.status == "Mark" then
+		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
 	elseif e.kind == "Dispelled" then
 		-- G35
 		local who = possessive(nameOf(state, e.targetId))
@@ -409,9 +414,11 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			if (event.turns or 0) > 0 then
 				setStatus(p, "Freeze", 0, event.turns)
 			end
-		elseif event.status == "Charm" or event.status == "Weakness" then
+		elseif event.status == "Charm" or event.status == "Weakness" or event.status == "Mark" then
 			setStatus(p, event.status, math.max(statusAmount(p, event.status), event.amount))
 		end
+	elseif event.kind == "StatusTick" and event.status == "Mark" and event.targetId == p.id then
+		setStatus(p, "Mark", 0) -- G36: used up
 	elseif event.kind == "Dispelled" and event.targetId == p.id then
 		setStatus(p, "Shield", 0) -- G35
 		setStatus(p, "Charm", 0)
@@ -591,7 +598,7 @@ end
 
 local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
 	local shield, burnTurns = 0, 0
-	local frozen, charm, weakness = false, 0, 0
+	local frozen, charm, weakness, mark = false, 0, 0, 0
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -603,6 +610,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			charm = math.max(charm, status.amount)
 		elseif status.kind == "Weakness" then
 			weakness = math.max(weakness, status.amount)
+		elseif status.kind == "Mark" then
+			mark = math.max(mark, status.amount)
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -629,6 +638,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		frozen = frozen,
 		charm = charm,
 		weakness = weakness,
+		mark = mark,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		energy = p.energy,
 		ready = p.hasActed,

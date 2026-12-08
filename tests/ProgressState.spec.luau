@@ -57,8 +57,8 @@ return function(T)
 		local ember = ProgressState.schoolSpells("Ember")
 		T.equal(
 			#ember,
-			5,
-			"only spells that unlock sooner are listed (Serpent; Kindle and Inferno Wyrm, G27; Stoke and Hearthfire, G29)"
+			6,
+			"only spells that unlock sooner are listed (Serpent; Kindle and Inferno Wyrm, G27; Stoke and Hearthfire, G29; Wildfire Mark, G36)"
 		)
 		T.equal(ember[1], "Flame Serpent at level 1 (others 5)", "sooner for Ember students")
 		T.equal(

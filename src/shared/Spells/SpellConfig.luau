@@ -14,6 +14,7 @@ export type Effect =
 	| { kind: "Charm", percent: number } -- G29: the target's next damaging spell deals this much more
 	| { kind: "Weaken", percent: number } -- G29: the target's next damaging spell deals this much less
 	| { kind: "Dispel" } -- G35: removes the target's shield and boost (Charm); list it before Damage
+	| { kind: "Trap", percent: number } -- G36: marks the target: the next spell damage it takes is this much bigger
 
 export type Spell = {
 	id: string,
@@ -179,6 +180,16 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "SingleEnemy",
 		effects = { { kind = "Dispel" }, { kind = "Damage", min = 80, max = 100 } },
+	},
+	-- G36: trap (Ember offensive support: any ally's next hit on the target gets the bonus).
+	{
+		id = "ember_wildfire_mark",
+		school = "Ember",
+		displayName = "Wildfire Mark",
+		description = "Scorch an enemy for 30-40 damage and mark it: the next spell to hit it deals 50% more.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 30, max = 40 }, { kind = "Trap", percent = 50 } },
 	},
 }
 

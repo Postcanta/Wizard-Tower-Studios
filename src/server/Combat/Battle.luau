@@ -52,6 +52,7 @@ export type Participant = {
 	frozenShown: number?,
 	charm: number,
 	weakness: number,
+	mark: number, -- G36: a trap: the next spell damage it takes is this percent bigger (0: none)
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -168,6 +169,7 @@ local function newParticipant(
 		burns = {},
 		charm = 0,
 		weakness = 0,
+		mark = 0,
 		deck = {},
 		hand = {},
 		discard = {},
@@ -295,6 +297,9 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		end
 		if p.weakness > 0 then
 			table.insert(statuses, { kind = "Weakness", amount = p.weakness })
+		end
+		if p.mark > 0 then
+			table.insert(statuses, { kind = "Mark", amount = p.mark }) -- G36
 		end
 		table.insert(participants, {
 			id = p.id,
@@ -526,6 +531,7 @@ local function restart(battle: Battle)
 		p.shield = 0
 		p.charm = 0
 		p.weakness = 0
+		p.mark = 0
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

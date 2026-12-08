@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness" or "Dispel" (G35)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35) or "Mark" (G36)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -174,6 +174,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
+	-- G36: a small ember bolt; the mark's brackets close in after it lands.
+	ember_wildfire_mark = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.7,
+		travel = 0.4,
+		sound = "SfxCastEmber",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -205,6 +213,7 @@ EffectPlan.StatusColors = table.freeze({
 	Freeze = "Glacier",
 	Charm = "Ember",
 	Weakness = "Tempest",
+	Mark = "Ember", -- G36
 } :: { [string]: string })
 
 -- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
@@ -216,6 +225,7 @@ EffectPlan.Auras = table.freeze({
 	Freeze = "Freeze",
 	Charm = "Charm",
 	Weakness = "Weakness",
+	Mark = "Mark", -- G36
 } :: { [string]: string })
 
 function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?
@@ -361,6 +371,19 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterStatus
+		elseif event.kind == "StatusTick" and event.status == "Mark" then
+			-- G36: the mark goes off as the hit lands (the Damage event right after), so no extra pause.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Ember",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = "Mark",
+				pulse = true,
+			})
+			landed = t
 		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
 			-- G29: freeze, charm or weakness lands (A31 looks); a resisted freeze cracks and falls apart in grey.
 			local resisted = event.status == "Freeze" and event.turns == 0
