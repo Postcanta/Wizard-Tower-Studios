@@ -3,7 +3,7 @@
 -- Shared so the HUD can show names, costs and descriptions. The server still owns every outcome.
 
 export type School = "Ember" | "Glacier" | "Tempest"
-export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "AllAllies" -- AllAllies: G27
+export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "AllAllies" | "FallenAlly" -- AllAllies: G27. FallenAlly: G44
 
 export type Effect =
 	{ kind: "Damage", min: number, max: number } -- uniform roll, inclusive
@@ -20,6 +20,7 @@ export type Effect =
 	| { kind: "Energy", amount: number } -- G39: the target gains this much energy now (up to its max)
 	| { kind: "Regen", healPerTurn: number, turns: number } -- G41: heals at the end of each round for `turns` rounds
 	| { kind: "Interrupt" } -- G43: the target's next action this round fizzles (shares the freeze rest rule)
+	| { kind: "Revive", percent: number } -- G44: a fallen ally comes back with this percent of max health (FallenAlly only)
 
 export type Spell = {
 	id: string,
@@ -245,6 +246,16 @@ local SPELLS: { Spell } = {
 		cost = 3,
 		targeting = "SingleEnemy",
 		effects = { { kind = "Damage", min = 40, max = 50 }, { kind = "Interrupt" } },
+	},
+	-- G44: resurrection (Ember rebirth; once per ally per battle).
+	{
+		id = "ember_phoenix_rite",
+		school = "Ember",
+		displayName = "Phoenix Rite",
+		description = "Call a fallen ally back from the ashes with 30% health. Each ally can be revived once per battle.",
+		cost = 4,
+		targeting = "FallenAlly",
+		effects = { { kind = "Revive", percent = 30 } },
 	},
 }
 

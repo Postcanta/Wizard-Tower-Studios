@@ -65,6 +65,7 @@ export type Participant = {
 	discard: { Card },
 	connected: boolean,
 	defeated: boolean, -- Defeated event already sent
+	revived: boolean, -- G44: brought back once this battle (never again)
 	actions: { ActionIntent }, -- accepted this round (players: at most one)
 	requestTimes: { number },
 	wantsRematch: boolean,
@@ -183,6 +184,7 @@ local function newParticipant(
 		discard = {},
 		connected = true,
 		defeated = false,
+		revived = false,
 		actions = {},
 		requestTimes = {},
 		wantsRematch = false,
@@ -344,6 +346,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			deckCount = #p.deck,
 			discardCount = #p.discard,
 			hasActed = battle.phase == "Planning" and p.kind == "Player" and #p.actions > 0,
+			revived = if p.revived then true else nil, -- G44
 			connected = p.connected,
 		})
 	end
@@ -569,6 +572,7 @@ local function restart(battle: Battle)
 		p.frozenShown = nil
 		p.energy = 0
 		p.defeated = false
+		p.revived = false
 		p.wantsRematch = false
 		table.clear(p.burns)
 		table.clear(p.deck)

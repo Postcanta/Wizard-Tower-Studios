@@ -857,4 +857,45 @@ return function(T)
 			T.equal(find(clap(), "StatusApplied", "E1").turns, 1, "rested: it takes again")
 		end
 	)
+
+	T.test("G44: Phoenix Rite brings a fallen ally back once, with 30% health and a clean slate", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		local function intent(targetId: string): any
+			p1.energy = 4
+			p1.hand[1] = { cardId = `rite-{targetId}`, spellId = "ember_phoenix_rite" }
+			return {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `rite-{targetId}`,
+				targetId = targetId,
+			}
+		end
+		T.equal(h.battle.rules.checkCast(h.battle, p1, intent("P2")), "BadTarget", "nobody has fallen")
+		T.equal(h.battle.rules.checkCast(h.battle, p1, intent("P1")), "BadTarget", "never on yourself")
+		p2.health = 0
+		p2.defeated = true
+		p2.burns = { { damagePerTurn = 40, turnsLeft = 2 } }
+		p2.shield, p2.charm = 50, 40
+		T.equal(h.battle.rules.checkCast(h.battle, p1, intent("P2")), nil, "a fallen ally can be chosen")
+		local events = h.battle.rules.resolveCast(h.battle, p1, intent("P2"))
+		local revived = find(events, "Revived", "P2")
+		T.truthy(revived and revived.sourceId == "P1", "reported")
+		T.equal(revived.health, math.floor(BattleRules.Player.MaxHealth * 0.3))
+		T.equal(p2.health, revived.health)
+		T.truthy(not p2.defeated and p2.revived, "back in the fight, once")
+		T.truthy(#p2.burns == 0 and p2.shield == 0 and p2.charm == 0, "clean slate")
+		T.equal(p1.energy, 0, "paid")
+		-- Once per battle: falling again, they can't be brought back.
+		p2.health = 0
+		p2.defeated = true
+		T.equal(h.battle.rules.checkCast(h.battle, p1, intent("P2")), "BadTarget", "only once")
+		-- A rite whose ally is no longer there to save costs nothing.
+		p2.revived = false
+		p2.connected = false
+		T.equal(#h.battle.rules.resolveCast(h.battle, p1, intent("P2")), 0, "nothing to do")
+		T.equal(p1.energy, 4, "not paid")
+	end)
 end

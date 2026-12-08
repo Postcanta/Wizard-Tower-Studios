@@ -18,6 +18,7 @@ local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local STEP = 0.05 -- client frame, seconds
 local PLANNING = 30
 local checked = 0 -- rounds whose events were compared with the server
+local revives = 0 -- G44: revives seen across every run (Phoenix Rite is in the every-spell deck)
 
 -- One of every spell, so every effect (heals, freezes, boosts, weakens, shields, burns) turns up.
 local everySpell: { [string]: number } = {}
@@ -36,10 +37,22 @@ end
 type Message = { at: number, kind: string, payload: any }
 
 -- A player who picks a random affordable card and a random fitting target, or passes.
+-- G44: fallen teammates a revive could bring back (reported, still here, not revived before).
+local function fallen(battle: any, p: any): { any }
+	local result = {}
+	for _, other in battle.order do
+		if other ~= p and other.team == p.team and other.defeated and not other.revived and other.connected then
+			table.insert(result, other)
+		end
+	end
+	return result
+end
+
 local function randomRequest(battle: any, p: any, rng: (number, number) -> number): any
 	local options = {}
 	for _, card in p.hand do
-		if SpellConfig.ById[card.spellId].cost <= p.energy then
+		local spell = SpellConfig.ById[card.spellId]
+		if spell.cost <= p.energy and (spell.targeting ~= "FallenAlly" or #fallen(battle, p) > 0) then
 			table.insert(options, card)
 		end
 	end
@@ -47,9 +60,16 @@ local function randomRequest(battle: any, p: any, rng: (number, number) -> numbe
 		return { kind = "Pass", battleId = battle.id, round = battle.round }
 	end
 	local card = options[rng(1, #options)]
+	for _, option in options do
+		if SpellConfig.ById[option.spellId].targeting == "FallenAlly" then
+			card = option -- G44: always bring a teammate back when it can, so revives get checked too
+		end
+	end
 	local spell = SpellConfig.ById[card.spellId]
 	local ally = spell.targeting == "SingleAlly" or spell.targeting == "AllAllies"
-	local pool = Battle.living(battle, if ally then "Players" else "Enemies")
+	local pool = if spell.targeting == "FallenAlly"
+		then fallen(battle, p)
+		else Battle.living(battle, if ally then "Players" else "Enemies")
 	local target = pool[rng(1, #pool)]
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = card.cardId, targetId = target.id }
 end
@@ -115,6 +135,9 @@ local function playOne(T: any, seed: number, playerCount: number, encounterId: s
 				local wait = BattleState.applyPresentation(state, m.payload, t)
 				T.truthy(math.abs(t + wait - math.max(t, before)) < 1e-6, `{label}: batch starts after the last one`)
 				for _, event in m.payload.events do
+					if event.kind == "Revived" then
+						revives += 1
+					end
 					if event.kind == "StatusTick" and event.status == "Freeze" then
 						local last = frozenRounds[event.targetId]
 						T.truthy(
@@ -174,5 +197,6 @@ return function(T)
 			playOne(T, seed, 1 + seed % 2, if seed % 3 == 0 then "thornling_thicket" else nil)
 		end
 		T.truthy(checked >= 50, `compared {checked} rounds`)
+		T.truthy(revives >= 1, `saw {revives} revives`)
 	end)
 end

@@ -5,7 +5,7 @@ local ProgressionConfig = require("../src/shared/Progression/ProgressionConfig")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local BalanceSim = require("./balance/BalanceSim")
 
-local TARGETING = { SingleEnemy = true, AllEnemies = true, SingleAlly = true, AllAllies = true }
+local TARGETING = { SingleEnemy = true, AllEnemies = true, SingleAlly = true, AllAllies = true, FallenAlly = true }
 local SCHOOLS = { Ember = true, Glacier = true, Tempest = true }
 
 local function averageDamage(spell: SpellConfig.Spell): number
@@ -22,9 +22,9 @@ end
 
 return function(T)
 	T.test(
-		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one",
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one, G41 one, G43 one, G44 one",
 		function()
-			T.equal(#SpellConfig.All, 22, "spell count")
+			T.equal(#SpellConfig.All, 23, "spell count")
 			T.equal(
 				table.concat(BattleRules.Player.PrototypeSpells, ","),
 				table.concat(CombatFixtures.SpellIds, ","),

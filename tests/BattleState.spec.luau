@@ -311,6 +311,7 @@ return function(T)
 					{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 0, turns = 1 }, -- G43
 					{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 0, turns = 0 },
 					{ kind = "StatusTick", targetId = "E1", status = "Interrupt", amount = 0 },
+					{ kind = "Revived", sourceId = "P1", targetId = "P1", health = 210 }, -- G44
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -335,6 +336,7 @@ return function(T)
 			T.equal(lines[18], "Hollow Sentinel is stunned: its next spell this round fizzles")
 			T.equal(lines[19], "Hollow Sentinel shrugs off the stun")
 			T.equal(lines[20], "Hollow Sentinel's spell fizzles")
+			T.equal(lines[21], "You rise from the ashes with 210 health")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1

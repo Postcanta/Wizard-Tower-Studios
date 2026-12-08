@@ -64,6 +64,8 @@ BattleRules.Energy = table.freeze({
 --   Interrupt (G43): the target's next action this round fizzles (card and energy stay); only one per round. Enemies act
 --     after players, so it lands first. Freezes and interrupts share one rest: after either costs it an action, it
 --     can't lose another to either for FreezeResistRounds rounds, so two players can't keep an enemy from acting.
+--   Revive (G44, FallenAlly spells): a fallen teammate who is still here comes back with Revive.percent of max health
+--     and a clean slate (no shield, burns or other effects), once per battle. They act again from the next round.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.
