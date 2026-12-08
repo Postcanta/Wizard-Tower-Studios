@@ -34,6 +34,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
   - **Rime Shackle (freeze):** ice spikes erupt around the target and shatter. A resisted freeze cracks up in grey and falls apart sooner. When a frozen participant loses its turn, its ice shivers and chips fly.
   - **Stoke (next spell +40%):** embers spiral up around the ally and gather above its head.
   - **Static Hex (next spell -40%):** a violet ring drops from above and slams down onto the target, throwing sparks.
+  - **Spellbreaker (G35, dispel):** when it breaks a shield or boost, a violet shell flashes around the target and bursts into falling shards, then lightning strikes.
 - Statuses stay on whoever has them until they run out:
   - Shield: a bubble. Burn: flames.
   - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.

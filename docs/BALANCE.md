@@ -220,3 +220,6 @@ G33 deltas (level 1, solo, Sentinel / Thornlings):
 The enemy copies kept today's numbers, so moving them to their own spells changed nothing by itself (the seeded matrix was identical). Static Strike keeps its wide swing; only the floor rose, because a +30 floor overshot to 80%.
 
 Not tuned yet: at level 10, Glacier solo wins 94% vs Ember 81% and Tempest 85%. Glacier also has the longest fights and the lowest damage per energy, which fits a defensive school. Every school wins too much at level 10 because enemies don't grow with player level. Tune level 10 after P9 gives enemies that growth, not before.
+
+## G35: Spellbreaker (dispel)
+Tempest, 2 energy, unlocks at level 5 (others 7). It breaks the target's shield and boost, then strikes for 80-100. Level 1 is unchanged, because Spellbreaker isn't in any starter deck. At level 10, solo Tempest wins 84% vs the Sentinel (no change) and 90% vs Thornlings (was 94%). Thornlings never shield, so the card is weaker there. That's on purpose: it's a tool against shields, not raw damage.

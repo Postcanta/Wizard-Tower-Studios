@@ -296,6 +296,17 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{who} is burning`
 	elseif e.kind == "StatusTick" and e.status == "Freeze" then
 		return `{nameOf(state, e.targetId)} is frozen and loses the turn`
+	elseif e.kind == "Dispelled" then
+		-- G35
+		local who = possessive(nameOf(state, e.targetId))
+		if e.shield > 0 and e.charm > 0 then
+			return `{who} shield ({e.shield}) and boost were broken`
+		elseif e.shield > 0 then
+			return `{who} shield ({e.shield}) was broken`
+		elseif e.charm > 0 then
+			return `{who} boost was broken`
+		end
+		return nil
 	elseif e.kind == "Passed" then
 		return `{nameOf(state, e.participantId)} passed`
 	elseif e.kind == "Defeated" then
@@ -401,6 +412,9 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		elseif event.status == "Charm" or event.status == "Weakness" then
 			setStatus(p, event.status, math.max(statusAmount(p, event.status), event.amount))
 		end
+	elseif event.kind == "Dispelled" and event.targetId == p.id then
+		setStatus(p, "Shield", 0) -- G35
+		setStatus(p, "Charm", 0)
 	elseif event.kind == "Defeated" and event.participantId == p.id then
 		p.health = 0
 	end

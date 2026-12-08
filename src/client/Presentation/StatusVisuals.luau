@@ -235,7 +235,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -353,6 +353,28 @@ function StatusVisuals.burst(
 			l.Brightness = 3
 			tween(l, seconds * 0.7, { Brightness = 0 })
 		end)
+	elseif kind == "Dispel" then
+		-- G35: a violet shell flashes around the target and bursts into shards that fly out and fall.
+		local shell = newPart(model, "Shell", "TempestGlow", Enum.Material.ForceField)
+		shell.Shape = Enum.PartType.Ball
+		shell.Size = Vector3.new(4.2, 4.2, 4.2) * f
+		shell.CFrame = CFrame.new(ground + Vector3.new(0, height * 0.6, 0))
+		tween(shell, seconds * 0.25, { Size = shell.Size * 1.25, Transparency = 1 })
+		for i = 1, 8 do
+			local angle = (i / 8) * math.pi * 2
+			local shard =
+				newPart(model, `Shard{i}`, if i % 2 == 0 then "Tempest" else "TempestGlow", Enum.Material.Glass)
+			shard.Size = Vector3.new(0.5, 0.9, 0.15) * f
+			local from = ground + Vector3.new(math.cos(angle) * 1.6 * f, height * 0.6, math.sin(angle) * 1.6 * f)
+			shard.CFrame = CFrame.lookAt(from, ground + Vector3.new(0, height * 0.6, 0))
+			local out = from + Vector3.new(math.cos(angle) * 2.4 * f, -height * 0.5, math.sin(angle) * 2.4 * f)
+			tween(shard, seconds * 0.8, {
+				CFrame = CFrame.lookAt(out, out + Vector3.new(0, -1, 0)) * CFrame.Angles(math.rad(70), 0, 0),
+				Transparency = 1,
+			})
+		end
+		local l = light(holder, "Tempest", 3, 12 * f)
+		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.
 		local column = newPart(model, "Column", "Health")

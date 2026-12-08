@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm" or "Weakness"
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness" or "Dispel" (G35)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -164,6 +164,14 @@ EffectPlan.Visuals = table.freeze({
 		template = "VfxEmberProjectile", -- tinted Tempest purple when played
 		scale = 0.8,
 		travel = 0.4,
+		sound = "SfxCastTempest",
+	}),
+	-- G35: lightning from above after the shield shatters (Dispelled plays first).
+	tempest_spellbreaker = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 1.1,
+		travel = 0,
 		sound = "SfxCastTempest",
 	}),
 } :: { [string]: Visual })
@@ -382,6 +390,19 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				landed = t
 				t += T.AfterBurnFlare
 			end
+		elseif event.kind == "Dispelled" and (event.shield > 0 or event.charm > 0) then
+			-- G35: the shield and boost shatter into violet shards.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Tempest",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = "Dispel",
+			})
+			landed = t
+			t += T.AfterStatus
 		elseif event.kind == "Defeated" then
 			add({
 				at = t,

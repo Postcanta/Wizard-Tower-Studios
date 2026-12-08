@@ -92,6 +92,9 @@ local function botRequest(battle: Battle, p: Participant): any
 		if effectOf(spell, "Freeze") and not (target.frozenRound and target.frozenRound >= battle.round) then
 			total += ENEMY_TURN
 		end
+		if effectOf(spell, "Dispel") then
+			total += target.shield + (if target.charm > 0 then ENEMY_TURN * target.charm / 100 else 0) -- G35
+		end
 		local weaken = effectOf(spell, "Weaken")
 		if weaken and target.weakness == 0 then
 			total += ENEMY_TURN * weaken.percent / 100
