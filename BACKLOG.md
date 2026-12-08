@@ -76,3 +76,39 @@ another task first), **Idea** (not agreed yet).
 | G27 | Something new at every level: option B, five new spells by level 4, robe at 6, hat at 9, title at 10 | G | Done (merged and synced; not tried live yet) |
 | G28 | Catch-up for saves already past level 6 or 9 (they get the missed robe or hat once, on load) | G | Done (merged and synced) |
 | U22 | HUD extras: tap figures to target, card shake on refusal, reduce motion | U | Done (merged and synced; not seen live) |
+
+## Combat directive V2 (from `COMBAT_PLAN.md`, 2026-12-07)
+
+Combat only until the completion gate; world-building, quests, housing, pets, crafting and monetization are frozen.
+The plan's A30 (verify runes) is **A32** here, because A30 was already the arena grass fix.
+
+### P0: stability (gate: regression passes, no critical defects, a human Studio playtest recorded)
+
+| ID | Task | Role | Status |
+|---|---|---|---|
+| T30 | Verify sequencing, impact timing, targeting, timers, status expiry, disconnects, rematches (automated round-flow test, then live) | T | In progress |
+| T31 | Published multiplayer rejoin and state recovery (same as ALL21) | T | Waiting (two players, published game) |
+| U30 | Desktop/mobile HUD and reduced motion (layout tests exist; device emulator and phone checks by a person) | U | Waiting (a person at Studio) |
+| A32 | Verify casting runes, enemy orientation and animation sync in real fights | A | Waiting (a person at Studio) |
+| G30 | Reproducible balance baselines: seeded matrix with win rate, rounds and damage per energy | G | In progress |
+
+### P1: school balance
+
+| ID | Task | Role | Status |
+|---|---|---|---|
+| G31 | Two Embers underperform: faster burn payoff or stronger first Flame Serpent hit (replaces G25's open pick) | G | Ready |
+| G32 | Matrix: every solo school and the six two-player pairs against both enemies (built with G30) | G | In progress |
+| G33 | Tune energy efficiency, damage, survivability and fight length; keep identities (Ember sustained/burn, Glacier defense/control, Tempest burst/disruption) | G | Ready (after G30) |
+
+### P2-P11 (planned, in order; details in the plan)
+
+| ID | Task | Role | Status |
+|---|---|---|---|
+| G34-G44 | Tactical effects, each built with its first spell: cleanse, dispel, trap, taunt, reflect, energy generation, cross-school reactions, regeneration, initiative, evasion/interrupt/redirect, resurrection | G | Planned |
+| P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
+| T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
+| P5-P6 | Verdant (Life) and Zephyr (Air) schools | G, A, U | Planned |
+| P7 | Cooperative reactions (Overcharge, Thermal Shatter, ...) | G | Planned |
+| P8 | Presentation: card inspection, status/trap/resource display, telegraphs, art, audio | U, A | Planned (art/audio wait on assets) |
+| P9 | Enemy AI, Hollow Sentinel phases, Stormbound Colossus | G | Planned |
+| P10 | Combat alpha: audit, balance matrix, onboarding, external playtest | ALL | Planned |
