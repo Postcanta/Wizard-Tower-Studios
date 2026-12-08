@@ -25,6 +25,10 @@ export type Layout = {
 	-- P8a: the card details panel. Bigger screens: above the hint between the side panels. Phones: everything above
 	-- the hand, shown only while a card is held down (it covers the targets).
 	inspect: Rect,
+	-- P8c: tapping the top bar opens the full battle log; this is its tap area (the top bar, at least a touch target
+	-- tall, hanging into the open battle view on phones). The open log covers `logPanel`.
+	logToggle: Rect,
+	logPanel: Rect,
 	hand: Rect,
 	cards: { Rect },
 	pass: Rect,
@@ -47,6 +51,7 @@ HudLayout.Rules = table.freeze({
 	MinTextSize = 14,
 	InspectMaxWidth = 460, -- P8a
 	InspectHeight = 168, -- P8a: title, header and up to seven 14 px lines
+	LogPanelMaxWidth = 560, -- P8c
 })
 
 local function rect(x: number, y: number, w: number, h: number): Rect
@@ -138,6 +143,17 @@ function HudLayout.compute(
 		inspect = rect(hint.x + (hint.w - inspectW) / 2, hint.y - gap - inspectH, inspectW, inspectH)
 	end
 
+	-- P8c: the full log: like the card details on phones (everything above the hand); bigger screens: the middle of
+	-- the battle view, between the side panels.
+	local logToggle = rect(topBar.x, topBar.y, topBar.w, math.max(topBar.h, rules.MinTouchTarget))
+	local logPanel
+	if compact then
+		logPanel = inspect
+	else
+		local logW = math.min(hint.w, rules.LogPanelMaxWidth)
+		logPanel = rect(hint.x + (hint.w - logW) / 2, viewTop, logW, hint.y - gap - viewTop)
+	end
+
 	return {
 		topBar = topBar,
 		party = party,
@@ -147,6 +163,8 @@ function HudLayout.compute(
 		battleView = battleView,
 		hint = hint,
 		inspect = inspect,
+		logToggle = logToggle,
+		logPanel = logPanel,
 		hand = hand,
 		cards = cards,
 		pass = pass,

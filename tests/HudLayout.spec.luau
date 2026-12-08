@@ -101,6 +101,21 @@ return function(T)
 			end
 		end)
 
+		T.test(`{screen.name}: the log toggle is a full touch target; the open log stays clear of the cards`, function()
+			local toggle, panel = layout.logToggle, layout.logPanel
+			T.truthy(toggle.w >= rules.MinTouchTarget and toggle.h >= rules.MinTouchTarget, "toggle size")
+			T.truthy(inside(toggle, safe) and inside(panel, safe), "inside")
+			for name, r in regions do
+				if name ~= "topBar" then
+					T.truthy(not overlaps(toggle, r), `toggle / {name}`)
+				end
+				if not layout.compact or name == "hand" or name == "pass" then
+					T.truthy(not overlaps(panel, r), `log / {name}`)
+				end
+			end
+			T.truthy(panel.h >= 3 * rules.MinTouchTarget, `room for lines ({panel.h})`)
+		end)
+
 		T.test(`{screen.name}: tap targets meet the minimum`, function()
 			local targets = { layout.pass }
 			for _, row in layout.partyRows do

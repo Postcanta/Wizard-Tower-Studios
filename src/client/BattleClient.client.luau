@@ -43,6 +43,9 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	onHold = function(cardId) -- P8a
 		BattleState.holdCard(state, cardId)
 	end,
+	onLog = function() -- P8c
+		BattleState.toggleLog(state)
+	end,
 	onHoverRow = function(participantId) -- P8b
 		BattleState.hoverRow(state, participantId)
 	end,
