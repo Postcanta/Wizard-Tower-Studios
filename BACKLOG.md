@@ -104,7 +104,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 
 | ID | Task | Role | Status |
 |---|---|---|---|
-| G34 | Cleanse (first spell: Purifying Flame). Nothing to cleanse yet: enemies never put negative effects on players | G | Waiting for P9 (enemy debuffs come first) |
+| G34 | Cleanse (first spell: Purifying Flame). Nothing to cleanse yet: enemies never put negative effects on players | G | Done in P9b (f667eaa, v65): Cleanse effect; Purify, Purifying Flame, Winter's Grace |
 | G35 | Dispel with Spellbreaker (Tempest, 2 energy: breaks shield and boost, then 80-100) | G | Merged (89c6a8b, Wizards v50) |
 | G36 | Trap with Wildfire Mark (Ember, 1 energy: 30-40, then the next spell damage to the target is 50% bigger) | G | Merged (bb87842, Wizards v51) |
 | G37 | Taunt with Frozen Guard (Glacier, 2 energy: 150 shield on an ally, who draws enemies' single-target spells this round and next) | G | Merged (fd7061f, Wizards v52) |
@@ -120,5 +120,5 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | P5-P6 | Verdant (Life) and Zephyr (Air) schools | G, A, U | P5 Verdant merged (aa3d4a9, saved v62; 7 of 8 spells, Purify waits for P9; hall built in Studio, no signature art; cast sound still needed). P6 planned |
 | P7 | Cooperative reactions (Overcharge, Thermal Shatter, ...) | G | Overcharge, Stormguard, Living Bastion + registry merged (c42c5f1, saved v63); Thermal Shatter kept. Wildfire, Thunderstorm, Second Wind wait for Zephyr. Own reaction art is P8 |
 | P8 | Presentation: card inspection, status/trap/resource display, telegraphs, art, audio | U, A | Planned (art/audio wait on assets) |
-| P9 | Enemy AI, Hollow Sentinel phases, Stormbound Colossus | G | P9a enemy targeting merged (62843fb, saved v64): finishes kills, spreads planned damage, avoids reflectors. Next: enemy debuffs + cleanse (G34), telegraphs + initiative (G42), Sentinel phases, Colossus |
+| P9 | Enemy AI, Hollow Sentinel phases, Stormbound Colossus | G | P9a enemy targeting merged (62843fb, saved v64): finishes kills, spreads planned damage, avoids reflectors. P9b debuffs + cleanse merged (f667eaa, saved v65): Hollow Curse, Smoldering Thorns, Purify, Purifying Flame, Winter's Grace. Next: telegraphs + initiative (G42), Sentinel phases, Colossus |
 | P10 | Combat alpha: audit, balance matrix, onboarding, external playtest | ALL | Planned |
