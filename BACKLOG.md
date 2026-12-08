@@ -115,7 +115,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | G42 | Initiative and action-priority modifiers. Nothing to act on yet: players always act before enemies | G | Parked until P9 (enemy initiative and telegraphs) |
 | G43 | Interrupt with Thunderclap (Tempest, 3 energy: 40-50, the enemy's next spell this round fizzles; shares the freeze rest). Evasion and redirect still to do | G | Merged (c682942, Wizards v57) |
 | G44 | Resurrection with Phoenix Rite (Ember, 4 energy: a fallen teammate back with 30% health, once per ally per battle) | G | Merged (f783b74, Wizards v58) |
-| P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
+| P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | In progress: Chain Surge + Conductive Mark on g/P3-tempest-spells (awaiting merge); Purifying Flame and Winter's Grace wait for P9 cleanse |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
 | P5-P6 | Verdant (Life) and Zephyr (Air) schools | G, A, U | Planned |
 | P7 | Cooperative reactions (Overcharge, Thermal Shatter, ...) | G | Planned |
