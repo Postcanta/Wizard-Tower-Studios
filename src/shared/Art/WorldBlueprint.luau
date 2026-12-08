@@ -84,6 +84,8 @@ WorldBlueprint.NpcArt = table.freeze({
 WorldBlueprint.SentinelStone = table.freeze(v(112, 0, 25))
 -- P9: the boss start point: the Hollow Altar, a little past the Sentinel Stone.
 WorldBlueprint.HollowAltar = table.freeze(v(128, 0, 32))
+-- P9: the second boss start point: the Storm Spire, south-east in the wood.
+WorldBlueprint.StormSpire = table.freeze(v(130, 0, -32))
 -- The second start point (G24): Thornling packs, on a short path south of the main one.
 WorldBlueprint.ThornlingThicket = table.freeze(v(110, 0, -24))
 
@@ -429,6 +431,36 @@ local function wood(): { Piece }
 		material = "Neon",
 		collide = false,
 		light = { color = "Enemy", range = 16, brightness = 2 },
+	})
+	-- P9: the Storm Spire: where the Stormbound Colossus boss fight starts.
+	local spire = WorldBlueprint.StormSpire
+	add({
+		name = "StormSpire",
+		shape = "Block",
+		size = v(3, 8, 3),
+		position = v(spire.x, 4, spire.z),
+		color = "Storm",
+		material = "Slate",
+		collide = true,
+		prompt = {
+			actionText = "Challenge",
+			objectText = "Stormbound Colossus (Boss)",
+			holdSeconds = 0.6,
+			distance = 10,
+			tag = ArenaBlueprint.StartTag,
+		},
+		promptAttributes = { [ArenaBlueprint.EncounterAttribute] = "stormbound_colossus" },
+		billboard = "Storm Spire (Boss)",
+	})
+	add({
+		name = "StormSpireCrown",
+		shape = "Ball",
+		size = v(2.4, 2.4, 2.4),
+		position = v(spire.x, 9.2, spire.z),
+		color = "Tempest",
+		material = "Neon",
+		collide = false,
+		light = { color = "TempestGlow", range = 18, brightness = 2 },
 	})
 	local t = WorldBlueprint.ThornlingThicket
 	add({

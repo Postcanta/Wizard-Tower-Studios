@@ -206,9 +206,12 @@ return function(T)
 					encounters[encounterId] = true
 				end
 			end
-			T.equal(starts, 3, "three battle start points in the world (P9: the boss altar)")
+			T.equal(starts, 4, "four battle start points in the world (P9: the two boss start points)")
 			T.truthy(
-				encounters.hollow_sentinel and encounters.thornling_thicket and encounters.hollow_sentinel_boss,
+				encounters.hollow_sentinel
+					and encounters.thornling_thicket
+					and encounters.hollow_sentinel_boss
+					and encounters.stormbound_colossus,
 				"one per encounter"
 			)
 			local altar = WorldBlueprint.HollowAltar

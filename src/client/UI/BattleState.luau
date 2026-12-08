@@ -68,6 +68,9 @@ export type RowView = {
 	regenTurns: number, -- G41: rounds of healing left, 0 = none
 	bondTurns: number, -- P5: rounds a Life Bond holds on it, 0 = none
 	vitality: number, -- P5: Verdant charges, 0 = none
+	guard: number, -- P9: a Colossus guarding: percent less damage this round, 0 = not guarding
+	storm: string?, -- P9: its storm, e.g. "4/6"
+	vulnerable: number, -- P9: percent more damage it takes (and it can't act), 0 = none
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	-- P9: enemies: what it will do this round (telegraphs) or a charge winding up, e.g. "Next: Frost Lance at you"
 	intent: string?,
@@ -306,7 +309,9 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{nameOf(state, e.targetId)} healed {e.amount}`
 	elseif e.kind == "StatusApplied" then
 		local who = nameOf(state, e.targetId)
-		if e.status == "Freeze" then
+		if e.status == "Vulnerable" then
+			return `{who} is spent and Vulnerable: +{e.amount}% damage, and it can't act` -- P9
+		elseif e.status == "Freeze" then
 			return if e.turns == 0 then `{who} shrugs off the frost` else `{who} is frozen and will lose its next turn`
 		elseif e.status == "Charm" then
 			return `{possessive(who)} next spell deals {e.amount}% more`
@@ -338,6 +343,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
 	elseif e.kind == "StatusTick" and e.status == "Bond" then
 		return `Life Bond shares {e.amount} of {possessive(nameOf(state, e.targetId))} damage` -- P5
+	elseif e.kind == "StatusTick" and e.status == "Storm" then
+		return `{possessive(nameOf(state, e.targetId))} storm is full: it gathers Stormbreak` -- P9
 	elseif e.kind == "StatusTick" and e.status == "Vitality" then
 		local who = nameOf(state, e.targetId)
 		return `{who} {if who == "You" then "spend" else "spends"} {e.amount} Vitality` -- P5
@@ -492,6 +499,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			setStatus(p, "Bond", event.amount, event.turns) -- P5
 		elseif event.status == "Vitality" then
 			setStatus(p, "Vitality", event.amount) -- P5: the charges it has now
+		elseif event.status == "Vulnerable" then
+			setStatus(p, "Vulnerable", event.amount, event.turns) -- P9
 		elseif event.status == "Taunt" then
 			setStatus(p, "Taunt", 0, event.turns) -- G37
 		elseif event.status == "Freeze" then
@@ -748,6 +757,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local reflect = 0
 	local regenTurns = 0
 	local bondTurns, vitality = 0, 0
+	local guard, storm, vulnerable = 0, nil :: string?, 0
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -771,6 +781,12 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			bondTurns = math.max(bondTurns, status.turnsLeft or 1) -- P5
 		elseif status.kind == "Vitality" then
 			vitality = status.amount -- P5
+		elseif status.kind == "Guarded" then
+			guard = status.amount -- P9
+		elseif status.kind == "Storm" then
+			storm = `{status.amount}/{status.turnsLeft or status.amount}` -- P9: turnsLeft carries the max
+		elseif status.kind == "Vulnerable" then
+			vulnerable = status.amount -- P9
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -824,6 +840,9 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		bondTurns = bondTurns,
 		vitality = vitality,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
+		guard = guard,
+		storm = storm,
+		vulnerable = vulnerable,
 		intent = intent,
 		intentDanger = danger,
 		energy = p.energy,

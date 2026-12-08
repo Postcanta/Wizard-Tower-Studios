@@ -63,6 +63,24 @@ function CombatRules.addBurn(target: Participant, damagePerTurn: number, turns: 
 end
 
 -- G29: the enemy kind a participant is (nil for players), for school strengths.
+-- P9: percent more (negative: less) spell damage a Colossus takes this round: Vulnerable, or guarding.
+function CombatRules.stanceTaken(battle: Battle, target: Participant): number
+	if target.kind ~= "Enemy" then
+		return 0
+	end
+	local kind = BattleRules.Enemies[target.enemyKind or ""]
+	if not kind then
+		return 0
+	end
+	if kind.Storm and target.vulnerableRound and target.vulnerableRound >= battle.round then
+		return kind.Storm.vulnerablePercent
+	end
+	if kind.Stances and BattleRules.stanceOf(kind, battle.round) == "Guard" then
+		return -kind.Stances.guardPercent
+	end
+	return 0
+end
+
 local function kindOf(p: Participant): BattleRules.EnemyKind?
 	if p.kind ~= "Enemy" then
 		return nil
@@ -203,6 +221,28 @@ function CombatRules.new(): Battle.Rules
 		end
 	end
 
+	-- P9: the Colossus's storm grows each round (more while guarding); full, it empties into its storm spell.
+	local function storms(battle: Battle): { PresentationEvent }
+		local events: { PresentationEvent } = {}
+		for _, p in battle.order do
+			local kind = if p.kind == "Enemy" then BattleRules.Enemies[p.enemyKind or ""] else nil
+			local storm = kind and kind.Storm
+			if storm and p.health > 0 and not (p.vulnerableRound and p.vulnerableRound >= battle.round) then
+				local gain = storm.perRound
+				if BattleRules.stanceOf(kind, battle.round) == "Guard" then
+					gain += storm.guardBonus
+				end
+				p.storm = math.min(storm.max, (p.storm or 0) + gain)
+				if p.storm >= storm.max and not p.charging then
+					p.storm = 0
+					table.insert(p.hand, { cardId = Battle.newCardId(battle), spellId = storm.spell })
+					table.insert(events, { kind = "StatusTick", targetId = p.id, status = "Storm", amount = storm.max })
+				end
+			end
+		end
+		return events
+	end
+
 	-- P9: bosses below a phase's health line start it (BattleRules.BossPhase), at the start of a round.
 	local function bossPhases(battle: Battle): { PresentationEvent }
 		local events: { PresentationEvent } = {}
@@ -259,6 +299,9 @@ function CombatRules.new(): Battle.Rules
 
 	local function startRound(battle: Battle): { PresentationEvent }
 		local events = bossPhases(battle) -- P9: before energy and draws, so a summon gets its first hand now
+		for _, event in storms(battle) do
+			table.insert(events, event)
+		end
 		for _, p in battle.order do
 			local s = scaling[p.id]
 			if p.health > 0 and s then
@@ -335,6 +378,21 @@ function CombatRules.new(): Battle.Rules
 		end)
 	end
 
+	-- P9: after its storm spell goes off or is broken, a Colossus is Vulnerable for a while (BattleRules.Storm).
+	local function staggered(battle: Battle, caster: Participant, spellId: string, events: { PresentationEvent })
+		local storm = kindOf(caster) and (kindOf(caster) :: BattleRules.EnemyKind).Storm
+		if storm and spellId == storm.spell and caster.health > 0 then
+			caster.vulnerableRound = battle.round + storm.vulnerableRounds
+			table.insert(events, {
+				kind = "StatusApplied",
+				targetId = caster.id,
+				status = "Vulnerable",
+				amount = storm.vulnerablePercent,
+				turns = storm.vulnerableRounds,
+			})
+		end
+	end
+
 	-- P9: a charge winding up this round goes off: unless a freeze or interrupt breaks it first (then it is lost).
 	local function resolveRelease(battle: Battle, caster: Participant): { PresentationEvent }
 		local charging = caster.charging
@@ -346,24 +404,27 @@ function CombatRules.new(): Battle.Rules
 		local frozen = caster.frozenRound == battle.round
 		local interrupted = caster.interruptRound == battle.round and caster.interruptShown ~= battle.round
 		if frozen or interrupted then
+			local broken: { PresentationEvent } = {}
+			staggered(battle, caster, charging.spellId, broken)
 			if interrupted then
 				caster.interruptShown = battle.round
 			else
 				caster.frozenShown = battle.round
 			end
-			return {
-				{
-					kind = "ChargeBroken",
-					casterId = caster.id,
-					spellId = charging.spellId,
-					reason = if frozen then "Freeze" else "Interrupt",
-				},
-			}
+			table.insert(broken, 1, {
+				kind = "ChargeBroken",
+				casterId = caster.id,
+				spellId = charging.spellId,
+				reason = if frozen then "Freeze" else "Interrupt",
+			})
+			return broken
 		end
 		if not spell then
 			return {}
 		end
-		return land(battle, caster, spell, charging.targetId, nil)
+		local events = land(battle, caster, spell, charging.targetId, nil)
+		staggered(battle, caster, charging.spellId, events)
+		return events
 	end
 
 	function land(battle: Battle, caster: Participant, spell: SpellConfig.Spell, targetId: string, pay: (() -> ())?)
@@ -490,7 +551,7 @@ function CombatRules.new(): Battle.Rules
 					amount = BattleRules.schoolDamage(
 						kind,
 						spell.school,
-						scaled(amount, modifier + mark + bonus + empowered)
+						scaled(amount, modifier + mark + bonus + empowered + CombatRules.stanceTaken(battle, target))
 					)
 					-- P5: a Life Bond on the target sends part of an enemy's hit to the ally who cast it.
 					local partner: Participant? = nil

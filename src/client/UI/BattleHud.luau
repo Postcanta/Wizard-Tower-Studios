@@ -433,6 +433,15 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.mark and data.mark > 0 then
 		table.insert(parts, `Marked +{data.mark}%`)
 	end
+	if data.guard and data.guard > 0 then
+		table.insert(parts, `Guarding -{data.guard}%`) -- P9
+	end
+	if data.vulnerable and data.vulnerable > 0 then
+		table.insert(parts, `Vulnerable +{data.vulnerable}%`) -- P9
+	end
+	if data.storm then
+		table.insert(parts, `Storm {data.storm}`) -- P9
+	end
 	if data.weakTo then
 		table.insert(parts, `Weak to {data.weakTo}`)
 	end

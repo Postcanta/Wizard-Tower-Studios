@@ -134,6 +134,18 @@ export type BossPhase = {
 	toHand: string?,
 }
 
+-- P9: the Stormbound Colossus's storm. `perRound` charge at each round's start (+`guardBonus` in a Guard round); at
+-- `max` it empties into `spell` (a charged attack, straight into its hand). Once that goes off (or is broken), the
+-- Colossus is Vulnerable for `vulnerableRounds` rounds: it takes `vulnerablePercent` more damage and doesn't act.
+export type Storm = {
+	max: number,
+	perRound: number,
+	guardBonus: number,
+	spell: string,
+	vulnerableRounds: number,
+	vulnerablePercent: number,
+}
+
 export type EnemyKind = {
 	Id: string,
 	DisplayName: string,
@@ -148,6 +160,10 @@ export type EnemyKind = {
 	Model: string, -- AssetRegistry key of its figure in the arena
 	SchoolDamage: { [string]: number }?, -- G29: school -> percent more (negative: less) damage it takes from that school
 	Phases: { BossPhase }?, -- P9: bosses only
+	-- P9: stances: it alternates Offense (odd rounds) and Guard (even rounds). In Guard it takes guardPercent less spell
+	-- damage and only shields (or unleashes its storm).
+	Stances: { guardPercent: number }?,
+	Storm: Storm?, -- P9
 }
 
 export type Encounter = {
@@ -246,11 +262,51 @@ local SENTINEL_BOSS: EnemyKind = table.freeze({
 	}),
 } :: EnemyKind)
 
+-- P9: the Stormbound Colossus: a second boss with its own rhythm. It alternates attacking and guarding (both shown
+-- on its row), builds a storm a little faster while guarding, and when the storm is full it winds up Stormbreak
+-- against every player (telegraphed). After Stormbreak (or if a freeze or interrupt breaks it) it is Vulnerable for a
+-- round: it takes half again as much damage and can't act.
+local COLOSSUS: EnemyKind = table.freeze({
+	Id = "stormbound_colossus",
+	DisplayName = "Stormbound Colossus",
+	BaseHealth = 1250,
+	HealthPerExtraPlayer = 350,
+	HandSize = 4,
+	Deck = table.freeze({
+		enemy_static_strike = 3,
+		enemy_frost_lance = 2,
+		enemy_cinder_bolt = 2,
+		enemy_crystal_barrier = 3,
+	}),
+	ScalesWithPlayers = true,
+	Power = 10, -- it attacks only every other round, so it hits harder
+	Model = "HollowSentinel", -- its own figure is an art item (AssetRegistry); the Sentinel's stands in
+	SchoolDamage = table.freeze({ Ember = -10, Glacier = 10, Tempest = 10 }), -- storm-soaked: fire gutters, frost and lightning bite
+	Stances = table.freeze({ guardPercent = 40 }),
+	Storm = table.freeze({
+		max = 6,
+		perRound = 1,
+		guardBonus = 1,
+		spell = "enemy_stormbreak",
+		vulnerableRounds = 1,
+		vulnerablePercent = 50,
+	}),
+} :: EnemyKind)
+
+-- P9: "Offense" or "Guard" this round for a kind with stances (nil: none).
+function BattleRules.stanceOf(kind: EnemyKind?, round: number): string?
+	if not kind or not kind.Stances then
+		return nil
+	end
+	return if round % 2 == 0 then "Guard" else "Offense"
+end
+
 BattleRules.Enemies = table.freeze({
 	hollow_sentinel = BattleRules.Enemy,
 	thornling = THORNLING,
 	hollow_sentinel_boss = SENTINEL_BOSS, -- P9
 	bramble_sprout = BRAMBLE_SPROUT, -- P9: only summoned
+	stormbound_colossus = COLOSSUS, -- P9
 } :: { [string]: EnemyKind })
 
 BattleRules.MaxEnemies = 3 -- enemy slots in the arena (ArenaLayout)
@@ -266,6 +322,11 @@ BattleRules.Encounters = table.freeze({
 		Id = "hollow_sentinel_boss",
 		DisplayName = "Hollow Sentinel (Boss)",
 		Enemies = table.freeze({ "hollow_sentinel_boss" }),
+	}),
+	stormbound_colossus = table.freeze({ -- P9: the Storm Spire, south-east in the wood
+		Id = "stormbound_colossus",
+		DisplayName = "Stormbound Colossus (Boss)",
+		Enemies = table.freeze({ "stormbound_colossus" }),
 	}),
 	thornling_thicket = table.freeze({
 		Id = "thornling_thicket",

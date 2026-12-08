@@ -476,3 +476,31 @@ Thornling summon still made it 1%, without summons 52%. Hence the weaker Bramble
 A level-10 challenge solo, comfortable in pairs. The bots ignore telegraphs (they don't shield or interrupt a coming
 slam), so players who answer them should do better. Verdant solo (13%) is the weak spot again: low burst against a
 900-health boss. The main matrix is unchanged.
+
+## P9e: Stormbound Colossus
+
+A second boss (`stormbound_colossus`, the Storm Spire south-east in the wood) with its own rhythm instead of phases:
+- Stances (`EnemyKind.Stances`): Offense on odd rounds, Guard on even rounds. Guarding, it takes 40% less spell damage
+  and only shields (or lets its storm loose).
+- Storm (`EnemyKind.Storm`): +1 a round, +1 more while guarding, up to 6. When full (and not already charging) it empties
+  into Stormbreak (cost 0, every player, 170-210, charged a round, telegraphed).
+- After Stormbreak lands, or a freeze or interrupt breaks it, it is Vulnerable for a round: +50% damage taken, no
+  actions.
+1250 health (+350 per extra player), Power +10 (it attacks only every other round), the Sentinel's deck without curses
+and with a third barrier. Takes 10% less from Ember, 10% more from Glacier and Tempest. Rewards: 140 XP, 45 Glimmer,
+2 Hollow Shards.
+
+Tuning (tests/balance/boss stormbound_colossus, 400 battles, seed 1234): 1000 health and Power 0 was a walkover (Ember
+99%); Power 40+ was a wall (Power hits Stormbreak too). The first draft resisted Tempest by 25%, which left Tempest solo
+at 0-9% whatever the rest, so the resist moved to Ember, the strongest solo school here. Landed:
+
+| Level | Ember | Glacier | Tempest | Verdant | Ember+Glacier | Tempest+Verdant | Glacier+Verdant |
+|---|---|---|---|---|---|---|---|
+| 1 | 63% | 73% | 70% | 97% | 73% | 82% | 88% |
+| 5 | 70% | 44% | 48% | 40% | 76% | 64% | 71% |
+| 10 | 70% | 38% | 57% | 39% | 78% | 75% | 77% |
+
+Level 10 solo 38-70%, pairs 75-78%. Level 1 is easier than level 10 here: the boss doesn't scale with level and the
+long Guard rounds favour low-level decks that heal (Verdant L1 97%). Like the Sentinel boss, it is meant for level 5+.
+The bots don't save burst for Vulnerable rounds or hold attacks while it guards, so players who read its rhythm do
+better. The main matrix is unchanged.
