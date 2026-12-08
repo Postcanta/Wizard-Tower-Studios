@@ -98,7 +98,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 |---|---|---|---|
 | G31 | Two Embers underperform: faster burn payoff or stronger first Flame Serpent hit (replaces G25's open pick) | G | Done (merged db2f137, Wizards v48: Flame Serpent 120-140 + 70 burn x2; Ember solo 58->70%, Ember pair 72->83%) |
 | G32 | Matrix: every solo school and the six two-player pairs against both enemies (built with G30) | G | Done (with G30) |
-| G33 | Tune energy efficiency, damage, survivability and fight length; keep identities (Ember sustained/burn, Glacier defense/control, Tempest burst/disruption) | G | Done (branch g/G33-school-tuning: enemies have their own spells; Static Strike 75-255, Tempest solo 62->66%; level 10 waits for P9 enemy growth) |
+| G33 | Tune energy efficiency, damage, survivability and fight length; keep identities (Ember sustained/burn, Glacier defense/control, Tempest burst/disruption) | G | Done (merged bfbedc1, Wizards v49: enemies have their own spells; Static Strike 75-255, Tempest solo 62->66%; level 10 waits for P9 enemy growth) |
 
 ### P2-P11 (planned, in order; details in the plan)
 
