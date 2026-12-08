@@ -45,6 +45,8 @@ export type Cue = {
 	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Revive" (G44), "Bond" or "Vitality" (P5)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
+	look: string?, -- A (VFX overhaul): the spell's signature look (SpellLooks); nil = the plain effect
+	power: number?, -- with `look`: the spell's energy cost, so bigger spells get bigger spectacle
 }
 
 export type Visual = {
@@ -53,6 +55,7 @@ export type Visual = {
 	scale: number,
 	travel: number, -- seconds from cast to impact (0 for strikes and shields)
 	sound: string,
+	look: string?, -- A (VFX overhaul): signature look played by SpellLooks for its cast, flight and impact
 }
 
 local EffectPlan = {}
@@ -60,11 +63,12 @@ local EffectPlan = {}
 -- One visual per spell. Every spell in SpellConfig needs an entry (tested).
 EffectPlan.Visuals = table.freeze({
 	ember_cinder_bolt = table.freeze({
+		look = "CinderBolt",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 1,
 		travel = 0.45,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	ember_flame_serpent = table.freeze({
 		effect = "Projectile",
@@ -74,11 +78,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxCastEmber",
 	}),
 	glacier_frost_lance = table.freeze({
+		look = "FrostLance",
 		effect = "Projectile",
 		template = "VfxGlacierProjectile",
 		scale = 1,
 		travel = 0.35,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	glacier_crystal_barrier = table.freeze({
 		effect = "Shield",
@@ -88,11 +93,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxCastGlacier",
 	}),
 	tempest_static_strike = table.freeze({
+		look = "StaticStrike",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 1,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
 	tempest_thunder_drake = table.freeze({
 		effect = "Strike",
@@ -278,6 +284,7 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxCastGlacier",
 	}),
 	verdant_bloom = table.freeze({
+		look = "Bloom",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.5,
@@ -321,11 +328,12 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- P6 Zephyr: borrowed templates (tinted turquoise by school) until its own art (an A item); wards use the shield.
 	zephyr_wind_blade = table.freeze({
+		look = "WindBlade",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.7,
 		travel = 0.4,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_tailwind = table.freeze({
 		effect = "Projectile",
@@ -484,6 +492,16 @@ function EffectPlan.visualOf(spellId: string): Visual?
 	}
 end
 
+-- A (VFX overhaul): a spell's signature look and how big to play it (its energy cost), or nil.
+local function lookOf(spellId: string?): (string?, number?)
+	local visual = if spellId then EffectPlan.visualOf(spellId) else nil
+	if not (visual and visual.look) then
+		return nil, nil
+	end
+	local spell = SpellConfig.ById[spellId :: string]
+	return visual.look, if spell then math.max(spell.cost, 1) else 1
+end
+
 local function schoolColor(spellId: string?): string
 	local spell = if spellId then SpellConfig.ById[spellId] else nil
 	return if spell then spell.school else "Burn"
@@ -510,6 +528,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		if event.kind == "SpellCast" then
 			lastSpellId = event.spellId
 			local spell = SpellConfig.ById[event.spellId]
+			local look, power = lookOf(event.spellId)
 			if spell then
 				local draw = if reduceMotion then 0 else T.RuneDrawSeconds
 				add({
@@ -522,6 +541,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 					duration = draw + T.RuneFadeSeconds,
 					rune = spell.school,
 					drawSeconds = draw,
+					look = look,
+					power = power,
 				})
 				t += if reduceMotion then T.RuneQuickSeconds else draw
 			end
@@ -537,12 +558,15 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 					scale = visual.scale,
 					duration = visual.travel,
 					sound = visual.sound,
+					look = look,
+					power = power,
 				})
 				t += visual.travel
 			end
 		elseif event.kind == "Damage" then
 			local visual = if event.spellId then EffectPlan.visualOf(event.spellId) else nil
 			local color = schoolColor(event.spellId)
+			local look, power = lookOf(event.spellId)
 			if visual and visual.effect == "Strike" then
 				add({
 					at = t,
@@ -554,6 +578,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 					scale = visual.scale,
 					duration = T.StrikeSeconds,
 					sound = visual.sound,
+					look = look,
+					power = power,
 				})
 				t += T.StrikeSeconds
 			end
@@ -567,6 +593,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = if event.amount >= 200 then 1.6 elseif event.amount >= 100 then 1.2 else 1,
 				duration = T.ImpactSeconds,
 				sound = if event.absorbed > 0 and event.amount == 0 then "SfxShieldBreak" else "SfxImpact",
+				look = look,
+				power = power,
 			})
 			landed = t
 			t += T.AfterImpact
@@ -584,6 +612,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.AfterShield
 		elseif event.kind == "Healed" then
+			local look, power = lookOf(event.spellId)
 			add({
 				at = t,
 				effect = "Heal",
@@ -592,6 +621,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				color = "Health",
 				scale = 1,
 				duration = T.HealSeconds,
+				look = look,
+				power = power,
 			})
 			landed = t
 			t += T.AfterHeal
