@@ -43,6 +43,8 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
   - **Kindled Heart (G41, regeneration):** an ember drifts to the ally, then a ring of warm light rises and closes into a glow at their chest. While it lasts, the glow pulses and a few green-gold motes drift up. Each round's heal plays the usual green heal column.
   - **Thunderclap (G43, interrupt):** lightning cracks down on the enemy, then violet sparks circle its head (grey and brief if it shrugs off the stun). When its spell fizzles, a puff of violet smoke and dying sparks rise from it.
   - **Phoenix Rite (G44, resurrection):** an ember arcs to the fallen ally, then a ring of fire opens on their dais, a pillar of flame rises through them, and it burns out in a shower of embers.
+  - **Chain Surge (P3, afflicted bonus):** a heavy lightning strike; the bigger hit on an afflicted enemy shows only as a bigger number.
+  - **Conductive Mark (P3, mark every enemy):** a small lightning strike on each enemy, then the usual Mark brackets close in. The brackets use the Mark (Ember) colors, not Tempest violet.
 - Statuses stay on whoever has them until they run out:
   - Shield: a bubble. Burn: flames.
   - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.

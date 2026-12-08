@@ -63,8 +63,8 @@ return function(T)
 		T.equal(ember[1], "Flame Serpent at level 1 (others 5)", "sooner for Ember students")
 		T.equal(
 			#ProgressState.schoolSpells("Tempest"),
-			7,
-			"Tempest has seven (Ball Lightning, G27; Static Hex, G29; Spellbreaker, G35; Storm Charge, G39; Thunderclap, G43)"
+			9,
+			"Tempest has nine (Ball Lightning, G27; Static Hex, G29; Spellbreaker, G35; Storm Charge, G39; Thunderclap, G43; Chain Surge and Conductive Mark, P3)"
 		)
 	end)
 

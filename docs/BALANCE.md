@@ -339,3 +339,20 @@ The level-10 Ember deck in the matrix is full without it, so the matrix is uncha
 | Ember + Tempest | 95% | 95% | 97% | 98% |
 
 Solo it's a dead card, which is expected. In pairs it mostly lifts Ember + Ember, the weakest pair, into line with the others. Thornling results don't move (99-100% either way). The once-per-ally limit and 4 energy keep it from dragging fights out. The T30 round-flow test now always casts it when it can, and checks that the screen rebuilds a revive's health correctly (3 revives across its runs).
+
+## P3: Chain Surge and Conductive Mark (Tempest)
+- **Chain Surge:** 2 energy, unlocks at level 3 (others 6). It deals 130-150 damage, 50% more if the enemy is burning, marked, frozen (now or next round), stunned this round or weakened when it lands. A marked enemy gets both bonuses.
+- **Conductive Mark:** 2 energy, unlocks at level 5 (others 8). Every enemy gets the G36 Mark (+40% on the next spell hit).
+
+The first version of Chain Surge was 80-100, doubled. It made solo Tempest worse: 70% vs the Sentinel at level 8, against 85% with Spellbreaker in its slot, because a solo Tempest rarely has an afflicted target. These are level-8 Tempest decks with Chain Surge vs Spellbreaker in its slot (seed 1234, 1000 battles):
+
+| Version | T+E Sentinel | T solo Sentinel | T solo Thornlings |
+|---|---|---|---|
+| Spellbreaker | 89% | 85% | 90% |
+| 80-100, +100% | 90% | 70% | 90% |
+| 120-140, +50% | 92% | 78% | 91% |
+| 130-150, +50% (shipped) | 91% | 82% | 91% |
+
+Conductive Mark doesn't make the level-8 deck by unlock order. With it in place of Static Hex, compared with Spellbreaker in the same slot, it is even against packs (Thornlings: T+E 100%, solo 91% vs 93%, T+T 100%). It runs behind against the shielded Sentinel solo (82% vs 88%), where a dispel shines. It stays at 40%.
+
+The level-10 Tempest deck in the matrix now carries Chain Surge, so Tempest rows moved a little. Sentinel: Tempest 84% → 85%, Ember + Tempest 97% → 98%. Thornlings: Tempest 90% → 93%. Other rows are within a point or a tenth of a round. The T30 round-flow test runs 16 seeds instead of 12, so that a two-player run still sees a revive with 25 spells in the deck.

@@ -193,7 +193,7 @@ end
 
 return function(T)
 	T.test("T30: rounds flow from server to screen: effects add up, timers wait, freezes don't chain", function()
-		for seed = 1, 12 do
+		for seed = 1, 16 do -- P3: 16 (not 12) so a two-player run still sees a revive with 25 spells
 			playOne(T, seed, 1 + seed % 2, if seed % 3 == 0 then "thornling_thicket" else nil)
 		end
 		T.truthy(checked >= 50, `compared {checked} rounds`)

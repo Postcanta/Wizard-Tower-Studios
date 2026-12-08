@@ -66,9 +66,12 @@ BattleRules.Energy = table.freeze({
 --     can't lose another to either for FreezeResistRounds rounds, so two players can't keep an enemy from acting.
 --   Revive (G44, FallenAlly spells): a fallen teammate who is still here comes back with Revive.percent of max health
 --     and a clean slate (no shield, burns or other effects), once per battle. They act again from the next round.
+--   Afflicted bonus (P3, Damage.afflictedBonus): that percent is added to the damage modifier if the target is
+--     burning, marked, frozen (now or next round), stunned this round or weakened when the hit lands. It is checked
+--     before the hit sets off a mark, so a marked target gets both.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
--- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
--- target's school strength.
+-- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark and any
+-- afflicted bonus, then the target's school strength.
 BattleRules.FreezeResistRounds = 1
 BattleRules.ReflectPercent = 50 -- G38
 BattleRules.ThermalShatterPercent = 125 -- G40

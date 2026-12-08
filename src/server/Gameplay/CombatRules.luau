@@ -95,6 +95,15 @@ function CombatRules.resting(target: Participant, round: number): boolean
 	return round <= last + BattleRules.FreezeResistRounds
 end
 
+-- P3: whether `target` is burning, marked, frozen (now or next round), stunned this round or weakened.
+function CombatRules.afflicted(battle: Battle, target: Participant): boolean
+	return #target.burns > 0
+		or target.mark > 0
+		or (target.frozenRound ~= nil and target.frozenRound >= battle.round)
+		or target.interruptRound == battle.round
+		or target.weakness > 0
+end
+
 -- G43: the target's next action this round fizzles, unless it is resting from a freeze or interrupt. Returns whether
 -- it took.
 function CombatRules.interrupt(battle: Battle, target: Participant): boolean
@@ -310,6 +319,11 @@ function CombatRules.new(): Battle.Rules
 					end
 				elseif effect.kind == "Damage" then
 					local amount = CombatRules.boosted(caster, Battle.randomInt(battle, effect.min, effect.max))
+					-- P3: some spells hit harder on a target that is already afflicted (checked before a mark goes off).
+					local bonus = 0
+					if effect.afflictedBonus and CombatRules.afflicted(battle, target) then
+						bonus = effect.afflictedBonus
+					end
 					-- G36: a mark on the target goes off on the first spell damage it takes, from anyone, then is gone.
 					local mark = target.mark
 					if mark > 0 then
@@ -319,7 +333,7 @@ function CombatRules.new(): Battle.Rules
 							{ kind = "StatusTick", targetId = target.id, status = "Mark", amount = mark }
 						)
 					end
-					amount = BattleRules.schoolDamage(kind, spell.school, scaled(amount, modifier + mark))
+					amount = BattleRules.schoolDamage(kind, spell.school, scaled(amount, modifier + mark + bonus))
 					local lost, absorbed = CombatRules.applyDamage(target, amount)
 					table.insert(events, {
 						kind = "Damage",
