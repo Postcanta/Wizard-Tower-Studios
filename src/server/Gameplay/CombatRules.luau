@@ -294,6 +294,30 @@ function CombatRules.new(): Battle.Rules
 							})
 						end
 					end
+					-- G40 Thermal Shatter: frost on a burning target ends every burn on it and lands what was left at once.
+					if spell.school == "Glacier" and #target.burns > 0 and target.health > 0 then
+						local left = 0
+						for _, burn in target.burns do
+							left += burn.damagePerTurn * burn.turnsLeft
+						end
+						table.clear(target.burns)
+						table.insert(events, {
+							kind = "Reaction",
+							reaction = "ThermalShatter",
+							sourceId = caster.id,
+							targetId = target.id,
+						})
+						local burst = math.floor(left * BattleRules.ThermalShatterPercent / 100)
+						local lostBurst, absorbedBurst = CombatRules.applyDamage(target, burst)
+						table.insert(events, {
+							kind = "Damage",
+							sourceId = caster.id,
+							targetId = target.id,
+							amount = lostBurst,
+							absorbed = absorbedBurst,
+							reaction = "ThermalShatter",
+						})
+					end
 				elseif effect.kind == "Shield" then
 					local before = target.shield
 					target.shield = math.min(BattleRules.ShieldCap, target.shield + effect.amount)

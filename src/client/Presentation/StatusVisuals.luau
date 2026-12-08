@@ -328,7 +328,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -592,6 +592,62 @@ function StatusVisuals.burst(
 		task.delay(seconds * 0.7, function()
 			l.Brightness = 4
 			tween(l, seconds * 0.3, { Brightness = 0 })
+		end)
+	elseif kind == "Shatter" then
+		-- G40 Thermal Shatter: an ice shell closes over the flames, then bursts: shards fly out, embers scatter, steam rises.
+		local center = ground + Vector3.new(0, height * 0.6, 0)
+		local shell = newPart(model, "Shell", "GlacierGlow", Enum.Material.Glass)
+		shell.Shape = Enum.PartType.Ball
+		shell.Transparency = 0.4
+		shell.Size = Vector3.new(6, 6, 6) * f
+		shell.CFrame = CFrame.new(center)
+		tween(
+			shell,
+			seconds * 0.3,
+			{ Size = Vector3.new(3.6, 3.6, 3.6) * f, Transparency = 0.2 },
+			Enum.EasingStyle.Quad
+		)
+		task.delay(seconds * 0.3, function()
+			if not shell.Parent then
+				return
+			end
+			shell.Transparency = 1
+			for i = 1, 8 do
+				local angle = (i / 8) * math.pi * 2
+				local shard =
+					newPart(model, `Shard{i}`, if i % 2 == 0 then "Glacier" else "GlacierGlow", Enum.Material.Glass)
+				shard.Size = Vector3.new(0.45, 0.9, 0.15) * f
+				local from = center + Vector3.new(math.cos(angle) * 1.4 * f, 0, math.sin(angle) * 1.4 * f)
+				shard.CFrame = CFrame.lookAt(from, center)
+				local out = from + Vector3.new(math.cos(angle) * 3 * f, -height * 0.4, math.sin(angle) * 3 * f)
+				tween(shard, seconds * 0.6, {
+					CFrame = CFrame.lookAt(out, out + Vector3.new(0, -1, 0)) * CFrame.Angles(math.rad(60), 0, 0),
+					Transparency = 1,
+				})
+			end
+			emitter(holder, {
+				from = "EmberGlow",
+				to = "Burn",
+				rate = 0,
+				life = NumberRange.new(0.4, 0.8),
+				speed = NumberRange.new(7, 12),
+				size = 0.35,
+				accel = Vector3.new(0, -15, 0),
+				spread = 180,
+			}):Emit(20)
+			local steam = emitter(holder, {
+				from = "Mist",
+				to = "GlacierGlow",
+				rate = 0,
+				life = NumberRange.new(0.8, 1.4),
+				speed = NumberRange.new(1.5, 3),
+				size = 1.2 * f,
+				spread = 40,
+			})
+			steam.LightEmission = 0.2
+			steam:Emit(12)
+			local l = light(holder, "GlacierGlow", 4, 14 * f)
+			tween(l, seconds * 0.7, { Brightness = 0 })
 		end)
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.

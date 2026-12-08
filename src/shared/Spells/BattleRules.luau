@@ -56,11 +56,15 @@ BattleRules.Energy = table.freeze({
 --     doesn't remove it (no enemy has one yet).
 --   Energy (G39): the target gains energy at once, up to its usual max (Energy.Max). One action a round, so it can't
 --     chain: the energy is for a bigger spell next round (or an ally's spell this round, if they act later).
+--   Thermal Shatter (G40, cross-school): a Glacier spell's direct hit on a burning target ends all its burns (anyone's)
+--     and deals ThermalShatterPercent of the burn damage they had left at once. It ignores boosts, marks and school
+--     strengths (the burns already had them). Burn ticks and Glacier spells that deal no damage don't set it off.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.
 BattleRules.FreezeResistRounds = 1
 BattleRules.ReflectPercent = 50 -- G38
+BattleRules.ThermalShatterPercent = 125 -- G40
 
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
