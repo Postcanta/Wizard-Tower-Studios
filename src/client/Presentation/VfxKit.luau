@@ -130,9 +130,10 @@ end
 
 -- A ball of light that swells and fades, lighting the arena around it.
 function VfxKit.flash(parent: Instance, at: Vector3, color: Color3, radius: number, seconds: number, reduce: boolean)
-	local ball = VfxKit.part(parent, color, Vector3.one * radius * 0.5, CFrame.new(at), Enum.PartType.Ball)
+	-- A pop, not a bubble: it swells fast and is mostly gone by mid-beat, so what it lights stays readable.
+	local ball = VfxKit.part(parent, color, Vector3.one * radius * 0.6, CFrame.new(at), Enum.PartType.Ball)
 	ball.Transparency = if reduce then 0.5 else 0.05
-	VfxKit.tween(ball, seconds, { Size = Vector3.one * radius * 2, Transparency = 1 })
+	VfxKit.tween(ball, seconds, { Size = Vector3.one * radius * 1.4, Transparency = 1 }, Enum.EasingStyle.Quart)
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = math.min(radius * 6, 40)
