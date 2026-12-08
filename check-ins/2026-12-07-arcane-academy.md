@@ -450,6 +450,8 @@ the place. The game's Studio place is **Wizards**.
   - **G39 (merged 4189ca3, Wizards v54):** new energy effect and Storm Charge (Tempest, 1 energy: you or an ally gains 3 energy now, up to the max of 8). Even trade for Static Hex in the sim (within ~3 points); matrix unchanged (deck full). Charging an ally needs live play to judge.
   - **G40 (merged a43f91b, Wizards v55):** first cross-school reaction, Thermal Shatter: a Glacier hit on a burning target ends its burns and deals 125% of what was left at once. Only Ember + Glacier changes: level 1 vs Sentinel 84% -> 87%, 6.3 -> 5.0 rounds (inside the pair range).
   - **G41 (merged 5da6cee, Wizards v56):** new regeneration effect and Kindled Heart (Ember, 2 energy: an ally heals 80 at the end of each round for 3 rounds). Raised from 60 (too weak in the sim). Swapped for Stoke: solo Ember vs Sentinel 80% -> 85% at level 10; Ember + Ember lower from losing Stoke.
+  - **G42 parked until P9** (players always act before enemies, so initiative has nothing to change yet).
+  - **G43 (merged c682942, Wizards v57):** new interrupt effect and Thunderclap (Tempest, 3 energy: 40-50, the enemy's next spell this round fizzles). Freezes and interrupts share one rest so an enemy can't be kept from acting. Raised from 2 energy (too strong); solo Tempest vs Sentinel 84% -> 92% at level 10, revisit in P9.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
