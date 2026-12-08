@@ -38,6 +38,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
   - **Wildfire Mark (G36, trap):** four ember brackets close in on the target; while marked, a burning diamond turns over its head and brackets on the ground aim at it. When a spell sets it off, a flash of embers bursts as that hit lands.
   - **Frozen Guard (G37, taunt):** the Glacial Bastion shield, then a cold shockwave rolls out along the ground. While the taunt holds, a crown of ice spikes turns over the taunter's head.
   - **Mirror Ice (G38, reflect):** a shield, then three mirrored ice panes rise around the ally and keep circling while the pool lasts. When a hit is sent back, a bright pane flashes in front of the ally, glints fly out, and the attacker takes an impact a beat later.
+  - **Storm Charge (G39, energy):** a small bolt of lightning strikes the ally, then violet sparks spiral in from a wide ring and vanish into them with a flash. Nothing plays if they were already full.
 - Statuses stay on whoever has them until they run out:
   - Shield: a bubble. Burn: flames.
   - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.

@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37) or "Reflect" (G38)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38) or "Energy" (G39)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -197,6 +197,14 @@ EffectPlan.Visuals = table.freeze({
 		scale = 1,
 		travel = 0,
 		sound = "SfxCastGlacier",
+	}),
+	-- G39: its strike and charge play on the EnergyGained event (plan); this entry gives its school color and sound.
+	tempest_storm_charge = table.freeze({
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 0.6,
+		travel = 0,
+		sound = "SfxCastTempest",
 	}),
 } :: { [string]: Visual })
 
@@ -447,6 +455,30 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				landed = t
 				t += T.AfterBurnFlare
 			end
+		elseif event.kind == "EnergyGained" and event.amount > 0 then
+			-- G39: a small bolt strikes the charged ally, then lightning motes spiral into them.
+			add({
+				at = t,
+				effect = "Strike",
+				template = "VfxTempestStrike",
+				toId = event.targetId,
+				color = "Tempest",
+				scale = 0.6,
+				duration = T.StrikeSeconds,
+				sound = "SfxCastTempest",
+			})
+			t += T.StrikeSeconds
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Tempest",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = "Energy",
+			})
+			landed = t
+			t += T.AfterStatus
 		elseif event.kind == "Dispelled" and (event.shield > 0 or event.charm > 0) then
 			-- G35: the shield and boost shatter into violet shards.
 			add({

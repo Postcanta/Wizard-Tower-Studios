@@ -336,6 +336,13 @@ function CombatRules.new(): Battle.Rules
 					target.shield = 0
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Energy" then
+					-- G39: never past the target's usual max.
+					local s = scaling[target.id]
+					local cap = if s then s.energyMax else BattleRules.Energy.Max
+					local gained = math.max(0, math.min(effect.amount, cap - target.energy))
+					target.energy += gained
+					table.insert(events, { kind = "EnergyGained", targetId = target.id, amount = gained })
 				elseif effect.kind == "Reflect" then
 					-- G38: reflects don't add up; the bigger pool stays.
 					target.reflect = math.max(target.reflect, effect.amount)

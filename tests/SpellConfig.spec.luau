@@ -22,9 +22,9 @@ end
 
 return function(T)
 	T.test(
-		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one",
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one, G38 one, G39 one",
 		function()
-			T.equal(#SpellConfig.All, 19, "spell count")
+			T.equal(#SpellConfig.All, 20, "spell count")
 			T.equal(
 				table.concat(BattleRules.Player.PrototypeSpells, ","),
 				table.concat(CombatFixtures.SpellIds, ","),
@@ -59,6 +59,11 @@ return function(T)
 						effect.rounds >= 1 and effect.rounds <= 2,
 						`{spell.id} taunt rounds (never a lasting lock)`
 					)
+				elseif effect.kind == "Reflect" then
+					T.truthy(effect.amount > 0 and effect.amount <= BattleRules.ShieldCap, `{spell.id} reflect pool`) -- G38
+				elseif effect.kind == "Energy" then
+					-- G39: more than it costs, but never a full bar at once
+					T.truthy(effect.amount > spell.cost and effect.amount < BattleRules.Energy.Max, `{spell.id} energy`)
 				end
 			end
 		end
