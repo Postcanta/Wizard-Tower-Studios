@@ -714,4 +714,53 @@ return function(T)
 		charge("P1")
 		T.equal(p1.energy, 3, "on itself: pays 1, gains 3")
 	end)
+
+	T.test(
+		"G40: Thermal Shatter: a Glacier hit on a burning target ends every burn and lands 125% of what was left",
+		function()
+			local h = start(2)
+			quietEnemy(h)
+			local p1, e = get(h, "P1"), get(h, "E1")
+			e.burns = {
+				{ damagePerTurn = 70, turnsLeft = 2, casterId = "P2" }, -- an ally's Flame Serpent
+				{ damagePerTurn = 30, turnsLeft = 1, casterId = "P2" },
+			}
+			local function cast(spellId: string, targetId: string)
+				p1.energy = 3
+				p1.hand[1] = { cardId = `c-{spellId}-{#e.burns}`, spellId = spellId }
+				return h.battle.rules.resolveCast(
+					h.battle,
+					p1,
+					{
+						kind = "Cast",
+						battleId = "b1",
+						round = h.battle.round,
+						cardId = `c-{spellId}-{#e.burns}`,
+						targetId = targetId,
+					}
+				)
+			end
+			-- A Glacier spell that deals no damage, and an Ember hit, leave the burns alone.
+			T.equal(find(cast("glacier_crystal_barrier", "P1"), "Reaction"), nil)
+			T.equal(find(cast("ember_cinder_bolt", "E1"), "Reaction"), nil)
+			T.equal(#e.burns, 2)
+			local before = e.health
+			local events = cast("glacier_frost_lance", "E1")
+			local reaction = find(events, "Reaction", "E1")
+			T.truthy(reaction and reaction.reaction == "ThermalShatter" and reaction.sourceId == "P1", "reported")
+			local burst
+			for _, event in events do
+				if event.kind == "Damage" and event.reaction == "ThermalShatter" then
+					burst = event
+				end
+			end
+			T.truthy(burst and burst.spellId == nil, "its own damage event")
+			T.equal(burst.amount, math.floor((70 * 2 + 30) * 1.25), "125% of the 170 left, no school strength")
+			T.equal(#e.burns, 0, "every burn is gone")
+			local hit = BattleRules.schoolDamage(BattleRules.Enemy, "Glacier", 160)
+			T.equal(before - e.health, hit + burst.amount)
+			-- Nothing burning: no reaction.
+			T.equal(find(cast("glacier_frost_lance", "E1"), "Reaction"), nil)
+		end
+	)
 end

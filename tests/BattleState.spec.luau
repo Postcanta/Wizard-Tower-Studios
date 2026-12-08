@@ -298,6 +298,15 @@ return function(T)
 					{ kind = "Damage", sourceId = "P1", targetId = "E1", amount = 35, absorbed = 0 },
 					{ kind = "EnergyGained", targetId = "P1", amount = 3 }, -- G39
 					{ kind = "EnergyGained", targetId = "P1", amount = 0 },
+					{ kind = "Reaction", reaction = "ThermalShatter", sourceId = "P1", targetId = "E1" }, -- G40
+					{
+						kind = "Damage",
+						sourceId = "P1",
+						targetId = "E1",
+						amount = 212,
+						absorbed = 0,
+						reaction = "ThermalShatter",
+					},
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -316,6 +325,8 @@ return function(T)
 			T.equal(lines[12], "Hollow Sentinel took 35 damage (reflected)")
 			T.equal(lines[13], "You gained 3 energy")
 			T.equal(lines[14], "Your energy is already full")
+			T.equal(lines[15], "Thermal Shatter! Frost shatters Hollow Sentinel's flames")
+			T.equal(lines[16], "Hollow Sentinel took 212 damage (Thermal Shatter)")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1

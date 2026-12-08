@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38) or "Energy" (G39)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39) or "Shatter" (G40)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -230,6 +230,7 @@ EffectPlan.Timing = table.freeze({
 	ResistedSeconds = 0.5, -- A31: the ice cracks and falls apart
 	FrozenSeconds = 0.6, -- A31: a frozen participant's ice shivers as its turn is lost
 	AfterStatus = 0.4,
+	ShatterSeconds = 0.3, -- G40: the shatter's ice closes over the flames before it bursts and the damage lands
 })
 
 -- G29: the color of each status's looks (Palette names).
@@ -455,6 +456,19 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				landed = t
 				t += T.AfterBurnFlare
 			end
+		elseif event.kind == "Reaction" and event.reaction == "ThermalShatter" then
+			-- G40: the flames freeze and burst into ice, embers and steam; its damage (the next event) lands with it.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Glacier",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = "Shatter",
+			})
+			landed = t
+			t += T.ShatterSeconds
 		elseif event.kind == "EnergyGained" and event.amount > 0 then
 			-- G39: a small bolt strikes the charged ally, then lightning motes spiral into them.
 			add({

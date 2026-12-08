@@ -8,6 +8,7 @@ export type Team = "Players" | "Enemies"
 export type ParticipantKind = "Player" | "Enemy"
 export type Outcome = "Victory" | "Defeat"
 export type StatusKind = "Burn" | "Shield" | "Freeze" | "Charm" | "Weakness" | "Mark" | "Taunt" | "Reflect" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect
+export type ReactionKind = "ThermalShatter" -- G40: cross-school reactions
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.
 export type BattleId = string
@@ -133,6 +134,7 @@ export type PresentationEvent =
 		amount: number, -- health lost
 		absorbed: number, -- blocked by shield
 		spellId: SpellId?,
+		reaction: ReactionKind?, -- G40: damage from a reaction (no spellId)
 	}
 	| { kind: "ShieldGained", targetId: ParticipantId, amount: number }
 	| { kind: "Healed", sourceId: ParticipantId?, targetId: ParticipantId, amount: number, spellId: SpellId? } -- G29
@@ -147,6 +149,9 @@ export type PresentationEvent =
 	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
 	-- G39: energy given by a spell (amount actually gained, after the cap; 0 = already full).
 	| { kind: "EnergyGained", targetId: ParticipantId, amount: number }
+	-- G40: a reaction went off on the target (sourceId: whose spell set it off). ThermalShatter: a Glacier hit on a
+	-- burning target ends its burns; a Damage event with `reaction` follows (amount 0 if the burns had nothing left).
+	| { kind: "Reaction", reaction: ReactionKind, sourceId: ParticipantId, targetId: ParticipantId }
 	| { kind: "Defeated", participantId: ParticipantId }
 	| { kind: "BattleEnded", outcome: Outcome }
 

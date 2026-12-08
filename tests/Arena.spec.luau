@@ -475,6 +475,20 @@ return function(T)
 		T.equal(charge[1].effect, "Strike")
 		T.truthy(charge[2].effect == "Status" and charge[2].status == "Energy" and charge[2].at > charge[1].at)
 		T.equal(#EffectPlan.plan({ { kind = "EnergyGained", targetId = "P2", amount = 0 } } :: { any }), 0)
+		-- G40: a shatter is a Status cue; its damage lands a beat later as an ordinary impact.
+		local shatter = EffectPlan.plan({
+			{ kind = "Reaction", reaction = "ThermalShatter", sourceId = "P1", targetId = "E1" },
+			{
+				kind = "Damage",
+				sourceId = "P1",
+				targetId = "E1",
+				amount = 212,
+				absorbed = 0,
+				reaction = "ThermalShatter",
+			},
+		} :: { any })
+		T.truthy(shatter[1].effect == "Status" and shatter[1].status == "Shatter")
+		T.truthy(shatter[2].effect == "Impact" and shatter[2].at > shatter[1].at)
 		T.equal(EffectPlan.auraKey({ kind = "Freeze", amount = 0, turnsLeft = 1 }), "Freeze")
 		T.equal(EffectPlan.auraKey({ kind = "Burn", amount = 20, turnsLeft = 2 }), "VfxBurn")
 		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 60 }), "VfxGlacierShield")

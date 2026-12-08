@@ -282,3 +282,15 @@ The level-10 Tempest deck in the matrix is full without it, so the matrix is unc
 | Tempest + Tempest | 96% | 94% | 98% | 98% | 100% | 100% |
 
 It's an even trade for Static Hex: within about 3 points either way. The bots cast it when a card in hand costs more than they have. Making them cast it much more often only moved solo Tempest to 88%, so spamming it doesn't break anything. The bots never charge an ally, so the co-op use (feeding a teammate a Thunder Drake or Inferno Wyrm) needs live play to judge.
+
+## G40: Thermal Shatter (cross-school reaction)
+A Glacier spell's direct hit on a burning target ends all its burns, whoever cast them, and deals 125% of the burn damage they had left at once. It ignores boosts, marks and school strengths, because the burns already had them. No new spell: existing spells trigger it (Ember burns, Glacier hits). Only Ember + Glacier parties change (seed 1234, 1000 battles):
+
+| Ember + Glacier | Before | After (125%) | Tried: 100% |
+|---|---|---|---|
+| Level 1 vs Sentinel | 84%, 6.3 rounds, 35% hp | 87%, 5.0 rounds, 48% hp | 89%, 6.2 rounds, 36% hp |
+| Level 1 vs Thornlings | 97%, 9.9 rounds | 100%, 8.5 rounds | 100%, 8.7 rounds |
+| Level 10 vs Sentinel | 96%, 6.7 rounds | 97%, 5.7 rounds | 97%, 6.3 rounds |
+| Level 10 vs Thornlings | 100%, 6.2 rounds | 100%, 6.0 rounds | 100%, 6.1 rounds |
+
+The win rate stays inside the other pairs' range (83-89% at level 1 vs the Sentinel). The reward is tempo: fights about a round shorter and more health left. At 100% (cash out early, no bonus) wins are the same within noise and most of the tempo goes away, so it ships at 125%. It's the co-op payoff for pairing those schools.

@@ -281,7 +281,11 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{nameOf(state, e.casterId)} cast {spellName(e.spellId)}`
 	elseif e.kind == "Damage" then
 		local blocked = if e.absorbed > 0 then ` ({e.absorbed} blocked)` else ""
-		local source = if e.spellId then "" elseif e.sourceId then " (reflected)" else " from burning" -- G38
+		local source = if e.spellId
+			then ""
+			elseif e.reaction == "ThermalShatter" then " (Thermal Shatter)"
+			elseif e.sourceId then " (reflected)"
+			else " from burning" -- G38, G40
 		return `{nameOf(state, e.targetId)} took {e.amount} damage{source}{blocked}`
 	elseif e.kind == "ShieldGained" then
 		return `{nameOf(state, e.targetId)} gained a {e.amount} shield`
@@ -309,6 +313,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
 	elseif e.kind == "StatusTick" and e.status == "Mark" then
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
+	elseif e.kind == "Reaction" and e.reaction == "ThermalShatter" then
+		return `Thermal Shatter! Frost shatters {possessive(nameOf(state, e.targetId))} flames` -- G40
 	elseif e.kind == "EnergyGained" then
 		-- G39
 		local who = nameOf(state, e.targetId)
@@ -443,6 +449,13 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		setStatus(p, "Reflect", math.max(0, statusAmount(p, "Reflect") - event.amount)) -- G38
 	elseif event.kind == "StatusTick" and event.status == "Mark" and event.targetId == p.id then
 		setStatus(p, "Mark", 0) -- G36: used up
+	elseif event.kind == "Reaction" and event.reaction == "ThermalShatter" and event.targetId == p.id then
+		-- G40: every burn on it is gone
+		for i = #p.statuses, 1, -1 do
+			if p.statuses[i].kind == "Burn" then
+				table.remove(p.statuses, i)
+			end
+		end
 	elseif event.kind == "EnergyGained" and event.targetId == p.id then
 		p.energy += event.amount -- G39
 	elseif event.kind == "Dispelled" and event.targetId == p.id then
