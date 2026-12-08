@@ -24,6 +24,10 @@ export type Effect =
 	| { kind: "Interrupt" } -- G43: the target's next action this round fizzles (shares the freeze rest rule)
 	| { kind: "Revive", percent: number } -- G44: a fallen ally comes back with this percent of max health (FallenAlly only)
 	| { kind: "Cleanse" } -- P9: removes the target's burns and weakness (and a freeze still to come)
+	-- G42 (for Zephyr, P6): the target acts `amount` initiative earlier (Haste) or later (Delay) for the next `rounds`
+	-- rounds. Only matters in battles that order by initiative (BattleRules.Initiative).
+	| { kind: "Haste", amount: number, rounds: number }
+	| { kind: "Delay", amount: number, rounds: number }
 	| { kind: "Bond", percent: number, rounds: number } -- P5: `percent` of the spell damage an ally takes goes to the caster
 -- instead, this round and `rounds` more (never on the caster)
 

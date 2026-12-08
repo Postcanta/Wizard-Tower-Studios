@@ -1521,4 +1521,66 @@ return function(T)
 		T.equal(find(events, "Damage", "P1"), nil, "nothing landed")
 		T.equal(c.vulnerableRound, h.battle.round, "Vulnerable this round")
 	end)
+
+	T.test("G42: a battle can opt in to initiative; Haste and Delay move actors; telegraphs carry speed", function()
+		local Initiative = require("@game/ServerScriptService/Server/Gameplay/Initiative")
+		for id, encounter in BattleRules.Encounters do
+			T.equal(encounter.Initiative, nil, `{id}: no encounter is opted in yet`)
+		end
+		local h = start(1)
+		local p1, e = get(h, "P1"), get(h, "E1")
+		p1.actions = {
+			{ kind = "Cast", battleId = "b1", round = 1, cardId = give(h, "P1", "ember_cinder_bolt"), targetId = "E1" },
+		}
+		e.hand = { { cardId = "bolt", spellId = "enemy_cinder_bolt" } }
+		e.actions = { { kind = "Cast", battleId = "b1", round = 1, cardId = "bolt", targetId = "P1" } }
+		local function ids(): string
+			local list = {}
+			for _, entry in Initiative.order(h.battle) do
+				table.insert(list, entry.actor.id)
+			end
+			return table.concat(list, ",")
+		end
+		local function intentSpeed(): number?
+			for _, p in Battle.snapshot(h.battle).participants do
+				if p.id == "E1" then
+					return (p.intents :: any)[1].speed
+				end
+			end
+			return nil
+		end
+		T.equal(intentSpeed(), nil, "no speed shown while the battle isn't ordered by initiative")
+		h.battle.initiative = true
+		T.equal(ids(), "P1,E1", "a tie keeps players first")
+		T.equal(intentSpeed(), 0)
+		e.haste = { amount = 1, fromRound = 1, untilRound = 2 }
+		T.equal(ids(), "E1,P1", "Haste: the enemy goes first")
+		T.equal(intentSpeed(), 1, "and its telegraph says so")
+		local hasted
+		for _, p in Battle.snapshot(h.battle).participants do
+			for _, status in p.statuses do
+				hasted = hasted or (status.kind == "Hasted" and status)
+			end
+		end
+		T.truthy(hasted and hasted.amount == 1 and hasted.turnsLeft == 2, "Hasted shows on its row")
+		e.haste = { amount = 1, fromRound = 2, untilRound = 2 }
+		T.equal(ids(), "P1,E1", "not before it starts")
+		e.haste = nil
+		p1.delay = { amount = 1, fromRound = 1, untilRound = 3 }
+		T.equal(ids(), "E1,P1", "Delay: the player falls behind")
+		h.battle.initiative = false
+		T.equal(ids(), "P1,E1", "switched off again: player-first, whatever the statuses")
+	end)
+
+	T.test("G42: Cleanse lifts a Delay", function()
+		local h = start(1)
+		local p1 = get(h, "P1")
+		quietEnemy(h)
+		p1.delay = { amount = 1, fromRound = 1, untilRound = 3 }
+		p1.energy = 5
+		T.equal(castSpell(h, "P1", "verdant_purify", "P1"), nil)
+		local cleansed = find(resolveEvents(h), "Cleansed", "P1")
+		T.truthy(cleansed and cleansed.delay == 1, "the event says a delay went")
+		T.equal(p1.delay, nil)
+	end)
 end

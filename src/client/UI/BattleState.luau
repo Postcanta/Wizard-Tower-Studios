@@ -71,6 +71,7 @@ export type RowView = {
 	guard: number, -- P9: a Colossus guarding: percent less damage this round, 0 = not guarding
 	storm: string?, -- P9: its storm, e.g. "4/6"
 	vulnerable: number, -- P9: percent more damage it takes (and it can't act), 0 = none
+	tempo: string?, -- G42: Haste / Delay on it, e.g. "Hasted +1 (2)"
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	-- P9: enemies: what it will do this round (telegraphs) or a charge winding up, e.g. "Next: Frost Lance at you"
 	intent: string?,
@@ -309,7 +310,11 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{nameOf(state, e.targetId)} healed {e.amount}`
 	elseif e.kind == "StatusApplied" then
 		local who = nameOf(state, e.targetId)
-		if e.status == "Vulnerable" then
+		if e.status == "Hasted" then
+			return `{who} {if who == "You" then "speed" else "speeds"} up: acts sooner for {e.turns} rounds` -- G42
+		elseif e.status == "Delayed" then
+			return `{who} {if who == "You" then "are" else "is"} slowed: acts later for {e.turns} rounds` -- G42
+		elseif e.status == "Vulnerable" then
 			return `{who} is spent and Vulnerable: +{e.amount}% damage, and it can't act` -- P9
 		elseif e.status == "Freeze" then
 			return if e.turns == 0 then `{who} shrugs off the frost` else `{who} is frozen and will lose its next turn`
@@ -380,7 +385,7 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 	elseif e.kind == "Cleansed" then
 		-- P9
 		local who = nameOf(state, e.targetId)
-		if e.burns == 0 and e.weakness == 0 and not e.freeze then
+		if e.burns == 0 and e.weakness == 0 and not e.freeze and not e.delay then
 			return `{who} had nothing to cleanse`
 		end
 		return `{who} {if who == "You" then "are" else "is"} cleansed`
@@ -499,6 +504,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			setStatus(p, "Bond", event.amount, event.turns) -- P5
 		elseif event.status == "Vitality" then
 			setStatus(p, "Vitality", event.amount) -- P5: the charges it has now
+		elseif event.status == "Hasted" or event.status == "Delayed" then
+			setStatus(p, event.status, event.amount, event.turns) -- G42
 		elseif event.status == "Vulnerable" then
 			setStatus(p, "Vulnerable", event.amount, event.turns) -- P9
 		elseif event.status == "Taunt" then
@@ -564,7 +571,7 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		-- P9: burns, weakness and a coming freeze are gone
 		for i = #p.statuses, 1, -1 do
 			local kind = p.statuses[i].kind
-			if kind == "Burn" or kind == "Weakness" or (kind == "Freeze" and event.freeze) then
+			if kind == "Burn" or kind == "Weakness" or kind == "Delayed" or (kind == "Freeze" and event.freeze) then
 				table.remove(p.statuses, i)
 			end
 		end
@@ -758,6 +765,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local regenTurns = 0
 	local bondTurns, vitality = 0, 0
 	local guard, storm, vulnerable = 0, nil :: string?, 0
+	local tempo = {} -- G42
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -787,6 +795,10 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			storm = `{status.amount}/{status.turnsLeft or status.amount}` -- P9: turnsLeft carries the max
 		elseif status.kind == "Vulnerable" then
 			vulnerable = status.amount -- P9
+		elseif status.kind == "Hasted" then
+			table.insert(tempo, `Hasted +{status.amount} ({status.turnsLeft or 1})`) -- G42
+		elseif status.kind == "Delayed" then
+			table.insert(tempo, `Delayed -{status.amount} ({status.turnsLeft or 1})`) -- G42
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -807,13 +819,16 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	for _, telegraph in p.intents or {} do
 		local who = targetName(state, telegraph.targetId)
 		local spell = SpellConfig.ById[telegraph.spellId]
+		-- G42: in a battle ordered by initiative: before or after your ordinary spells.
+		local speed = telegraph.speed
+		local when = if speed and speed > 0 then " (fast)" elseif speed and speed < 0 then " (slow)" else ""
 		if telegraph.charged then
 			danger = true
-			table.insert(intentParts, 1, `{spellName(telegraph.spellId)} lands on {who} this round!`)
+			table.insert(intentParts, 1, `{spellName(telegraph.spellId)} lands on {who} this round!{when}`)
 		elseif spell and spell.charge then
-			table.insert(intentParts, `winds up {spellName(telegraph.spellId)} at {who}`)
+			table.insert(intentParts, `winds up {spellName(telegraph.spellId)} at {who}{when}`)
 		else
-			table.insert(intentParts, `{spellName(telegraph.spellId)} at {who}`)
+			table.insert(intentParts, `{spellName(telegraph.spellId)} at {who}{when}`)
 		end
 	end
 	local intent: string? = if #intentParts > 0 then "Next: " .. table.concat(intentParts, ", ") else nil
@@ -843,6 +858,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		guard = guard,
 		storm = storm,
 		vulnerable = vulnerable,
+		tempo = if #tempo > 0 then table.concat(tempo, ", ") else nil,
 		intent = intent,
 		intentDanger = danger,
 		energy = p.energy,

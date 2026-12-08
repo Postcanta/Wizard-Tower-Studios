@@ -11,6 +11,8 @@ local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/Pr
 local process = require("@lune/process")
 local BATTLES = tonumber(process.args[1]) or 1000
 local SEED = 1234
+-- G42: `lune run tests/balance/matrix [battles] initiative` plays it in initiative order.
+BalanceSim.initiative = if process.args[2] == "initiative" then true else nil
 
 local schools = ProgressionConfig.Schools
 local parties: { { string } } = {}

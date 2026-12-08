@@ -201,6 +201,7 @@ function CombatRules.new(): Battle.Rules
 			end
 			p.deck = Deck.build(battle, enemyDeck)
 			p.loadout = if kind.Power ~= 0 then { bonusPower = kind.Power } else nil
+			p.initiative = kind.Initiative -- G42: its character modifier (nil: 0)
 		else
 			local own = loadout and loadout.deck
 			local playerDeck = {}
@@ -525,6 +526,7 @@ function CombatRules.new(): Battle.Rules
 						target.charm, target.weakness, target.mark, target.reflect = 0, 0, 0, 0
 						target.regen, target.tauntRound, target.frozenRound, target.interruptRound = nil, nil, nil, nil
 						target.bond, target.vitality = nil, 0 -- P5
+						target.haste, target.delay = nil, nil -- G42
 						table.insert(events, {
 							kind = "Revived",
 							sourceId = caster.id,
@@ -742,8 +744,12 @@ function CombatRules.new(): Battle.Rules
 					local freeze = target.frozenRound ~= nil
 						and target.frozenRound >= battle.round
 						and target.frozenShown ~= target.frozenRound
+					local delay = if target.delay and target.delay.untilRound >= battle.round
+						then target.delay.amount
+						else 0
 					table.clear(target.burns)
 					target.weakness = 0
+					target.delay = nil -- G42
 					if freeze then
 						target.frozenRound = nil
 					end
@@ -754,6 +760,26 @@ function CombatRules.new(): Battle.Rules
 						burns = burns,
 						weakness = weakness,
 						freeze = freeze,
+						delay = if delay > 0 then delay else nil,
+					})
+				elseif effect.kind == "Haste" or effect.kind == "Delay" then
+					-- G42: from next round (this round's order is already set); the newest of each kind replaces the last.
+					local tempo = {
+						amount = effect.amount,
+						fromRound = battle.round + 1,
+						untilRound = battle.round + effect.rounds,
+					}
+					if effect.kind == "Haste" then
+						target.haste = tempo
+					else
+						target.delay = tempo
+					end
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = if effect.kind == "Haste" then "Hasted" else "Delayed",
+						amount = effect.amount,
+						turns = effect.rounds,
 					})
 				elseif effect.kind == "Interrupt" then
 					local took = CombatRules.interrupt(battle, target)
@@ -914,6 +940,7 @@ function CombatRules.new(): Battle.Rules
 		resolveCast = resolveCast,
 		resolveRelease = resolveRelease, -- P9
 		orderActions = Initiative.order, -- P9: player-first until initiative is switched on
+		actionSpeed = Initiative.actionSpeed, -- G42
 		endRound = endRound,
 		cardCost = cardCost,
 	}

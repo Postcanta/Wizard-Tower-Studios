@@ -504,3 +504,39 @@ Level 10 solo 38-70%, pairs 75-78%. Level 1 is easier than level 10 here: the bo
 long Guard rounds favour low-level decks that heal (Verdant L1 97%). Like the Sentinel boss, it is meant for level 5+.
 The bots don't save burst for Vulnerable rounds or hold attacks while it guards, so players who read its rhythm do
 better. The main matrix is unchanged.
+
+## G42: Initiative prototype (still off)
+
+Initiative stays off in play (`BattleRules.Initiative.Enabled` false, no encounter opted in). New in the prototype:
+- A battle can opt in on its own: `Battle.Config.initiative` (an encounter's `Initiative = true`; the sim's
+  `BalanceSim.initiative`). Tests and tools switch it per battle, never globally.
+- Character modifier: an enemy kind's `Initiative` (none set yet).
+- Status modifiers: `Haste` / `Delay` effects (amount, rounds; from the next round, newest of each replaces the last),
+  shown as Hasted / Delayed. Cleanse lifts a Delay. No spell uses them yet: they are Zephyr's (P6).
+- Telegraphs carry the action's `speed` when the battle is ordered by initiative; the HUD adds "(fast)" or "(slow)".
+- Tools: `lune run tests/balance/initiative` (each party with player-first order, then initiative order, same seed),
+  `lune run tests/balance/priorities` (every quick and slow spell), and `matrix` / `boss` take `initiative` as their
+  last argument.
+
+Quick (+1): every shield, heal, cleanse, taunt, reflect and interrupt, both sides' (including the enemies' Crystal
+Barrier). Slow (-1): Thunder Drake, Inferno Wyrm, Phoenix Rite, Ancient Guardian, Rebirth (cost 4) and the charged
+Hollow Slam and Stormbreak. Ties keep players first.
+
+What switching it on would do (tests/balance/initiative, 400 battles, seed 1234; player-first -> initiative):
+
+| Fight | Ember | Glacier | Tempest | Verdant | Ember+Tempest | Glacier+Glacier | Tempest+Tempest | Tempest+Verdant |
+|---|---|---|---|---|---|---|---|---|
+| L1 Sentinel | 73->71 | 63->64 | 63->65 | 84->86 | 94->83 | 87->77 | 86->81 | 90->83 |
+| L10 Sentinel | 81->74 | 88->87 | 89->76 | 78->71 | 98->85 | 98->95 | 98->84 | 90->82 |
+| L10 Thornlings | 94->88 | 87->87 | 92->88 | 61->56 | 100->99 | 100->100 | 100->99 | 98->98 |
+| L10 Sentinel boss | 40->32 | 42->41 | 59->56 | 13->13 | 83->61 | 82->80 | 86->61 | 70->51 |
+| L10 Colossus | 70->66 | 38->37 | 57->53 | 39->29 | 77->71 | 76->68 | 71->56 | 75->66 |
+
+Average -6.3 points, all of it a nerf to players: they lose the guaranteed first move. Burst parties lose most
+(Tempest pairs up to -25 on the boss) because their 4-cost summons now land after the enemy acts, and the enemy's
+barrier now goes up before their hits. Glacier, which is mostly quick, barely moves. Two variants measured:
+- Cost never slows (only charged attacks are slow): -2.7 average.
+- Enemies' spells never quick (their barrier keeps waiting): -3.4 average.
+Both trade away part of the design ("defensive spells faster than powerful summons", for both sides). The intended
+answer is the other way round: keep the rules, and when initiative goes live, retune enemies to win back the ~6
+points and let Zephyr's Haste/Delay restore burst for parties that plan for it. The main matrix (off) is unchanged.

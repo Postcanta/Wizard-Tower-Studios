@@ -3,6 +3,7 @@
 local process = require("@lune/process")
 local BalanceSim = require("./BalanceSim")
 local encounter = process.args[1] or "hollow_sentinel_boss"
+BalanceSim.initiative = if process.args[2] == "initiative" then true else nil -- G42
 local schools = { "Ember", "Glacier", "Tempest", "Verdant" }
 for _, level in { 1, 5, 10 } do
 	local line = `L{level}`

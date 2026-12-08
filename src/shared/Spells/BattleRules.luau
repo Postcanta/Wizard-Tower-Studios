@@ -164,6 +164,7 @@ export type EnemyKind = {
 	-- damage and only shields (or unleashes its storm).
 	Stances: { guardPercent: number }?,
 	Storm: Storm?, -- P9
+	Initiative: number?, -- G42: its character initiative modifier (only in battles ordered by initiative); nil: 0
 }
 
 export type Encounter = {
@@ -171,6 +172,7 @@ export type Encounter = {
 	DisplayName: string,
 	Enemies: { string }, -- EnemyKind ids, in arena slot order
 	EnemiesPerExtraPlayer: { string }?, -- added for each player after the first (up to MaxEnemies)
+	Initiative: boolean?, -- G42: this encounter orders actions by initiative (the prototype; nil: the global switch)
 }
 
 -- The Hollow Sentinel: one big enemy that scales with the number of players at battle start: more health, and one

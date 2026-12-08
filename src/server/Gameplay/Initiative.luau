@@ -7,8 +7,8 @@
 --   score = the spell's casting priority + the caster's modifier + its statuses' modifiers
 --   - Casting priority (Initiative.spellPriority): a spell's own `priority`, else by what it does: defensive spells and
 --     interrupts are quick, powerful offensive summons and charged attacks are slow.
---   - Character modifier: `initiative` on the participant (gear, enemy kinds; 0 for now).
---   - Status modifiers (Initiative.statusModifier): Zephyr's acceleration and delay (P6) will live here.
+--   - Character modifier: `initiative` on the participant (G42: an enemy kind's `Initiative`; gear later).
+--   - Status modifiers (Initiative.statusModifier, G42): Haste adds, Delay takes away (Zephyr's spells, P6).
 -- Higher scores go first; ties keep the order without initiative (players first, then turn order, then each one's
 -- action order), so the result is always deterministic and needs no random roll.
 
@@ -49,9 +49,17 @@ function Initiative.spellPriority(spell: SpellConfig.Spell): number
 	return 0
 end
 
--- P6 (Zephyr): acceleration and delay statuses add here. Nothing changes initiative yet.
-function Initiative.statusModifier(_actor: Participant): number
-	return 0
+-- G42: Haste and Delay holding this round (Zephyr, P6).
+function Initiative.statusModifier(battle: Battle, actor: Participant): number
+	local total = 0
+	local haste, delay = actor.haste, actor.delay
+	if haste and haste.fromRound <= battle.round and battle.round <= haste.untilRound then
+		total += haste.amount
+	end
+	if delay and delay.fromRound <= battle.round and battle.round <= delay.untilRound then
+		total -= delay.amount
+	end
+	return total
 end
 
 local function spellOf(actor: Participant, action: ServerAction): SpellConfig.Spell?
@@ -67,22 +75,38 @@ local function spellOf(actor: Participant, action: ServerAction): SpellConfig.Sp
 	return nil
 end
 
-function Initiative.score(actor: Participant, action: ServerAction): number
+function Initiative.score(battle: Battle, actor: Participant, action: ServerAction): number
 	local spell = spellOf(actor, action)
 	local priority = if spell then Initiative.spellPriority(spell) else 0
-	return priority + (actor.initiative or 0) + Initiative.statusModifier(actor)
+	return priority + (actor.initiative or 0) + Initiative.statusModifier(battle, actor)
 end
 
--- This round's actions in the order they resolve. `enabled` overrides BattleRules.Initiative.Enabled (tests, sim).
+-- Whether this battle orders by initiative: `enabled` (tests), else the battle's own switch (G42: an encounter or the
+-- sim opts in), else BattleRules.Initiative.Enabled.
+function Initiative.enabled(battle: Battle, enabled: boolean?): boolean
+	if enabled ~= nil then
+		return enabled
+	elseif battle.initiative ~= nil then
+		return battle.initiative
+	end
+	return BattleRules.Initiative.Enabled
+end
+
+-- G42: an action's score for its telegraph, when the battle orders by initiative.
+function Initiative.actionSpeed(battle: Battle, actor: Participant, action: ServerAction): number?
+	return if Initiative.enabled(battle) then Initiative.score(battle, actor, action) else nil
+end
+
+-- This round's actions in the order they resolve. On when `enabled` says so (tests), else when the battle says so
+-- (G42: an encounter or the sim opts in), else BattleRules.Initiative.Enabled.
 function Initiative.order(battle: Battle, enabled: boolean?): { Entry }
 	local entries = Battle.defaultOrder(battle)
-	local on = if enabled == nil then BattleRules.Initiative.Enabled else enabled
-	if not on then
+	if not Initiative.enabled(battle, enabled) then
 		return entries
 	end
 	local keyed = {}
 	for i, entry in entries do
-		table.insert(keyed, { entry = entry, index = i, score = Initiative.score(entry.actor, entry.action) })
+		table.insert(keyed, { entry = entry, index = i, score = Initiative.score(battle, entry.actor, entry.action) })
 	end
 	table.sort(keyed, function(a, b)
 		if a.score ~= b.score then

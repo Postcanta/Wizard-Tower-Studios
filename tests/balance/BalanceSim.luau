@@ -233,6 +233,10 @@ end
 
 type Result = { won: boolean, rounds: number, timedOut: boolean, damage: number, energy: number, healthLeft: number }
 
+local BalanceSim = {}
+-- G42: true plays every battle in initiative order (BattleRules.Initiative); nil: the global switch.
+BalanceSim.initiative = nil :: boolean?
+
 local function playOne(
 	decks: { Deck | false },
 	rng: (number, number) -> number,
@@ -276,6 +280,7 @@ local function playOne(
 			return now
 		end,
 		rng = rng,
+		initiative = BalanceSim.initiative, -- G42
 	})
 	Battle.start(battle)
 	while battle.phase == "Planning" do
@@ -304,8 +309,6 @@ local function playOne(
 		healthLeft = if maxHealth > 0 then health / maxHealth else 0,
 	}
 end
-
-local BalanceSim = {}
 
 -- One deck per player (false: the prototype deck, 2 of each spell). `encounterId`: the enemies
 -- (BattleRules.Encounters); nil: the Hollow Sentinel. `level`: the bots' level for growth (G26); nil: 1.
