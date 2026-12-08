@@ -69,10 +69,10 @@ local SPELLS: { Spell } = {
 		id = "tempest_static_strike",
 		school = "Tempest",
 		displayName = "Static Strike",
-		description = "Wild lightning for anywhere from 60 to 260 damage.",
+		description = "Wild lightning for anywhere from 75 to 255 damage.",
 		cost = 2,
 		targeting = "SingleEnemy",
-		effects = { { kind = "Damage", min = 60, max = 260 } },
+		effects = { { kind = "Damage", min = 75, max = 255 } },
 	},
 	{
 		id = "tempest_thunder_drake",
