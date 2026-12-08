@@ -15,6 +15,7 @@ type Effect = SpellConfig.Effect
 export type Details = {
 	title: string,
 	school: string,
+	titleColor: string?, -- P8b: Palette name for the title (else the school's glow)
 	header: string, -- e.g. "Zephyr · 2 energy · One enemy"
 	lines: { string }, -- one per effect, then resource and charge lines
 	teamUps: { string }, -- e.g. "Sets off Wildfire: ...", "Sets up Thunderstorm: ..."
