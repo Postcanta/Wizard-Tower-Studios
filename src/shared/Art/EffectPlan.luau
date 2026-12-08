@@ -41,7 +41,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35) or "Mark" (G36)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36) or "Taunt" (G37)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -182,6 +182,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.4,
 		sound = "SfxCastEmber",
 	}),
+	-- G37: a shield like Glacial Bastion; the taunt's shockwave plays after it.
+	glacier_frozen_guard = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 1.2,
+		travel = 0,
+		sound = "SfxCastGlacier",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -214,11 +222,12 @@ EffectPlan.StatusColors = table.freeze({
 	Charm = "Ember",
 	Weakness = "Tempest",
 	Mark = "Ember", -- G36
+	Taunt = "Glacier", -- G37
 } :: { [string]: string })
 
 -- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
 -- "Vfx" is a Studio template (AssetRegistry); the others are built in code (src/client/Presentation/StatusVisuals).
--- A Freeze has no amount, so it shows whenever it is listed; the others show while their amount is above 0.
+-- A Freeze or Taunt (G37) has no amount, so it shows whenever it is listed; the others show while their amount is above 0.
 EffectPlan.Auras = table.freeze({
 	Shield = "VfxGlacierShield",
 	Burn = "VfxBurn",
@@ -226,11 +235,12 @@ EffectPlan.Auras = table.freeze({
 	Charm = "Charm",
 	Weakness = "Weakness",
 	Mark = "Mark", -- G36
+	Taunt = "Taunt", -- G37
 } :: { [string]: string })
 
 function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?
 	local key = EffectPlan.Auras[status.kind]
-	if key and (status.kind == "Freeze" or status.amount > 0) then
+	if key and (status.kind == "Freeze" or status.kind == "Taunt" or status.amount > 0) then
 		return key
 	end
 	return nil

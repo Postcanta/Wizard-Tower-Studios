@@ -21,17 +21,20 @@ local function averageDamage(spell: SpellConfig.Spell): number
 end
 
 return function(T)
-	T.test("the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one", function()
-		T.equal(#SpellConfig.All, 17, "spell count")
-		T.equal(
-			table.concat(BattleRules.Player.PrototypeSpells, ","),
-			table.concat(CombatFixtures.SpellIds, ","),
-			"prototype deck"
-		)
-		for _, id in CombatFixtures.SpellIds do
-			T.truthy(SpellConfig.get(id), `spell {id}`)
+	T.test(
+		"the six prototype spells match the contract fixtures; G27 adds five, G29 four, G35 one, G36 one, G37 one",
+		function()
+			T.equal(#SpellConfig.All, 18, "spell count")
+			T.equal(
+				table.concat(BattleRules.Player.PrototypeSpells, ","),
+				table.concat(CombatFixtures.SpellIds, ","),
+				"prototype deck"
+			)
+			for _, id in CombatFixtures.SpellIds do
+				T.truthy(SpellConfig.get(id), `spell {id}`)
+			end
 		end
-	end)
+	)
 
 	T.test("every spell is well formed", function()
 		for _, spell in SpellConfig.All do
@@ -51,6 +54,11 @@ return function(T)
 					T.truthy(effect.amount > 0 and effect.amount < BattleRules.Player.MaxHealth, `{spell.id} heal`)
 				elseif effect.kind == "Charm" or effect.kind == "Weaken" or effect.kind == "Trap" then
 					T.truthy(effect.percent > 0 and effect.percent < 100, `{spell.id} percent`)
+				elseif effect.kind == "Taunt" then
+					T.truthy(
+						effect.rounds >= 1 and effect.rounds <= 2,
+						`{spell.id} taunt rounds (never a lasting lock)`
+					)
 				end
 			end
 		end

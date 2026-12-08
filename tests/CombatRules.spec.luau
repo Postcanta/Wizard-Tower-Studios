@@ -578,4 +578,60 @@ return function(T)
 		T.equal(before - e.health, expected, "50% more, then the Sentinel's weakness")
 		T.equal(e.mark, 0, "used up")
 	end)
+
+	T.test("G37: Frozen Guard shields an ally and draws enemies' single-target attacks this round and next", function()
+		local h = start(2)
+		local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		p1.health = 100 -- the weakest: the AI would go for them
+		p2.energy = 2
+		p2.hand[1] = { cardId = "guard", spellId = "glacier_frozen_guard" }
+		local applied = h.battle.rules.resolveCast(
+			h.battle,
+			p2,
+			{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "guard", targetId = "P2" }
+		)
+		T.equal(p2.shield, 150)
+		local taunt = find(applied, "StatusApplied", "P2")
+		T.truthy(taunt and taunt.status == "Taunt" and taunt.turns == 2, "this round and next")
+		-- Planned this round: the AI aims at the taunter, every time.
+		enemy.hand = { { cardId = "lance", spellId = "glacier_frost_lance" } }
+		for _ = 1, 20 do
+			enemy.energy = 2
+			T.equal((EnemyAI.plan(h.battle, enemy, 1)[1] :: any).targetId, "P2")
+		end
+		-- Already aimed elsewhere before the taunt (planned at the start of the round): redirected when it lands.
+		enemy.hand[1] = { cardId = "e-bolt", spellId = "ember_cinder_bolt" }
+		enemy.energy = 1
+		local events = h.battle.rules.resolveCast(
+			h.battle,
+			enemy,
+			{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "e-bolt", targetId = "P1" }
+		)
+		T.equal(events[1].targetId, "P2", "redirected")
+		T.equal(p1.health, 100, "the hurt ally is untouched")
+		-- Next round it still holds; the round after it is gone.
+		h.battle.round += 1
+		T.equal(#Battle.taunting(h.battle, "Players"), 1, "holds next round")
+		h.battle.round += 1
+		T.equal(#Battle.taunting(h.battle, "Players"), 0, "then wears off")
+		-- A taunter who falls or leaves draws nothing.
+		h.battle.round -= 1
+		p2.connected = false
+		T.equal(#Battle.taunting(h.battle, "Players"), 0, "a disconnected taunter can't be attacked")
+	end)
+
+	T.test("G37: a taunt doesn't pull spells that hit every foe", function()
+		local h = start(2)
+		local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		p2.tauntRound = h.battle.round + 1
+		enemy.energy = 4
+		enemy.hand[1] = { cardId = "drake", spellId = "tempest_thunder_drake" }
+		local events = h.battle.rules.resolveCast(
+			h.battle,
+			enemy,
+			{ kind = "Cast", battleId = "b1", round = h.battle.round, cardId = "drake", targetId = "P1" }
+		)
+		T.truthy(find(events, "Damage", "P1") and find(events, "Damage", "P2"), "both hit")
+		T.truthy(p1.health < p1.maxHealth)
+	end)
 end

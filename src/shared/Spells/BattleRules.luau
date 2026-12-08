@@ -47,6 +47,9 @@ BattleRules.Energy = table.freeze({
 --   Mark (trap, G36): the next spell damage the target takes, from anyone, is Mark% bigger; used up by that hit (only
 --     the first hit of a spell). Burn ticks don't set it off. A new mark replaces a weaker one (they don't add up).
 --     It lasts until it goes off; a dispel doesn't remove it.
+--   Taunt (G37): for the rest of the round and Taunt.rounds more, single-target spells aimed at the taunter's side
+--     must hit it (enemies plan for it, and a spell that lands while it holds is redirected). Spells that hit every
+--     foe aren't affected. With two taunters the first in turn order draws them. A new taunt only extends it.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.

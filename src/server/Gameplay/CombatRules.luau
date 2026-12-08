@@ -217,6 +217,14 @@ function CombatRules.new(): Battle.Rules
 					target = if #foes > 0 then foes[Battle.randomInt(battle, 1, #foes)] else nil
 				end
 			end
+			-- G37: a taunting foe draws single-target spells aimed at its side (re-checked now, so a taunt cast
+			-- earlier this round already counts).
+			if target and spell.targeting == "SingleEnemy" then
+				local taunting = Battle.taunting(battle, target.team)
+				if #taunting > 0 and not table.find(taunting, target) then
+					target = taunting[1]
+				end
+			end
 			if target then
 				table.insert(targets, target)
 			end
@@ -307,6 +315,16 @@ function CombatRules.new(): Battle.Rules
 					target.shield = 0
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Taunt" then
+					-- G37: holds for the rest of this round and `rounds` more; a new taunt only ever extends it.
+					target.tauntRound = math.max(target.tauntRound or 0, battle.round + effect.rounds)
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = "Taunt",
+						amount = 0,
+						turns = target.tauntRound - battle.round + 1,
+					})
 				elseif effect.kind == "Trap" then
 					-- G36: marks don't stack; the bigger one stays. List it after Damage so it isn't used at once.
 					target.mark = math.max(target.mark, effect.percent)

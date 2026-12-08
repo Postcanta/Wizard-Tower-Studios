@@ -62,6 +62,7 @@ export type RowView = {
 	charm: number, -- G29: percent more on its next damaging spell, 0 = none
 	weakness: number, -- G29: percent less on its next damaging spell, 0 = none
 	mark: number, -- G36: percent more on the next spell damage it takes, 0 = none
+	taunting: boolean, -- G37: enemies must aim single-target spells at it
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	energy: number,
 	ready: boolean,
@@ -295,6 +296,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} next spell deals {e.amount}% less`
 		elseif e.status == "Mark" then
 			return `{who} is marked: the next spell to hit it deals {e.amount}% more`
+		elseif e.status == "Taunt" then
+			return if who == "You" then "You draw the enemies' attacks" else `{who} draws the enemies' attacks`
 		end
 		return `{who} is burning`
 	elseif e.kind == "StatusTick" and e.status == "Freeze" then
@@ -410,6 +413,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 	elseif event.kind == "StatusApplied" and event.targetId == p.id then
 		if event.status == "Burn" then
 			setStatus(p, "Burn", event.amount, event.turns)
+		elseif event.status == "Taunt" then
+			setStatus(p, "Taunt", 0, event.turns) -- G37
 		elseif event.status == "Freeze" then
 			if (event.turns or 0) > 0 then
 				setStatus(p, "Freeze", 0, event.turns)
@@ -599,6 +604,7 @@ end
 local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
 	local shield, burnTurns = 0, 0
 	local frozen, charm, weakness, mark = false, 0, 0, 0
+	local taunting = false
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
@@ -612,6 +618,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			weakness = math.max(weakness, status.amount)
 		elseif status.kind == "Mark" then
 			mark = math.max(mark, status.amount)
+		elseif status.kind == "Taunt" then
+			taunting = true
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -639,6 +647,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		charm = charm,
 		weakness = weakness,
 		mark = mark,
+		taunting = taunting,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		energy = p.energy,
 		ready = p.hasActed,

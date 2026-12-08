@@ -36,6 +36,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
   - **Static Hex (next spell -40%):** a violet ring drops from above and slams down onto the target, throwing sparks.
   - **Spellbreaker (G35, dispel):** when it breaks a shield or boost, a violet shell flashes around the target and bursts into falling shards, then lightning strikes.
   - **Wildfire Mark (G36, trap):** four ember brackets close in on the target; while marked, a burning diamond turns over its head and brackets on the ground aim at it. When a spell sets it off, a flash of embers bursts as that hit lands.
+  - **Frozen Guard (G37, taunt):** the Glacial Bastion shield, then a cold shockwave rolls out along the ground. While the taunt holds, a crown of ice spikes turns over the taunter's head.
 - Statuses stay on whoever has them until they run out:
   - Shield: a bubble. Burn: flames.
   - Freeze: a cage of glass-like ice shards around the legs, with frost on the dais and cold mist.
