@@ -20,6 +20,9 @@ export type StatusKind =
 	| "Interrupt" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect. G41: Regen. G43: Interrupt
 	| "Bond" -- P5: Life Bond (amount: percent shared; StatusTick amount: damage taken for the ally)
 	| "Vitality" -- P5: Verdant charges (amount: charges now; StatusTick amount: charges spent)
+	| "Guarded" -- P9: a Colossus in its Guard stance (amount: percent less damage taken)
+	| "Storm" -- P9: its storm (amount: charge now; StatusTick: the storm breaks loose)
+	| "Vulnerable" -- P9: takes amount percent more damage (and can't act)
 export type ReactionKind = "ThermalShatter" | "Overcharge" | "Stormguard" | "LivingBastion" -- G40, P7 (ReactionConfig)
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.

@@ -443,6 +443,18 @@ local ENEMY_SPELLS: { Spell } = {
 		looksLike = "tempest_thunder_drake",
 		charge = 1,
 	},
+	-- P9: the Stormbound Colossus's storm let loose (free: the storm paid for it), against every player.
+	{
+		id = "enemy_stormbreak",
+		school = "Tempest",
+		displayName = "Stormbreak",
+		description = "The gathered storm breaks over every foe for 170-210 damage after a round's wind-up.",
+		cost = 0,
+		targeting = "AllEnemies",
+		effects = { { kind = "Damage", min = 170, max = 210 } },
+		looksLike = "tempest_thunder_drake",
+		charge = 1,
+	},
 	-- P9: enemies' first debuffs (what cleanses remove).
 	{
 		id = "enemy_smoldering_thorns",

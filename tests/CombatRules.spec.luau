@@ -1460,4 +1460,65 @@ return function(T)
 			T.equal(get(h, "E1").bossPhase, nil)
 		end
 	)
+
+	T.test("P9: the Colossus guards on even rounds, lets its storm loose when full, then is Vulnerable", function()
+		local h = start(1, { { id = "E1", displayName = "Stormbound Colossus", kind = "stormbound_colossus" } })
+		local c, p1 = get(h, "E1"), get(h, "P1")
+		T.equal(c.storm, 1, "round 1 (Offense): +1")
+		T.equal(CombatRules.stanceTaken(h.battle, c), 0)
+		pass(h, "P1")
+		-- Round 2: Guard. Takes 40% less, plans only shields, storm +2.
+		T.equal(h.battle.round, 2)
+		T.equal(c.storm, 3)
+		T.equal(CombatRules.stanceTaken(h.battle, c), -40)
+		for _, action in c.actions do
+			if action.kind == "Cast" then
+				local spellId
+				for _, card in c.hand do
+					if card.cardId == (action :: any).cardId then
+						spellId = card.spellId
+					end
+				end
+				T.equal(SpellConfig.ById[spellId].targeting, "SingleAlly", "guarding: shields only")
+			end
+		end
+		local guarded = false
+		for _, status in enemyRow(h).statuses do
+			guarded = guarded or (status.kind == "Guarded" and status.amount == 40)
+		end
+		T.truthy(guarded, "the HUD sees the guard")
+		-- Fill the storm: next round it empties into Stormbreak, winds up, and lands the round after on everyone.
+		c.storm = 5
+		pass(h, "P1")
+		T.truthy(find(h.batches[#h.batches].events, "StatusTick", "E1"), "the storm breaks loose")
+		T.equal(enemyRow(h).intents[1].spellId, "enemy_stormbreak", "telegraphed")
+		pass(h, "P1")
+		T.truthy(c.charging, "winding up")
+		local before = p1.health
+		pass(h, "P1")
+		local events = resolveEvents(h)
+		local hit = find(events, "Damage", "P1")
+		T.truthy(hit and hit.spellId == "enemy_stormbreak", "Stormbreak lands")
+		T.truthy(p1.health < before)
+		local vulnerable = find(events, "StatusApplied", "E1")
+		T.truthy(vulnerable and vulnerable.status == "Vulnerable" and vulnerable.amount == 50, "now Vulnerable")
+		-- The next round: +50% damage taken and it does nothing.
+		T.equal(CombatRules.stanceTaken(h.battle, c), 50)
+		T.equal(#c.actions, 1)
+		T.equal(c.actions[1].kind, "Pass", "can't act")
+	end)
+
+	T.test("P9: breaking Stormbreak with an interrupt still leaves the Colossus Vulnerable", function()
+		local h = start(1, { { id = "E1", displayName = "Stormbound Colossus", kind = "stormbound_colossus" } })
+		local c, p1 = get(h, "E1"), get(h, "P1")
+		c.storm = 5
+		pass(h, "P1") -- round 2 starts: storm full, Stormbreak planned
+		pass(h, "P1") -- it winds up
+		p1.energy = 5
+		T.equal(castSpell(h, "P1", "tempest_thunderclap", "E1"), nil)
+		local events = resolveEvents(h)
+		T.truthy(find(events, "ChargeBroken"), "broken")
+		T.equal(find(events, "Damage", "P1"), nil, "nothing landed")
+		T.equal(c.vulnerableRound, h.battle.round, "Vulnerable this round")
+	end)
 end

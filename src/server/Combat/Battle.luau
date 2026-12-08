@@ -81,6 +81,8 @@ export type Participant = {
 	actions: { ServerAction }, -- accepted this round (players: at most one); enemies: planned at the round's start (P9)
 	charging: Charging?, -- P9: a charged spell winding up (enemies); nil: none
 	summonerId: string?, -- P9: the enemy that called it in (it falls when that one does)
+	storm: number?, -- P9: the Colossus's storm charge (BattleRules.Storm)
+	vulnerableRound: number?, -- P9: Vulnerable through this round (nil: never)
 	bossPhase: number?, -- P9: bosses: the last phase started (nil: the opening)
 	initiative: number?, -- P9: character initiative modifier (Initiative; unused while initiative is off)
 	requestTimes: { number },
@@ -398,6 +400,22 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 				{ kind = "Bond", amount = p.bond.percent, turnsLeft = p.bond.untilRound - battle.round + 1 }
 			) -- P5
 		end
+		-- P9: the Colossus's stance, storm and vulnerability.
+		local kind = if p.kind == "Enemy" then BattleRules.Enemies[p.enemyKind or ""] else nil
+		local vulnerable = p.vulnerableRound and p.vulnerableRound >= battle.round
+		if kind and kind.Stances and BattleRules.stanceOf(kind, battle.round) == "Guard" and not vulnerable then
+			table.insert(statuses, { kind = "Guarded", amount = kind.Stances.guardPercent })
+		end
+		if kind and kind.Storm then
+			table.insert(statuses, { kind = "Storm", amount = p.storm or 0, turnsLeft = kind.Storm.max })
+			if vulnerable then
+				table.insert(statuses, {
+					kind = "Vulnerable",
+					amount = kind.Storm.vulnerablePercent,
+					turnsLeft = (p.vulnerableRound :: number) - battle.round + 1,
+				})
+			end
+		end
 		if p.vitality > 0 then
 			table.insert(statuses, { kind = "Vitality", amount = p.vitality }) -- P5
 		end
@@ -681,6 +699,7 @@ local function restart(battle: Battle)
 	end
 	for _, p in battle.order do
 		p.bossPhase = nil
+		p.storm, p.vulnerableRound = nil, nil -- P9
 		p.shield = 0
 		p.shieldSchool, p.shieldCasterId = nil, nil
 		p.charm = 0

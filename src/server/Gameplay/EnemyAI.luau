@@ -10,6 +10,7 @@
 -- It plans every action up front, spending energy and cards in its head, so it never plans what it can't pay for.
 
 local Battle = require("../Combat/Battle")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
@@ -102,6 +103,14 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 		table.insert(plan, { kind = "Release", battleId = battle.id, round = battle.round })
 		actions -= 1
 	end
+	-- P9: a Colossus: Vulnerable, it does nothing; guarding, it only shields (or lets its storm loose).
+	local kind = BattleRules.Enemies[enemy.enemyKind or ""]
+	local vulnerable = kind and kind.Storm and enemy.vulnerableRound and enemy.vulnerableRound >= battle.round
+	local guarding = BattleRules.stanceOf(kind, battle.round) == "Guard"
+	local stormSpell = kind and kind.Storm and kind.Storm.spell
+	if vulnerable then
+		actions = 0
+	end
 	for _ = 1, actions do
 		local players = Battle.targetable(battle, "Players") -- never a disconnected player
 		if #players == 0 then
@@ -120,7 +129,11 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 					end
 				end
 				if spell.targeting == "SingleAlly" then
-					value = if hurt then math.huge else 0
+					value = if hurt or (guarding and not shielded) then math.huge else 0
+				elseif spell.id == stormSpell then
+					value = math.huge -- P9: the storm goes first
+				elseif guarding then
+					value = 0 -- P9: no attacks while guarding
 				end
 				if value > bestValue then
 					bestCard, bestValue = card, value
