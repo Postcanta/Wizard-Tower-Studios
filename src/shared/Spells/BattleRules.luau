@@ -54,6 +54,8 @@ BattleRules.Energy = table.freeze({
 --     every bonus) goes straight back to that caster, until the pool (Reflect.amount) is spent. Burn ticks don't
 --     trigger it, reflected damage is never reflected again, and a new pool replaces a smaller one. A dispel
 --     doesn't remove it (no enemy has one yet).
+--   Energy (G39): the target gains energy at once, up to its usual max (Energy.Max). One action a round, so it can't
+--     chain: the energy is for a bigger spell next round (or an ally's spell this round, if they act later).
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark, then the
 -- target's school strength.

@@ -17,6 +17,7 @@ export type Effect =
 	| { kind: "Trap", percent: number } -- G36: marks the target: the next spell damage it takes is this much bigger
 	| { kind: "Taunt", rounds: number } -- G37: enemies' single-target spells must hit the target this round and `rounds` more
 	| { kind: "Reflect", amount: number } -- G38: sends BattleRules.ReflectPercent of each spell hit back, up to `amount` in all
+	| { kind: "Energy", amount: number } -- G39: the target gains this much energy now (up to its max)
 
 export type Spell = {
 	id: string,
@@ -212,6 +213,16 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "SingleAlly",
 		effects = { { kind = "Shield", amount = 100 }, { kind = "Reflect", amount = 120 } },
+	},
+	-- G39: energy generation (Tempest: give up a turn now for a bigger spell sooner).
+	{
+		id = "tempest_storm_charge",
+		school = "Tempest",
+		displayName = "Storm Charge",
+		description = "Charge yourself or an ally with lightning: they gain 3 energy now.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Energy", amount = 3 } },
 	},
 }
 

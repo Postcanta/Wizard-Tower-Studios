@@ -328,7 +328,7 @@ export type BurstOptions = {
 	pulse: boolean?, -- a frozen participant loses its turn: the ice shivers
 }
 
--- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Heal". Destroy the model after `seconds` + 1 (the caller
+-- One-off looks. Kinds: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Heal". Destroy the model after `seconds` + 1 (the caller
 -- tracks it).
 function StatusVisuals.burst(
 	kind: string,
@@ -569,6 +569,30 @@ function StatusVisuals.burst(
 		glints:Emit(if pulse then 24 else 10)
 		local l = light(holder, "GlacierGlow", if pulse then 4 else 2, 12 * f)
 		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Energy" then
+		-- G39 Storm Charge: violet sparks spiral in to the ally from a wide ring and vanish into them with a flash.
+		local center = ground + Vector3.new(0, height * 0.6, 0)
+		for i = 1, StatusVisuals.SpiralMotes do
+			local angle = (i / StatusVisuals.SpiralMotes) * math.pi * 2
+			local mote = newPart(model, `Mote{i}`, if i % 2 == 0 then "Tempest" else "TempestGlow")
+			mote.Shape = Enum.PartType.Ball
+			mote.Size = Vector3.new(0.35, 0.35, 0.35)
+			mote.Position = ground + Vector3.new(math.cos(angle) * 3.2 * f, height * 1.4, math.sin(angle) * 3.2 * f)
+			local turn = angle + math.pi * 0.6
+			local mid = ground + Vector3.new(math.cos(turn) * 1.6 * f, height * 0.9, math.sin(turn) * 1.6 * f)
+			task.delay((i % 4) * 0.03, function()
+				tween(mote, seconds * 0.4, { Position = mid }, Enum.EasingStyle.Sine)
+				task.wait(seconds * 0.4)
+				if mote.Parent then
+					tween(mote, seconds * 0.3, { Position = center, Size = Vector3.new(0.1, 0.1, 0.1) })
+				end
+			end)
+		end
+		local l = light(holder, "Tempest", 0, 12 * f)
+		task.delay(seconds * 0.7, function()
+			l.Brightness = 4
+			tween(l, seconds * 0.3, { Brightness = 0 })
+		end)
 	elseif kind == "Heal" then
 		-- A soft column of green light and warm motes rising through it.
 		local column = newPart(model, "Column", "Health")

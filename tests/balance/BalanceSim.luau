@@ -71,6 +71,15 @@ local function botRequest(battle: Battle, p: Participant): any
 	end
 	local function value(spell: SpellConfig.Spell): number
 		if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
+			local charge = effectOf(spell, "Energy")
+			if charge then
+				-- G39: worth it when a card in hand costs more than it has; about 60 damage per energy, a bit later.
+				local wants = false
+				for _, card in p.hand do
+					wants = wants or SpellConfig.ById[card.spellId].cost > p.energy
+				end
+				return if wants and not hurt then (charge.amount - spell.cost) * 60 * 0.8 else 0
+			end
 			local charm = effectOf(spell, "Charm")
 			if charm then
 				-- Boost: worth part of the next damage spell, if not already boosted and not needed for healing.
@@ -127,7 +136,10 @@ local function botRequest(battle: Battle, p: Participant): any
 	end
 	local spell = SpellConfig.ById[best.spellId]
 	local ally = spell.targeting == "SingleAlly" or spell.targeting == "AllAllies"
-	local toHurt = hurt and not effectOf(spell, "Charm") and not effectOf(spell, "Taunt") -- G37: taunts go on itself
+	local toHurt = hurt
+		and not effectOf(spell, "Charm")
+		and not effectOf(spell, "Taunt")
+		and not effectOf(spell, "Energy") -- G37, G39: on itself
 	local targetId = if ally then (if toHurt then (hurt :: Participant).id else p.id) else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end

@@ -296,6 +296,8 @@ return function(T)
 					{ kind = "StatusApplied", targetId = "P1", status = "Reflect", amount = 120 }, -- G38
 					{ kind = "StatusTick", targetId = "P1", status = "Reflect", amount = 35 },
 					{ kind = "Damage", sourceId = "P1", targetId = "E1", amount = 35, absorbed = 0 },
+					{ kind = "EnergyGained", targetId = "P1", amount = 3 }, -- G39
+					{ kind = "EnergyGained", targetId = "P1", amount = 0 },
 				} :: { any }
 			do
 				table.insert(lines, BattleState.describe(state, event) :: string)
@@ -312,6 +314,8 @@ return function(T)
 			T.equal(lines[10], "You are warded by mirror ice (reflects up to 120)")
 			T.equal(lines[11], "Your mirror ice sends 35 back")
 			T.equal(lines[12], "Hollow Sentinel took 35 damage (reflected)")
+			T.equal(lines[13], "You gained 3 energy")
+			T.equal(lines[14], "Your energy is already full")
 
 			local snapshot = CombatFixtures.planningSnapshot() :: any
 			snapshot.seq += 1

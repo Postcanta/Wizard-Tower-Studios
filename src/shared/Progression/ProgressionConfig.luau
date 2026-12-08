@@ -74,6 +74,8 @@ ProgressionConfig.Unlocks = table.freeze({
 	glacier_frozen_guard = table.freeze({ own = 5, other = 8 }),
 	-- G38: reflect.
 	glacier_mirror_ice = table.freeze({ own = 6, other = 9 }),
+	-- G39: energy generation.
+	tempest_storm_charge = table.freeze({ own = 6, other = 8 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

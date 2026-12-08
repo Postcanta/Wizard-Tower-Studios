@@ -145,6 +145,8 @@ export type PresentationEvent =
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
 	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.
 	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
+	-- G39: energy given by a spell (amount actually gained, after the cap; 0 = already full).
+	| { kind: "EnergyGained", targetId: ParticipantId, amount: number }
 	| { kind: "Defeated", participantId: ParticipantId }
 	| { kind: "BattleEnded", outcome: Outcome }
 

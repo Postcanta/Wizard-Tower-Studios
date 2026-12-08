@@ -309,6 +309,13 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
 	elseif e.kind == "StatusTick" and e.status == "Mark" then
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
+	elseif e.kind == "EnergyGained" then
+		-- G39
+		local who = nameOf(state, e.targetId)
+		if e.amount == 0 then
+			return `{possessive(who)} energy is already full`
+		end
+		return `{who} gained {e.amount} energy`
 	elseif e.kind == "Dispelled" then
 		-- G35
 		local who = possessive(nameOf(state, e.targetId))
@@ -436,6 +443,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		setStatus(p, "Reflect", math.max(0, statusAmount(p, "Reflect") - event.amount)) -- G38
 	elseif event.kind == "StatusTick" and event.status == "Mark" and event.targetId == p.id then
 		setStatus(p, "Mark", 0) -- G36: used up
+	elseif event.kind == "EnergyGained" and event.targetId == p.id then
+		p.energy += event.amount -- G39
 	elseif event.kind == "Dispelled" and event.targetId == p.id then
 		setStatus(p, "Shield", 0) -- G35
 		setStatus(p, "Charm", 0)

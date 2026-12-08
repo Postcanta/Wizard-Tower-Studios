@@ -268,3 +268,17 @@ The level-10 Glacier deck in the matrix is full without it, so the matrix is unc
 | Glacier + Glacier | 94% | 96% | 98% | 98% | 100% | 100% |
 
 It's an even trade for Bastion: within about 3 points either way. Fights end about a round sooner and the party keeps a little less health (less shield, more damage back).
+
+## G39: Storm Charge (energy generation)
+Tempest, 1 energy, unlocks at level 6 (others 8). You or an ally gains 3 energy at once, up to the usual max (8). You spend your one action for the round, so it can't chain. It pays off as a bigger spell next round, or as an ally's spell this round if they act later.
+
+The level-10 Tempest deck in the matrix is full without it, so the matrix is unchanged. Swapped in for Static Hex (seed 1234, 1000 battles):
+
+| Party | L6 Sentinel, Hex | L6 Sentinel, Charge | L10 Sentinel, Hex | L10 Sentinel, Charge | L10 Thornlings, Hex | L10 Thornlings, Charge |
+|---|---|---|---|---|---|---|
+| Tempest | 80% | 80% | 84% | 87% | 90% | 92% |
+| Tempest + Ember | 86% | 86% | 91% | 89% | 100% | 100% |
+| Tempest + Glacier | 95% | 95% | 97% | 97% | 100% | 100% |
+| Tempest + Tempest | 96% | 94% | 98% | 98% | 100% | 100% |
+
+It's an even trade for Static Hex: within about 3 points either way. The bots cast it when a card in hand costs more than they have. Making them cast it much more often only moved solo Tempest to 88%, so spamming it doesn't break anything. The bots never charge an ally, so the co-op use (feeding a teammate a Thunder Drake or Inferno Wyrm) needs live play to judge.

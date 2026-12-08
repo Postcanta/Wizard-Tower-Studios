@@ -687,4 +687,31 @@ return function(T)
 			T.equal(p.reflect, 50, "burns don't reflect")
 		end
 	)
+
+	T.test("G39: Storm Charge gives an ally 3 energy at once, never past the max", function()
+		local h = start(2)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		local function charge(targetId: string)
+			p1.energy = 1
+			p1.hand[1] = { cardId = `charge-{targetId}`, spellId = "tempest_storm_charge" }
+			return h.battle.rules.resolveCast(h.battle, p1, {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `charge-{targetId}`,
+				targetId = targetId,
+			})
+		end
+		p2.energy = 2
+		local events = charge("P2")
+		T.equal(p2.energy, 5, "the ally gains 3")
+		T.equal(p1.energy, 0, "the caster paid 1")
+		T.equal(find(events, "EnergyGained", "P2").amount, 3)
+		p2.energy = BattleRules.Energy.Max - 1
+		events = charge("P2")
+		T.equal(p2.energy, BattleRules.Energy.Max, "capped")
+		T.equal(find(events, "EnergyGained", "P2").amount, 1, "reports what it actually gave")
+		charge("P1")
+		T.equal(p1.energy, 3, "on itself: pays 1, gains 3")
+	end)
 end
