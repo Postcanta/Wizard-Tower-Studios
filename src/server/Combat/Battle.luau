@@ -48,6 +48,8 @@ export type Participant = {
 	maxHealth: number,
 	energy: number,
 	shield: number,
+	shieldSchool: string?, -- P7: the school of the last spell that gave it a shield (nil once the shield is gone)
+	shieldCasterId: string?, -- P7: who cast that spell (reactions need someone else's shield)
 	burns: { Burn },
 	-- G29 statuses (BattleRules): the round this participant loses its turn to a freeze (nil: never frozen), the round
 	-- the "frozen" event was last sent, and the percent on its next damaging spell (0: none).
@@ -581,6 +583,7 @@ local function restart(battle: Battle)
 	table.clear(battle.usedCardIds)
 	for _, p in battle.order do
 		p.shield = 0
+		p.shieldSchool, p.shieldCasterId = nil, nil
 		p.charm = 0
 		p.weakness = 0
 		p.mark = 0

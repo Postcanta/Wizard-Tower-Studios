@@ -432,4 +432,26 @@ return function(T)
 		T.equal(state.closed, true)
 		T.equal(#state.playing, 0, "playback dropped")
 	end)
+
+	T.test("P7: every reaction in the registry has a log line, a damage tag and a look", function()
+		local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
+		local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
+		local state = ready()
+		for _, reaction in ReactionConfig.All do
+			T.truthy(SchoolConfig.ById[reaction.trigger] and SchoolConfig.ById[reaction.setup], `{reaction.id} schools`)
+			T.truthy(reaction.trigger ~= reaction.setup, `{reaction.id} needs two schools`)
+			T.truthy(reaction.percent > 0, `{reaction.id} percent`)
+			local line = BattleState.describe(
+				state,
+				{ kind = "Reaction", reaction = reaction.id, sourceId = "P1", targetId = "E1" } :: any
+			)
+			T.truthy(line and string.find(line, reaction.displayName, 1, true), `{reaction.id} line`)
+			local tag = BattleState.describe(
+				state,
+				{ kind = "Damage", sourceId = "P1", targetId = "E1", amount = 5, absorbed = 0, reaction = reaction.id } :: any
+			)
+			T.truthy(tag and string.find(tag, `({reaction.displayName})`, 1, true), `{reaction.id} damage tag`)
+			T.truthy(EffectPlan.ReactionLooks[reaction.id], `{reaction.id} look`)
+		end
+	end)
 end

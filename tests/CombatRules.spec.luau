@@ -1068,4 +1068,116 @@ return function(T)
 		p2.health = 0
 		T.equal(find(enemyHits("P1"), "Damage", "P2"), nil, "caster down")
 	end)
+
+	-- P7: cooperative reactions (ReactionConfig).
+	local function castAs(h: Harness, caster: Participant, spellId: string, targetId: string): { any }
+		caster.energy = 4
+		local cardId = `p7-{caster.id}-{spellId}-{targetId}-{h.battle.round}-{#caster.discard}`
+		caster.hand[1] = { cardId = cardId, spellId = spellId }
+		return h.battle.rules.resolveCast(h.battle, caster, {
+			kind = "Cast",
+			battleId = "b1",
+			round = h.battle.round,
+			cardId = cardId,
+			targetId = targetId,
+		})
+	end
+	local function reactionDamage(events: { any }, reaction: string): any
+		for _, event in events do
+			if event.kind == "Damage" and event.reaction == reaction then
+				return event
+			end
+		end
+		return nil
+	end
+
+	T.test(
+		"P7: Overcharge: a Tempest hit on a burning target takes a turn off each burn and lands 150% of it",
+		function()
+			local h = start(2)
+			quietEnemy(h)
+			local p1, e = get(h, "P1"), get(h, "E1")
+			e.burns = {
+				{ damagePerTurn = 70, turnsLeft = 2, casterId = "P2" },
+				{ damagePerTurn = 30, turnsLeft = 1, casterId = "P2" },
+			}
+			local before = e.health
+			local events = castAs(h, p1, "tempest_static_strike", "E1")
+			local reaction = find(events, "Reaction", "E1")
+			T.truthy(reaction and reaction.reaction == "Overcharge" and reaction.sourceId == "P1", "reported")
+			local burst = reactionDamage(events, "Overcharge")
+			T.truthy(burst and burst.spellId == nil, "its own damage event")
+			T.equal(burst.amount, math.floor((70 + 30) * 1.5), "150% of one tick of each burn")
+			T.equal(#e.burns, 1, "the 1-turn burn is used up")
+			T.equal(e.burns[1].turnsLeft, 1, "the other loses a turn")
+			T.equal(before - e.health, BattleRules.schoolDamage(BattleRules.Enemy, "Tempest", 75) + burst.amount)
+			-- Only Tempest hits; nothing burning, nothing happens.
+			T.equal(find(castAs(h, p1, "tempest_storm_charge", "P1"), "Reaction"), nil, "no damage, no reaction")
+			e.burns = {}
+			T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil)
+			-- The caster's own burns don't count: it takes two players.
+			e.burns = { { damagePerTurn = 30, turnsLeft = 3, casterId = "P1" } }
+			T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil, "own burn")
+			T.equal(e.burns[1].turnsLeft, 3, "left alone")
+		end
+	)
+
+	T.test("P7: Stormguard: a Tempest player behind a Glacier shield deals 20% more with that spell", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2, e = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		-- Without a shield: the plain hit.
+		local before = e.health
+		T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil)
+		local plain = before - e.health
+		-- A Glacier ally's shield on the Tempest player.
+		castAs(h, p2, "glacier_crystal_barrier", "P1")
+		T.equal(p1.shieldSchool, "Glacier")
+		before = e.health
+		local events = castAs(h, p1, "tempest_static_strike", "E1")
+		local reaction = find(events, "Reaction", "P1")
+		T.truthy(reaction and reaction.reaction == "Stormguard", "reported on the caster")
+		T.equal(before - e.health, BattleRules.schoolDamage(BattleRules.Enemy, "Tempest", math.floor(75 * 1.2)))
+		T.truthy(before - e.health > plain, "harder than plain")
+		T.equal(p1.shield, 120, "the shield isn't spent")
+		-- A Verdant shield doesn't count, and a broken shield forgets its school.
+		castAs(h, p2, "verdant_life_bond", "P1")
+		T.equal(p1.shieldSchool, "Verdant", "the newest shield's school")
+		T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil)
+		castAs(h, p2, "glacier_crystal_barrier", "P1")
+		CombatRules.applyDamage(p1, 1000)
+		T.equal(p1.shieldSchool, nil, "gone with the shield")
+		-- Its own Glacier shield doesn't count: it takes two players.
+		castAs(h, p1, "glacier_crystal_barrier", "P1")
+		T.equal(find(castAs(h, p1, "tempest_static_strike", "E1"), "Reaction"), nil, "own shield")
+	end)
+
+	T.test("P7: Living Bastion: a Verdant heal on a Glacier-shielded ally adds 40% of the heal as shield", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		-- No shield: a plain heal.
+		T.equal(find(castAs(h, p2, "verdant_bloom", "P1"), "Reaction"), nil)
+		castAs(h, p1, "glacier_crystal_barrier", "P1")
+		local events = castAs(h, p2, "verdant_bloom", "P1")
+		local reaction = find(events, "Reaction", "P1")
+		T.truthy(reaction and reaction.reaction == "LivingBastion" and reaction.sourceId == "P2", "reported")
+		T.equal(find(events, "ShieldGained", "P1").amount, math.floor(140 * 0.4), "on full health too")
+		T.equal(p1.shield, 120 + 56)
+		-- Capped at the shield cap.
+		p1.shield = BattleRules.ShieldCap - 10
+		T.equal(find(castAs(h, p2, "verdant_bloom", "P1"), "ShieldGained", "P1").amount, 10)
+		-- Every ally a Sanctuary heals.
+		castAs(h, p1, "glacier_crystal_barrier", "P2")
+		local count = 0
+		for _, event in castAs(h, p2, "verdant_sanctuary", "P2") do
+			if event.kind == "Reaction" then
+				count += 1
+			end
+		end
+		T.equal(count, 2, "both shielded allies")
+		-- A Verdant player's heal on its own Glacier shield isn't a reaction.
+		castAs(h, p2, "glacier_crystal_barrier", "P1")
+		T.equal(find(castAs(h, p2, "verdant_bloom", "P1"), "Reaction"), nil, "own shield")
+	end)
 end

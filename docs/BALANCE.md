@@ -388,3 +388,18 @@ Matrix results. Other schools' rows are unchanged.
 Revisit in P9 together with Purify and the bots' healing choices (bots only heal an ally below half health).
 
 **Timer fix found here.** A round could resolve while clients were still showing the one before, for example when everyone acted the moment it started. The next planning timer then started without waiting for that leftover playback, so players got about 20 seconds instead of 30. `Battle` now keeps `shownUntil` and starts each timer, including the rematch window, after everything sent so far. The U23 test's expectations changed to match.
+
+## P7: Cooperative reactions
+
+Registry: `ReactionConfig` (rules in BattleRules, code in CombatRules). Thermal Shatter (G40) is unchanged. New:
+Overcharge (Tempest hit on an ally's burns: one turn off each, 150% of those ticks at once), Stormguard (Tempest
+spell from a player holding another player's Glacier shield: +20% damage, shield kept) and Living Bastion (Verdant
+heal on another player's Glacier shield: +40% of the heal as shield, up to the cap). A player's own burns and shields
+never count; reactions go by the spell's school, so off-school starter cards (Tempest's Crystal Barrier) can set them
+up for an ally. Wildfire, Thunderstorm and Second Wind wait for Zephyr (P6, after P9's initiative work).
+
+Matrix (seed 1234, 1000 per row) vs P5: every solo row is unchanged. Pairs, level 1 vs Sentinel: Tempest+Verdant
+79 → 89%, Glacier+Verdant 84 → 92%, Ember+Verdant 84 → 91%, Ember+Tempest 85 → 90%, others within 1 point. Level 1
+vs Thornlings: Ember+Tempest 91 → 96%, Glacier+Verdant 95 → 99%, Tempest+Verdant 96 → 99%. Level 10: within 2 points
+(all 89-100%). The reactions mostly lift the Verdant pairs that P5 found weak; no pair reaches 100% at level 1, so
+nothing was retuned. The bot doesn't aim for reactions, so planned play will gain more: revisit in the P9 pass.

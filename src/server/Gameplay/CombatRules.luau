@@ -9,6 +9,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local Deck = require("./Deck")
 local EnemyAI = require("./EnemyAI")
 local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
+local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
@@ -35,6 +36,9 @@ function CombatRules.applyDamage(target: Participant, amount: number): (number, 
 	target.shield -= absorbed
 	local lost = math.min(target.health, amount - absorbed)
 	target.health -= lost
+	if target.shield <= 0 then
+		target.shieldSchool, target.shieldCasterId = nil, nil -- P7
+	end
 	return lost, absorbed
 end
 
@@ -305,6 +309,21 @@ function CombatRules.new(): Battle.Rules
 			)
 			caster.vitality = 0
 		end
+		-- P7 Stormguard: a Tempest player holding a Glacier ally's shield hits harder with this whole spell.
+		if
+			spell.school == "Tempest"
+			and caster.kind == "Player"
+			and dealsDamage(spell)
+			and caster.shield > 0
+			and caster.shieldSchool == "Glacier"
+			and caster.shieldCasterId ~= caster.id
+		then
+			modifier += ReactionConfig.ById.Stormguard.percent
+			table.insert(
+				events,
+				{ kind = "Reaction", reaction = "Stormguard", sourceId = caster.id, targetId = caster.id }
+			)
+		end
 		local healedTotal = 0 -- P5: health this spell actually restored (for Vitality)
 		for _, target in targets do
 			local kind = kindOf(target)
@@ -318,7 +337,7 @@ function CombatRules.new(): Battle.Rules
 						target.health = math.max(1, math.floor(target.maxHealth * effect.percent / 100))
 						target.defeated = false
 						target.revived = true
-						target.shield = 0
+						target.shield, target.shieldSchool, target.shieldCasterId = 0, nil, nil
 						table.clear(target.burns)
 						target.charm, target.weakness, target.mark, target.reflect = 0, 0, 0, 0
 						target.regen, target.tauntRound, target.frozenRound, target.interruptRound = nil, nil, nil, nil
@@ -431,9 +450,45 @@ function CombatRules.new(): Battle.Rules
 							reaction = "ThermalShatter",
 						})
 					end
+					-- P7 Overcharge: lightning on a target burning from someone else takes a turn off each of those burns
+					-- and lands their ticks at once.
+					local ticks = 0
+					if spell.school == "Tempest" and target.health > 0 then
+						for i = #target.burns, 1, -1 do
+							local burn = target.burns[i]
+							if burn.casterId ~= caster.id then
+								ticks += burn.damagePerTurn
+								burn.turnsLeft -= 1
+								if burn.turnsLeft <= 0 then
+									table.remove(target.burns, i)
+								end
+							end
+						end
+					end
+					if ticks > 0 then
+						table.insert(events, {
+							kind = "Reaction",
+							reaction = "Overcharge",
+							sourceId = caster.id,
+							targetId = target.id,
+						})
+						local burst = math.floor(ticks * ReactionConfig.ById.Overcharge.percent / 100)
+						local lostBurst, absorbedBurst = CombatRules.applyDamage(target, burst)
+						table.insert(events, {
+							kind = "Damage",
+							sourceId = caster.id,
+							targetId = target.id,
+							amount = lostBurst,
+							absorbed = absorbedBurst,
+							reaction = "Overcharge",
+						})
+					end
 				elseif effect.kind == "Shield" then
 					local before = target.shield
 					target.shield = math.min(BattleRules.ShieldCap, target.shield + effect.amount)
+					if target.shield > 0 then
+						target.shieldSchool, target.shieldCasterId = spell.school, caster.id -- P7
+					end
 					table.insert(
 						events,
 						{ kind = "ShieldGained", targetId = target.id, amount = target.shield - before }
@@ -449,7 +504,8 @@ function CombatRules.new(): Battle.Rules
 						turns = effect.turns,
 					})
 				elseif effect.kind == "Heal" then
-					local healed = math.min(scaled(effect.amount, empowered), target.maxHealth - target.health)
+					local heal = scaled(effect.amount, empowered)
+					local healed = math.min(heal, target.maxHealth - target.health)
 					target.health += healed
 					healedTotal += healed
 					table.insert(events, {
@@ -459,6 +515,29 @@ function CombatRules.new(): Battle.Rules
 						amount = healed,
 						spellId = spell.id,
 					})
+					-- P7 Living Bastion: a Verdant heal on an ally holding a Glacier shield also thickens that shield
+					-- (counted on the whole heal, so it works on full health too).
+					if
+						spell.school == "Verdant"
+						and caster.kind == "Player"
+						and target.shield > 0
+						and target.shieldSchool == "Glacier"
+						and target.shieldCasterId ~= caster.id
+					then
+						local before = target.shield
+						local add = math.floor(heal * ReactionConfig.ById.LivingBastion.percent / 100)
+						target.shield = math.min(BattleRules.ShieldCap, target.shield + add)
+						table.insert(events, {
+							kind = "Reaction",
+							reaction = "LivingBastion",
+							sourceId = caster.id,
+							targetId = target.id,
+						})
+						table.insert(
+							events,
+							{ kind = "ShieldGained", targetId = target.id, amount = target.shield - before }
+						)
+					end
 				elseif effect.kind == "Freeze" then
 					local took = CombatRules.freeze(battle, target)
 					table.insert(events, {
@@ -471,7 +550,7 @@ function CombatRules.new(): Battle.Rules
 				elseif effect.kind == "Dispel" then
 					-- G35: the target's shield and boost are broken (before the spell's damage, if listed first).
 					local shield, charm = target.shield, target.charm
-					target.shield = 0
+					target.shield, target.shieldSchool, target.shieldCasterId = 0, nil, nil
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
 				elseif effect.kind == "Interrupt" then

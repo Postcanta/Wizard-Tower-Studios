@@ -12,6 +12,7 @@
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
+local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
@@ -286,7 +287,7 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		local blocked = if e.absorbed > 0 then ` ({e.absorbed} blocked)` else ""
 		local source = if e.spellId
 			then ""
-			elseif e.reaction == "ThermalShatter" then " (Thermal Shatter)"
+			elseif e.reaction then ` ({ReactionConfig.ById[e.reaction].displayName})`
 			elseif e.sourceId then " (reflected)"
 			else " from burning" -- G38, G40
 		return `{nameOf(state, e.targetId)} took {e.amount} damage{source}{blocked}`
@@ -335,6 +336,12 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
 	elseif e.kind == "Reaction" and e.reaction == "ThermalShatter" then
 		return `Thermal Shatter! Frost shatters {possessive(nameOf(state, e.targetId))} flames` -- G40
+	elseif e.kind == "Reaction" and e.reaction == "Overcharge" then
+		return `Overcharge! Lightning flares through {possessive(nameOf(state, e.targetId))} flames` -- P7
+	elseif e.kind == "Reaction" and e.reaction == "Stormguard" then
+		return `Stormguard! {possessive(nameOf(state, e.targetId))} ice shield charges the storm (+{ReactionConfig.ById.Stormguard.percent}%)` -- P7
+	elseif e.kind == "Reaction" and e.reaction == "LivingBastion" then
+		return `Living Bastion! Life thickens {possessive(nameOf(state, e.targetId))} ice` -- P7
 	elseif e.kind == "Revived" then
 		return `{nameOf(state, e.targetId)} {if e.targetId == state.myId then "rise" else "rises"} from the ashes with {e.health} health` -- G44
 	elseif e.kind == "EnergyGained" then
@@ -497,6 +504,19 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		for i = #p.statuses, 1, -1 do
 			if p.statuses[i].kind == "Burn" then
 				table.remove(p.statuses, i)
+			end
+		end
+	elseif event.kind == "Reaction" and event.reaction == "Overcharge" and event.targetId == p.id then
+		-- P7: each burn on it loses a turn
+		for i = #p.statuses, 1, -1 do
+			local status = p.statuses[i]
+			if status.kind == "Burn" then
+				local left = (status.turnsLeft or 1) - 1
+				if left <= 0 then
+					table.remove(p.statuses, i)
+				else
+					p.statuses[i] = { kind = "Burn", amount = status.amount, turnsLeft = left }
+				end
 			end
 		end
 	elseif event.kind == "Revived" and event.targetId == p.id then
