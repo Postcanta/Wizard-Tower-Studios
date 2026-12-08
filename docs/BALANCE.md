@@ -451,3 +451,28 @@ tested but not used in play; it gets its own prototype and balance pass before i
 
 Matrix (seed 1234, 1000 per row) vs P9b: identical in every row. The AI's dice rolls happen in the same sequence
 (bots roll nothing while planning), and its targets never depended on what players chose that round.
+
+## P9d: Hollow Sentinel boss
+
+A separate encounter (`hollow_sentinel_boss`, the Hollow Altar east of the Sentinel Stone); the plain Sentinel stays the
+first fight. 900 health (+300 per extra player), the Sentinel's deck with two Hollow Curses. Phases (BattleRules.BossPhase,
+checked at the start of each round):
+1. Below 67%, "The Thicket Wakes": one Bramble Sprout per player (180 health, Cinder Bolts at -50% power; they fall
+   with the boss).
+2. Below 34%, "Hollow Fury": +1 energy a round and a Hollow Slam (charged, 300-340) straight into its hand, plus one
+   more in its deck (times its actions).
+Rewards: 120 XP, 40 Glimmer, 2 Hollow Shards.
+
+Tuning (Ember level 10 solo, 300 battles): 1500 health was unwinnable even without phases (3%); at 1000 health a full
+Thornling summon still made it 1%, without summons 52%. Hence the weaker Bramble Sprout. 900 / 180 / -50% landed here
+(tests/balance/boss, 400 battles, seed 1234):
+
+| Level | Ember | Glacier | Tempest | Verdant | Ember+Glacier | Tempest+Verdant | Glacier+Verdant |
+|---|---|---|---|---|---|---|---|
+| 1 | 14% | 3% | 25% | 2% | 55% | 47% | 50% |
+| 5 | 26% | 31% | 50% | 10% | 83% | 56% | 70% |
+| 10 | 40% | 42% | 59% | 13% | 84% | 70% | 77% |
+
+A level-10 challenge solo, comfortable in pairs. The bots ignore telegraphs (they don't shield or interrupt a coming
+slam), so players who answer them should do better. Verdant solo (13%) is the weak spot again: low burst against a
+900-health boss. The main matrix is unchanged.

@@ -171,6 +171,10 @@ export type PresentationEvent =
 	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
 	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.
 	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
+	-- P9: a boss entered a phase (BattleRules.BossPhase; `phase` counts from 1 after the opening).
+	| { kind: "BossPhase", participantId: ParticipantId, phase: number, name: string }
+	-- P9: an enemy called in another (it is in the next snapshot, and falls when its summoner does).
+	| { kind: "Summoned", participantId: ParticipantId, sourceId: ParticipantId, enemyKind: string }
 	-- P9: a charged spell was paid and winds up; it lands in `landsRound` (as a SpellCast then) unless broken first.
 	| { kind: "ChargeStarted", casterId: ParticipantId, spellId: SpellId, targetId: ParticipantId, landsRound: number }
 	-- P9: a freeze or an interrupt broke the charge before it went off; the spell is lost.

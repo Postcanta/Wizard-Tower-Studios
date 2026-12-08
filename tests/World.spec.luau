@@ -206,8 +206,16 @@ return function(T)
 					encounters[encounterId] = true
 				end
 			end
-			T.equal(starts, 2, "two battle start points in the world")
-			T.truthy(encounters.hollow_sentinel and encounters.thornling_thicket, "one per encounter")
+			T.equal(starts, 3, "three battle start points in the world (P9: the boss altar)")
+			T.truthy(
+				encounters.hollow_sentinel and encounters.thornling_thicket and encounters.hollow_sentinel_boss,
+				"one per encounter"
+			)
+			local altar = WorldBlueprint.HollowAltar
+			T.truthy(
+				inside({ x = altar.x, y = 2, z = altar.z }, zoneById("hollowmere_wood") :: any),
+				"the Hollow Altar is in Hollowmere Wood"
+			)
 			local stone = WorldBlueprint.SentinelStone
 			T.truthy(
 				inside({ x = stone.x, y = 2, z = stone.z }, zoneById("hollowmere_wood") :: any),

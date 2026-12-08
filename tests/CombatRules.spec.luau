@@ -1412,4 +1412,52 @@ return function(T)
 			T.equal(Initiative.spellPriority(SpellConfig.ById.ember_cinder_bolt), 0)
 		end
 	)
+
+	T.test(
+		"P9: the Sentinel boss calls Bramble Sprouts below 67%, winds up slams below 34%, and its summons fall with it",
+		function()
+			local h = start(1, { { id = "E1", displayName = "Hollow Sentinel", kind = "hollow_sentinel_boss" } })
+			local boss = get(h, "E1")
+			T.equal(boss.maxHealth, 900)
+			-- A big hit takes it under 67%: the next round opens phase 1 and a Thornling joins.
+			boss.health = 500
+			pass(h, "P1")
+			local opening = h.batches[#h.batches].events
+			local phase = find(opening, "BossPhase")
+			T.truthy(phase and phase.phase == 1 and phase.name == "The Thicket Wakes", "phase 1")
+			local summoned = find(opening, "Summoned")
+			T.truthy(summoned and summoned.sourceId == "E1" and summoned.participantId == "E2", "a Bramble Sprout")
+			local thornling = get(h, "E2")
+			T.equal(thornling.enemyKind, "bramble_sprout")
+			T.equal(thornling.summonerId, "E1")
+			T.truthy(thornling.health > 0 and #thornling.hand > 0, "set up and holding cards")
+			T.truthy(#thornling.actions > 0, "it plans this round")
+			T.equal(#Battle.snapshot(h.battle).participants, 3, "in the snapshot")
+			-- Under 34%: phase 2 puts a Hollow Slam in its hand.
+			boss.health = 250
+			pass(h, "P1")
+			T.equal(boss.bossPhase, 2)
+			local hasSlam = false
+			for _, card in boss.hand do
+				hasSlam = hasSlam or card.spellId == "enemy_hollow_slam"
+			end
+			T.truthy(hasSlam or boss.charging ~= nil, "a slam to wind up")
+			-- When it falls, its Thornling falls with it and the fight is won.
+			boss.health = 1
+			local p1 = get(h, "P1")
+			p1.energy = 5
+			T.equal(castSpell(h, "P1", "ember_cinder_bolt", "E1"), nil)
+			T.equal(h.battle.outcome, "Victory")
+			T.equal(get(h, "E2").health, 0, "the summon fell with it")
+			-- A rematch starts without the summon, from the opening phase.
+			for _, p in h.battle.order do
+				if p.kind == "Player" then
+					h.now += 1
+					Battle.submit(h.battle, p.id, { kind = "Rematch", battleId = "b1" })
+				end
+			end
+			T.equal(Battle.participant(h.battle, "E2"), nil, "summon gone")
+			T.equal(get(h, "E1").bossPhase, nil)
+		end
+	)
 end

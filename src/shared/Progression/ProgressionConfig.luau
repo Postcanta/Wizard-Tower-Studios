@@ -133,6 +133,11 @@ ProgressionConfig.BattleRewards = table.freeze({
 		currency = 12,
 		drops = table.freeze({ { item = "hollow_shard", chance = 0.5, count = 1 } }),
 	}),
+	hollow_sentinel_boss = table.freeze({ -- P9: a boss: about three ordinary fights' worth
+		xp = 120,
+		currency = 40,
+		drops = table.freeze({ { item = "hollow_shard", chance = 1, count = 2 } }),
+	}),
 	thornling_thicket = table.freeze({
 		xp = 40,
 		currency = 15,

@@ -150,51 +150,115 @@ end
 function CombatRules.new(): Battle.Rules
 	local scaling: { [string]: Scaling } = {}
 
-	local function setup(battle: Battle)
-		local playerCount = 0
+	local function playerCount(battle: Battle): number
+		local count = 0
 		for _, p in battle.order do
 			if p.kind == "Player" then
-				playerCount += 1
+				count += 1
 			end
 		end
-		local playerDeck = {}
-		for _, spellId in BattleRules.Player.PrototypeSpells do
-			playerDeck[spellId] = BattleRules.Player.CopiesPerSpell
-		end
+		return count
+	end
 
-		for _, p in battle.order do
-			local kind = if p.kind == "Enemy"
-				then BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id] or BattleRules.Enemy
-				else nil
-			local scale = if kind then BattleRules.enemyActions(playerCount, kind) else 1
-			local loadout = p.loadout
-			local bonusEnergy = if kind then 0 else math.max(0, loadout and loadout.bonusEnergy or 0) -- levels (G26)
-			scaling[p.id] = {
-				handSize = (if kind then kind.HandSize else BattleRules.Player.HandSize) * scale,
-				energyStart = (BattleRules.Energy.Start + bonusEnergy) * scale,
-				energyGain = BattleRules.Energy.PerRound * scale,
-				energyMax = BattleRules.Energy.Max * scale,
-				actions = scale,
-			}
-			if kind then
-				p.maxHealth = BattleRules.enemyHealth(playerCount, kind)
-				local enemyDeck = {}
-				for spellId, copies in kind.Deck do
-					enemyDeck[spellId] = copies * scale
-				end
-				p.deck = Deck.build(battle, enemyDeck)
-				p.loadout = if kind.Power ~= 0 then { bonusPower = kind.Power } else nil
-			else
-				local own = loadout and loadout.deck
-				p.maxHealth = BattleRules.Player.MaxHealth + math.max(0, loadout and loadout.bonusHealth or 0)
-				p.deck = Deck.build(battle, if own and next(own) then own else playerDeck)
+	-- One participant's health, deck and energy for this battle (P9: also for an enemy summoned mid-battle).
+	local function setupOne(battle: Battle, p: Participant, players: number)
+		local kind = if p.kind == "Enemy"
+			then BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id] or BattleRules.Enemy
+			else nil
+		local scale = if kind then BattleRules.enemyActions(players, kind) else 1
+		local loadout = p.loadout
+		local bonusEnergy = if kind then 0 else math.max(0, loadout and loadout.bonusEnergy or 0) -- levels (G26)
+		scaling[p.id] = {
+			handSize = (if kind then kind.HandSize else BattleRules.Player.HandSize) * scale,
+			energyStart = (BattleRules.Energy.Start + bonusEnergy) * scale,
+			energyGain = BattleRules.Energy.PerRound * scale,
+			energyMax = BattleRules.Energy.Max * scale,
+			actions = scale,
+		}
+		if kind then
+			p.maxHealth = BattleRules.enemyHealth(players, kind)
+			local enemyDeck = {}
+			for spellId, copies in kind.Deck do
+				enemyDeck[spellId] = copies * scale
 			end
-			p.health = p.maxHealth
-			p.energy = 0
+			p.deck = Deck.build(battle, enemyDeck)
+			p.loadout = if kind.Power ~= 0 then { bonusPower = kind.Power } else nil
+		else
+			local own = loadout and loadout.deck
+			local playerDeck = {}
+			for _, spellId in BattleRules.Player.PrototypeSpells do
+				playerDeck[spellId] = BattleRules.Player.CopiesPerSpell
+			end
+			p.maxHealth = BattleRules.Player.MaxHealth + math.max(0, loadout and loadout.bonusHealth or 0)
+			p.deck = Deck.build(battle, if own and next(own) then own else playerDeck)
+		end
+		p.health = p.maxHealth
+		p.energy = 0
+	end
+
+	local function setup(battle: Battle)
+		local players = playerCount(battle)
+		for _, p in battle.order do
+			setupOne(battle, p, players)
 		end
 	end
 
+	-- P9: bosses below a phase's health line start it (BattleRules.BossPhase), at the start of a round.
+	local function bossPhases(battle: Battle): { PresentationEvent }
+		local events: { PresentationEvent } = {}
+		local players = playerCount(battle)
+		for _, p in table.clone(battle.order) do
+			local kind = if p.kind == "Enemy" then BattleRules.Enemies[p.enemyKind or ""] else nil
+			local phases = kind and kind.Phases
+			if phases and p.health > 0 then
+				for i = (p.bossPhase or 0) + 1, #phases do
+					local phase = phases[i]
+					if p.health * 100 >= p.maxHealth * phase.below then
+						break
+					end
+					p.bossPhase = i
+					table.insert(events, { kind = "BossPhase", participantId = p.id, phase = i, name = phase.name })
+					local s = scaling[p.id]
+					if phase.energyBonus and s then
+						s.energyGain += phase.energyBonus * s.actions
+						s.energyMax += phase.energyBonus * s.actions
+					end
+					if phase.addCards then
+						for spellId, copies in phase.addCards do
+							for _ = 1, copies * (if s then s.actions else 1) do
+								table.insert(p.deck, { cardId = Battle.newCardId(battle), spellId = spellId })
+							end
+						end
+						Deck.shuffle(battle, p.deck)
+					end
+					if phase.toHand then
+						table.insert(p.hand, { cardId = Battle.newCardId(battle), spellId = phase.toHand })
+					end
+					local summonKind = phase.summon and BattleRules.Enemies[phase.summon]
+					if summonKind and phase.summon then
+						local count = (phase.summonPerPlayer or 1) * players
+						for n = 1, count do
+							local name = if count > 1 then `{summonKind.DisplayName} {n}` else summonKind.DisplayName
+							local q = Battle.summon(battle, p, phase.summon, name)
+							if q then
+								setupOne(battle, q, players)
+								table.insert(events, {
+									kind = "Summoned",
+									participantId = q.id,
+									sourceId = p.id,
+									enemyKind = phase.summon,
+								})
+							end
+						end
+					end
+				end
+			end
+		end
+		return events
+	end
+
 	local function startRound(battle: Battle): { PresentationEvent }
+		local events = bossPhases(battle) -- P9: before energy and draws, so a summon gets its first hand now
 		for _, p in battle.order do
 			local s = scaling[p.id]
 			if p.health > 0 and s then
@@ -203,7 +267,7 @@ function CombatRules.new(): Battle.Rules
 				Deck.drawTo(battle, p, s.handSize)
 			end
 		end
-		return {} -- draws are private; snapshots and hands carry the new state
+		return events -- draws are private; snapshots and hands carry the new state
 	end
 
 	local function checkCast(battle: Battle, caster: Participant, intent: CastIntent): CombatTypes.RejectReason?

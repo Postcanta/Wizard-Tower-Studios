@@ -119,6 +119,21 @@ BattleRules.ShieldCap = 300
 BattleRules.MaxBurnsPerTarget = 3 -- per caster (G25)
 BattleRules.MaxPlayers = 2
 
+-- P9: a boss phase. It starts at the start of the first round the boss is below `below` percent of its health (phases
+-- go in order; a big hit can start two at once). `summon`: an enemy kind it calls in, `summonPerPlayer` of them per
+-- player (only while there are free enemy slots; they fall with the boss). `energyBonus`: more energy each round (times
+-- its actions). `addCards`: copies shuffled into its deck (times its actions). `toHand`: one of that spell straight
+-- into its hand, so the phase shows at once.
+export type BossPhase = {
+	below: number,
+	name: string,
+	summon: string?,
+	summonPerPlayer: number?,
+	energyBonus: number?,
+	addCards: { [string]: number }?,
+	toHand: string?,
+}
+
 export type EnemyKind = {
 	Id: string,
 	DisplayName: string,
@@ -132,6 +147,7 @@ export type EnemyKind = {
 	Power: number, -- percent added to (negative: taken off) the damage of its spells
 	Model: string, -- AssetRegistry key of its figure in the arena
 	SchoolDamage: { [string]: number }?, -- G29: school -> percent more (negative: less) damage it takes from that school
+	Phases: { BossPhase }?, -- P9: bosses only
 }
 
 export type Encounter = {
@@ -184,9 +200,57 @@ local THORNLING: EnemyKind = table.freeze({
 	SchoolDamage = table.freeze({ Ember = 10 }), -- G29: brambles burn
 } :: EnemyKind)
 
+-- P9: what the Sentinel boss calls in: small thornlings, weaker than a pack's (a boss's helpers, not a second fight).
+local BRAMBLE_SPROUT: EnemyKind = table.freeze({
+	Id = "bramble_sprout",
+	DisplayName = "Bramble Sprout",
+	BaseHealth = 180,
+	HealthPerExtraPlayer = 0,
+	HandSize = 2,
+	Deck = table.freeze({ enemy_cinder_bolt = 2 }),
+	ScalesWithPlayers = false,
+	Power = -50,
+	Model = "Thornling",
+	SchoolDamage = table.freeze({ Ember = 10 }),
+} :: EnemyKind)
+
+-- P9: the Hollow Sentinel as a boss (its own start point; the plain Sentinel stays the first fight). Three phases:
+-- standard attacks and shields; then it calls Bramble Sprouts; then it winds up Hollow Slams, which a
+-- shield, healing, a taunt, an interrupt or a freeze can answer (all telegraphed a round ahead).
+local SENTINEL_BOSS: EnemyKind = table.freeze({
+	Id = "hollow_sentinel_boss",
+	DisplayName = "Hollow Sentinel",
+	BaseHealth = 900,
+	HealthPerExtraPlayer = 300,
+	HandSize = 4,
+	Deck = table.freeze({
+		enemy_cinder_bolt = 2,
+		enemy_static_strike = 3,
+		enemy_frost_lance = 2,
+		enemy_crystal_barrier = 2,
+		enemy_hollow_curse = 2,
+	}),
+	ScalesWithPlayers = true,
+	Power = 0,
+	Model = "HollowSentinel",
+	SchoolDamage = table.freeze({ Glacier = 10, Tempest = 10 }),
+	Phases = table.freeze({
+		table.freeze({ below = 67, name = "The Thicket Wakes", summon = "bramble_sprout", summonPerPlayer = 1 }),
+		table.freeze({
+			below = 34,
+			name = "Hollow Fury",
+			energyBonus = 1,
+			addCards = table.freeze({ enemy_hollow_slam = 1 }),
+			toHand = "enemy_hollow_slam",
+		}),
+	}),
+} :: EnemyKind)
+
 BattleRules.Enemies = table.freeze({
 	hollow_sentinel = BattleRules.Enemy,
 	thornling = THORNLING,
+	hollow_sentinel_boss = SENTINEL_BOSS, -- P9
+	bramble_sprout = BRAMBLE_SPROUT, -- P9: only summoned
 } :: { [string]: EnemyKind })
 
 BattleRules.MaxEnemies = 3 -- enemy slots in the arena (ArenaLayout)
@@ -197,6 +261,11 @@ BattleRules.Encounters = table.freeze({
 		Id = "hollow_sentinel",
 		DisplayName = "Hollow Sentinel",
 		Enemies = table.freeze({ "hollow_sentinel" }),
+	}),
+	hollow_sentinel_boss = table.freeze({ -- P9: the Hollow Altar, past the Sentinel Stone
+		Id = "hollow_sentinel_boss",
+		DisplayName = "Hollow Sentinel (Boss)",
+		Enemies = table.freeze({ "hollow_sentinel_boss" }),
 	}),
 	thornling_thicket = table.freeze({
 		Id = "thornling_thicket",

@@ -360,6 +360,10 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} energy is already full`
 		end
 		return `{who} gained {e.amount} energy`
+	elseif e.kind == "BossPhase" then
+		return `{nameOf(state, e.participantId)}: {e.name}!` -- P9
+	elseif e.kind == "Summoned" then
+		return `{nameOf(state, e.sourceId)} calls {nameOf(state, e.participantId)} to its side` -- P9
 	elseif e.kind == "ChargeStarted" then
 		-- P9
 		return `{nameOf(state, e.casterId)} winds up {spellName(e.spellId)} at {targetName(state, e.targetId)}`
