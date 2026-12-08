@@ -15,6 +15,8 @@
 -- Disconnected players can't be attacked: enemies pick only connected players, spells aimed at them find another
 --   target, and their burns pause until they return. If no connected player is left standing, it's a Defeat.
 
+local ReactionConfig = require("./ReactionConfig")
+
 local BattleRules = {}
 
 BattleRules.Player = table.freeze({
@@ -75,12 +77,23 @@ BattleRules.Energy = table.freeze({
 --   Vitality (P5, Verdant's resource): see BattleRules.Vitality. Regeneration doesn't give charges (only spell heals),
 --     so a heal that lands on full health gives nothing. An empowered spell adds empower x charges percent to its
 --     damage (like a boost) and to its heals.
+--   Cooperative reactions (P7, ReactionConfig): each needs two players: one player's spell meets what another player's spell of the other school left (a player's own burns
+--     and shields never count), goes off on one hit or heal, and its own damage or shield never sets off another.
+--     Only player spells set off Stormguard and Living Bastion.
+--     Overcharge: a Tempest spell's direct hit on a target takes one turn off each burn another caster put on it
+--       (ending those on their last turn) and deals ReactionConfig percent of those ticks at once, like Thermal
+--       Shatter's burst.
+--     Stormguard: a damaging Tempest spell from a player whose shield came from someone else's Glacier spell gets
+--       ReactionConfig percent added to its damage modifier (the shield isn't spent). A shield remembers the school
+--       and caster of the last spell that added to it, and forgets them when it breaks.
+--     Living Bastion: a Verdant heal on a target whose shield came from someone else's Glacier spell adds
+--       ReactionConfig percent of the heal (before the health cap) to that shield, up to ShieldCap.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark and any
 -- afflicted bonus, then the target's school strength.
 BattleRules.FreezeResistRounds = 1
 BattleRules.ReflectPercent = 50 -- G38
-BattleRules.ThermalShatterPercent = 125 -- G40
+BattleRules.ThermalShatterPercent = ReactionConfig.ById.ThermalShatter.percent -- G40 (125)
 -- P5: Verdant charges. A Verdant spell's healing gives one charge per HealPerCharge it actually restores (overhealing
 -- gives none), up to Max. Spells with `empower` spend them all.
 BattleRules.Vitality = table.freeze({ Max = 3, HealPerCharge = 60 })

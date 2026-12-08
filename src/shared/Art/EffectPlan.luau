@@ -355,6 +355,16 @@ EffectPlan.Auras = table.freeze({
 	Bond = "Bond", -- P5
 } :: { [string]: string })
 
+-- G40, P7: how each reaction (ReactionConfig) shows on its target: a StatusVisuals one-off look and its color. Their
+-- own art for Overcharge, Stormguard and Living Bastion is a P8 item; until then they reuse existing looks.
+EffectPlan.ReactionLooks = table.freeze({
+	ThermalShatter = { status = "Shatter", color = "Glacier" },
+	Overcharge = { status = "Energy", color = "Tempest" },
+	Stormguard = { status = "Energy", color = "Glacier" },
+	LivingBastion = { status = "Regen", color = "Glacier" },
+} :: { [string]: { status: string, color: string } })
+local ReactionLooks = EffectPlan.ReactionLooks
+
 function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?
 	local key = EffectPlan.Auras[status.kind]
 	if key and (status.kind == "Freeze" or status.kind == "Taunt" or status.amount > 0) then
@@ -609,16 +619,17 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.ReviveSeconds
-		elseif event.kind == "Reaction" and event.reaction == "ThermalShatter" then
-			-- G40: the flames freeze and burst into ice, embers and steam; its damage (the next event) lands with it.
+		elseif event.kind == "Reaction" and ReactionLooks[event.reaction] then
+			-- G40, P7: the reaction's look on the target; its damage or shield (the next event) lands with it.
+			local look = ReactionLooks[event.reaction]
 			add({
 				at = t,
 				effect = "Status",
 				toId = event.targetId,
-				color = "Glacier",
+				color = look.color,
 				scale = 1,
 				duration = T.StatusSeconds,
-				status = "Shatter",
+				status = look.status,
 			})
 			landed = t
 			t += T.ShatterSeconds
