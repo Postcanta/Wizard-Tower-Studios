@@ -452,6 +452,7 @@ the place. The game's Studio place is **Wizards**.
   - **G41 (merged 5da6cee, Wizards v56):** new regeneration effect and Kindled Heart (Ember, 2 energy: an ally heals 80 at the end of each round for 3 rounds). Raised from 60 (too weak in the sim). Swapped for Stoke: solo Ember vs Sentinel 80% -> 85% at level 10; Ember + Ember lower from losing Stoke.
   - **G42 parked until P9** (players always act before enemies, so initiative has nothing to change yet).
   - **G43 (merged c682942, Wizards v57):** new interrupt effect and Thunderclap (Tempest, 3 energy: 40-50, the enemy's next spell this round fizzles). Freezes and interrupts share one rest so an enemy can't be kept from acting. Raised from 2 energy (too strong); solo Tempest vs Sentinel 84% -> 92% at level 10, revisit in P9.
+  - **G44 (merged f783b74, Wizards v58):** new revive effect, fallen-ally targeting and Phoenix Rite (Ember, 4 energy: a fallen teammate back with 30% health, once per ally per battle). Lifts Ember + Ember 91% -> 96% at level 10; solo unchanged. All buildable P2 effects are done; G34 and G42 wait for P9.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
