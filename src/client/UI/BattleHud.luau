@@ -12,6 +12,8 @@ type View = any -- BattleState.View (kept loose to avoid a require cycle through
 
 export type Handlers = {
 	onCard: (cardId: string) -> (),
+	onHover: ((cardId: string?) -> ())?, -- P8a: desktop: the mouse entered (id) or left (nil) a card
+	onHold: ((cardId: string?) -> ())?, -- P8a: a card was held down (id) or let go (nil)
 	onTarget: (participantId: string) -> (),
 	onPass: () -> (),
 	onRematch: () -> (),
@@ -27,6 +29,8 @@ type CardUi = {
 	text: TextLabel,
 	stripe: Frame,
 	stroke: UIStroke,
+	press: {}?, -- P8a: the current press, until it ends
+	held: boolean, -- P8a: that press became a hold: its tap doesn't select
 }
 
 export type Hud = {
@@ -36,6 +40,10 @@ export type Hud = {
 	topBar: TextLabel,
 	hint: TextLabel,
 	log: TextLabel,
+	inspect: Frame, -- P8a: card details panel
+	inspectTitle: TextLabel,
+	inspectHeader: TextLabel,
+	inspectBody: TextLabel,
 	pass: TextButton,
 	banner: Frame,
 	bannerText: TextLabel,
@@ -52,6 +60,8 @@ export type Hud = {
 }
 
 local BattleHud = {}
+
+BattleHud.HoldSeconds = 0.35 -- P8a: a press this long inspects a card instead of choosing it
 
 -- The player's "reduce motion" setting (U22): when on, no timer pulse and no card shake.
 local function motionAllowed(): boolean
@@ -212,15 +222,68 @@ local function makeCard(hud: Hud, index: number): CardUi
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextSize = 12, -- card detail text, shown on bigger screens only
 	})
+	local ui: CardUi
 	button.Activated:Connect(function()
+		if ui.held then -- P8a: a hold only inspects
+			ui.held = false
+			return
+		end
 		local id = hud.cardIds[index]
 		if id then
 			hud.handlers.onCard(id)
 		end
 	end)
+	-- P8a: touch: press and hold shows the card's details until let go (a mouse has hover).
+	button.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local press = {}
+		ui.press, ui.held = press, false
+		task.delay(BattleHud.HoldSeconds, function()
+			local onHold, id = hud.handlers.onHold, hud.cardIds[index]
+			if ui.press == press and onHold and id then
+				ui.held = true
+				onHold(id)
+			end
+		end)
+	end)
+	button.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		ui.press = nil
+		local onHold = hud.handlers.onHold
+		if ui.held and onHold then
+			onHold(nil)
+		end
+	end)
+	-- P8a: desktop hover shows the card's details; touch uses the selection instead.
+	button.MouseEnter:Connect(function()
+		local onHover = hud.handlers.onHover
+		if onHover and hud.cardIds[index] then
+			onHover(hud.cardIds[index])
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		local onHover = hud.handlers.onHover
+		if onHover then
+			onHover(nil)
+		end
+	end)
 	button.Name = `Card{index}`
 	name.Name, cost.Name, text.Name, stripe.Name = "Name", "Cost", "Description", "Stripe"
-	return { button = button, name = name, cost = cost, text = text, stripe = stripe, stroke = stroke }
+	ui = {
+		button = button,
+		name = name,
+		cost = cost,
+		text = text,
+		stripe = stripe,
+		stroke = stroke,
+		press = nil,
+		held = false,
+	}
+	return ui
 end
 
 function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
@@ -255,6 +318,16 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 			TextSize = 14,
 			TextStrokeTransparency = 0.4,
 		}),
+		inspect = make("Frame", {
+			Parent = root,
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = 0.08,
+			Visible = false,
+			ZIndex = 4,
+		}, { corner(10) }),
+		inspectTitle = nil :: any,
+		inspectHeader = nil :: any,
+		inspectBody = nil :: any,
 		pass = make("TextButton", {
 			Parent = root,
 			Text = "PASS",
@@ -328,6 +401,49 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		ZIndex = 6,
 	}, { corner(10) })
 
+	-- P8a: the details panel: name, "School · cost · targets", then one line per effect and team-up.
+	make("UIPadding", {
+		Parent = hud.inspect,
+		PaddingLeft = UDim.new(0, 10),
+		PaddingRight = UDim.new(0, 10),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+	})
+	hud.inspectTitle = label({
+		Parent = hud.inspect,
+		Size = UDim2.new(1, 0, 0, 20),
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		TextColor3 = color("Gold"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 5,
+	})
+	hud.inspectHeader = label({
+		Parent = hud.inspect,
+		Position = UDim2.fromOffset(0, 20),
+		Size = UDim2.new(1, 0, 0, 18),
+		TextSize = 14,
+		TextColor3 = color("Mist"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 5,
+	})
+	hud.inspectBody = label({
+		Parent = hud.inspect,
+		Position = UDim2.fromOffset(0, 40),
+		Size = UDim2.new(1, 0, 1, -40),
+		TextColor3 = color("Parchment"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextScaled = true,
+		ZIndex = 5,
+	})
+	make(
+		"UITextSizeConstraint",
+		{ Parent = hud.inspectBody, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 15 }
+	)
+	hud.inspect.Name, hud.inspectTitle.Name = "Inspect", "InspectTitle"
+	hud.inspectHeader.Name, hud.inspectBody.Name = "InspectHeader", "InspectBody"
 	hud.bannerText.Name, hud.rematch.Name = "BannerText", "RematchButton"
 	hud.leave.Name = "LeaveButton"
 
@@ -362,6 +478,7 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 
 	place(hud.topBar, layout.topBar)
 	place(hud.hint, layout.hint)
+	place(hud.inspect, layout.inspect)
 	place(hud.pass, layout.pass)
 	local view = layout.battleView
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
@@ -519,6 +636,22 @@ function BattleHud.render(hud: Hud, view: View)
 					UDim2.fromOffset(rect.x + shakeX, rect.y - (if card and card.selected then 12 else 0))
 			end
 		end
+	end
+
+	-- P8a: card details.
+	local inspect = view.inspect
+	-- Phones: only while held, since there it covers the rows and figures a selected card needs as targets.
+	hud.inspect.Visible = inspect ~= nil and view.banner == nil and (view.inspectHeld or not hud.compact)
+	if inspect then
+		local school = Palette.Schools[inspect.school]
+		hud.inspectTitle.Text = inspect.title
+		hud.inspectTitle.TextColor3 = color(if school then school.glow else "Gold")
+		hud.inspectHeader.Text = inspect.header
+		local body = table.clone(inspect.lines)
+		for _, line in inspect.teamUps do
+			table.insert(body, line)
+		end
+		hud.inspectBody.Text = table.concat(body, "\n")
 	end
 
 	hud.pass.Active = view.passEnabled

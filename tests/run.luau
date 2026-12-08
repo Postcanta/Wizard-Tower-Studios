@@ -10,6 +10,7 @@ GameShim.build()
 require("./CombatValidation.spec")(TestKit)
 require("./CombatFixtures.spec")(TestKit)
 require("./SpellConfig.spec")(TestKit)
+require("./SpellDetails.spec")(TestKit) -- P8a
 require("./SchoolConfig.spec")(TestKit)
 require("./Art.spec")(TestKit)
 require("./HudLayout.spec")(TestKit)

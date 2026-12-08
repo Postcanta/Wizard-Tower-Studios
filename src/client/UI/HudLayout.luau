@@ -22,6 +22,9 @@ export type Layout = {
 	enemyRows: { Rect },
 	battleView: Rect, -- open area where the 3D arena shows; nothing else is drawn here
 	hint: Rect,
+	-- P8a: the card details panel. Bigger screens: above the hint between the side panels. Phones: everything above
+	-- the hand, shown only while a card is held down (it covers the targets).
+	inspect: Rect,
 	hand: Rect,
 	cards: { Rect },
 	pass: Rect,
@@ -42,6 +45,8 @@ HudLayout.Rules = table.freeze({
 	MinBattleViewShare = 0.3, -- battle view must be at least this share of the safe-area height (below the Roblox top bar)
 	CompactHeight = 500, -- below this screen height: phone layout
 	MinTextSize = 14,
+	InspectMaxWidth = 460, -- P8a
+	InspectHeight = 168, -- P8a: title, header and up to seven 14 px lines
 })
 
 local function rect(x: number, y: number, w: number, h: number): Rect
@@ -123,6 +128,16 @@ function HudLayout.compute(
 	local viewTop = top + topBarH + gap
 	local battleView = rect(left, viewTop, usableW, hint.y - gap - viewTop)
 
+	-- P8a: card details, over the lower battle view and never above the top bar (phones: all of it above the hand).
+	local inspect
+	if compact then
+		inspect = rect(left, top, usableW, hand.y - gap - top)
+	else
+		local inspectW = math.min(hint.w, rules.InspectMaxWidth)
+		local inspectH = math.min(rules.InspectHeight, hint.y - gap - viewTop)
+		inspect = rect(hint.x + (hint.w - inspectW) / 2, hint.y - gap - inspectH, inspectW, inspectH)
+	end
+
 	return {
 		topBar = topBar,
 		party = party,
@@ -131,6 +146,7 @@ function HudLayout.compute(
 		enemyRows = enemyRows,
 		battleView = battleView,
 		hint = hint,
+		inspect = inspect,
 		hand = hand,
 		cards = cards,
 		pass = pass,

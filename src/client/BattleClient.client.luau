@@ -37,6 +37,12 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	onCard = function(cardId)
 		send(BattleState.tapCard(state, cardId, now()))
 	end,
+	onHover = function(cardId) -- P8a
+		BattleState.hoverCard(state, cardId)
+	end,
+	onHold = function(cardId) -- P8a
+		BattleState.holdCard(state, cardId)
+	end,
 	onTarget = function(participantId)
 		send(BattleState.tapTarget(state, participantId))
 	end,

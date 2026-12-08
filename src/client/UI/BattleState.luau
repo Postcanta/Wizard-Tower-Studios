@@ -14,6 +14,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local SpellDetails = require("@game/ReplicatedStorage/Shared/Spells/SpellDetails")
 local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
@@ -38,6 +39,8 @@ export type State = {
 	hand: PrivateHandSnapshot?,
 	myId: string?,
 	selectedCardId: string?,
+	hoverCardId: string?, -- P8a: desktop: the card under the mouse (its details show)
+	holdCardId: string?, -- P8a: the card held down by touch (phones show details only this way)
 	submitted: boolean, -- request sent this round, waiting for the server
 	rematchRequested: boolean,
 	leaving: boolean, -- Leave sent: waiting for the server to close the battle for us
@@ -110,6 +113,9 @@ export type View = {
 	passEnabled: boolean,
 	hint: string,
 	log: { string },
+	-- P8a: details of the card being inspected: the hovered card (desktop), else the selected one (taps)
+	inspect: SpellDetails.Details?,
+	inspectHeld: boolean, -- P8a: it is the held card (phones show the panel only then)
 	banner: { outcome: CombatTypes.Outcome, rematchText: string, rematchEnabled: boolean, leaveEnabled: boolean }?,
 }
 
@@ -142,6 +148,8 @@ function BattleState.new(): State
 		hand = nil,
 		myId = nil,
 		selectedCardId = nil,
+		hoverCardId = nil,
+		holdCardId = nil,
 		submitted = false,
 		rematchRequested = false,
 		leaving = false,
@@ -744,6 +752,8 @@ end
 
 -- Tap a card: select it, deselect it, or (for all-enemy spells) cast it on a second tap.
 function BattleState.tapCard(state: State, cardId: string, now: number): ClientRequest?
+	-- P8a: a tap means the selection decides what's inspected (touch screens can leave a stale hover behind).
+	state.hoverCardId = nil
 	if not BattleState.canAct(state) then
 		return nil
 	end
@@ -774,6 +784,16 @@ function BattleState.tapCard(state: State, cardId: string, now: number): ClientR
 	end
 	state.selectedCardId = nil -- second tap on a single-target card: deselect
 	return nil
+end
+
+-- P8a: the mouse is over a card (nil: over none). Only changes what the details panel shows.
+function BattleState.hoverCard(state: State, cardId: string?)
+	state.hoverCardId = cardId
+end
+
+-- P8a: a card is held down (nil: let go). Only changes what the details panel shows.
+function BattleState.holdCard(state: State, cardId: string?)
+	state.holdCardId = cardId
 end
 
 function BattleState.tapTarget(state: State, participantId: string): ClientRequest?
@@ -964,6 +984,8 @@ function BattleState.view(state: State, now: number): View
 		passEnabled = BattleState.canAct(state),
 		hint = "",
 		log = table.clone(state.log),
+		inspect = nil,
+		inspectHeld = false,
 		banner = nil,
 	}
 	if not snapshot then
@@ -1008,6 +1030,24 @@ function BattleState.view(state: State, now: number): View
 				selected = card.cardId == state.selectedCardId,
 				shaking = card.cardId == state.shakeCardId and now < state.shakeUntil,
 			})
+		end
+	end
+
+	-- P8a: card inspection: the held card, else the hovered one (so a desktop player can read before choosing), else
+	-- the selected one.
+	if hand and hand.battleId == snapshot.battleId and snapshot.phase ~= "Finished" then
+		local shown: string? = nil
+		for _, id in { state.holdCardId, state.hoverCardId, state.selectedCardId } do
+			for _, card in hand.cards do
+				if not shown and card.cardId == id then
+					shown = card.spellId
+					view.inspectHeld = id == state.holdCardId
+				end
+			end
+		end
+		local spell = if shown then SpellConfig.get(shown) else nil
+		if spell then
+			view.inspect = SpellDetails.describe(spell, { initiative = snapshot.initiative == true })
 		end
 	end
 
