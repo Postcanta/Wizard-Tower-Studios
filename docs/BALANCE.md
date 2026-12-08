@@ -540,3 +540,10 @@ barrier now goes up before their hits. Glacier, which is mostly quick, barely mo
 Both trade away part of the design ("defensive spells faster than powerful summons", for both sides). The intended
 answer is the other way round: keep the rules, and when initiative goes live, retune enemies to win back the ~6
 points and let Zephyr's Haste/Delay restore burst for parties that plan for it. The main matrix (off) is unchanged.
+
+Decision (user, 2026-12-08): keep these rules; retune enemies when initiative goes live. First measurement for that
+retune (every enemy's health scaled, initiative on vs player-first at full health): 94% health -> -0.3 average,
+90% -> +4.3, 86% -> +7.3. A flat cut evens the average but not the spread: at 94% solos gain (Glacier L1 +21,
+Colossus Glacier +7) while burst pairs still lose (Tempest pairs -15 to -19 on the Sentinel boss, -11 on the
+Colossus). The go-live retune therefore needs per-enemy work (likely bosses' barrier counts and health per extra
+player) rather than one number, and Zephyr's Haste is the intended help for burst pairs.
