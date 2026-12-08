@@ -111,7 +111,7 @@ The plan's A30 (verify runes) is **A32** here, because A30 was already the arena
 | G38 | Reflect with Mirror Ice (Glacier, 2 energy: 100 shield on an ally; half of each spell hit goes back, up to 120) | G | Merged (8028a69, Wizards v53) |
 | G39 | Energy generation with Storm Charge (Tempest, 1 energy: you or an ally gains 3 energy now, up to the max) | G | Merged (4189ca3, Wizards v54) |
 | G40 | Cross-school reaction: Thermal Shatter (a Glacier hit on a burning target ends its burns and deals 125% of what was left at once) | G | Merged (a43f91b, Wizards v55) |
-| G41 | Regeneration with Kindled Heart (Ember, 2 energy: an ally heals 80 at the end of each round for 3 rounds) | G | Done (branch g/G41-regen) |
+| G41 | Regeneration with Kindled Heart (Ember, 2 energy: an ally heals 80 at the end of each round for 3 rounds) | G | Merged (5da6cee, Wizards v56) |
 | G42-G44 | initiative, evasion/interrupt/redirect, resurrection; each with its first spell | G | Planned |
 | P3 | Eight spells per school (Ember +2, Glacier +3, Tempest +4; provisional names in the plan) | G | Planned |
 | T33/G46 | School framework: extend the school registry (config-driven schools) | T, G | Planned |
