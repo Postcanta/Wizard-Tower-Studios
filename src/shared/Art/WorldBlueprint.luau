@@ -583,6 +583,17 @@ local SCHOOL_HALLS: { SchoolHall } = {
 		floor = "Slate",
 		floorMaterial = "Slate",
 	},
+	-- P5: Verdant, in the last free diagonal.
+	{
+		school = "Verdant",
+		name = "Verdant Hall",
+		center = v(50, 0, 50),
+		yaw = 45,
+		wall = "LeafLight",
+		wallMaterial = "WoodPlanks",
+		floor = "Bark",
+		floorMaterial = "WoodPlanks",
+	},
 }
 
 -- A point in a hall's own frame (x across, y up, z back; the door is at -Z) in world studs.
@@ -889,7 +900,7 @@ local function terrain(): { TerrainFill }
 		{ 245, 0 },
 		{ 205, 50 },
 		{ 140, 74 },
-		{ 85, 70 },
+		{ 110, 110 }, -- moved off Verdant Hall (P5)
 		{ 0, 140 },
 		{ -60, 95 },
 		{ -105, 35 },
@@ -1105,7 +1116,6 @@ local function artSpots(): { ArtSpot }
 	for _, h in SCHOOL_HALLS do
 		local area = `{h.school}Hall`
 		local signature = signatures[h.school]
-		local at = signature.at
 		table.insert(spots, {
 			art = "LibraryRoof",
 			area = area,
@@ -1113,19 +1123,23 @@ local function artSpots(): { ArtSpot }
 			rotationY = h.yaw,
 			scale = 0.9,
 		})
-		table.insert(spots, {
-			art = signature.art,
-			area = area,
-			position = WorldBlueprint.hallPoint(h, at[1], at[2], at[3]),
-			rotationY = h.yaw,
-		})
-		for i, x in { -5, 5 } do
+		-- P5: a hall without generated art yet (Verdant) gets only the roof.
+		if signature then
+			local at = signature.at
 			table.insert(spots, {
-				art = signature.door,
+				art = signature.art,
 				area = area,
-				position = WorldBlueprint.hallPoint(h, x, signature.doorY, -half - 2.5),
-				rotationY = h.yaw + i * 90,
+				position = WorldBlueprint.hallPoint(h, at[1], at[2], at[3]),
+				rotationY = h.yaw,
 			})
+			for i, x in { -5, 5 } do
+				table.insert(spots, {
+					art = signature.door,
+					area = area,
+					position = WorldBlueprint.hallPoint(h, x, signature.doorY, -half - 2.5),
+					rotationY = h.yaw + i * 90,
+				})
+			end
 		end
 	end
 	return spots

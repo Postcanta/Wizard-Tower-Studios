@@ -1,6 +1,7 @@
 --!strict
 -- P4 (T33/G46): every school in the registry has everything a school needs, so adding one is a data change.
 local AssetRegistry = require("../src/shared/Art/AssetRegistry")
+local BattleRules = require("../src/shared/Spells/BattleRules")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
 local Palette = require("../src/shared/Art/Palette")
 local ProgressionConfig = require("../src/shared/Progression/ProgressionConfig")
@@ -50,7 +51,12 @@ return function(T)
 			T.truthy(sound and sound.kind == "Sound", `{id} cast sound {school.sound}`)
 			local template = AssetRegistry.get(school.attack.template)
 			T.truthy(template and template.kind == "VfxTemplate", `{id} attack template {school.attack.template}`)
-			T.truthy(school.resource == nil, `{id}: a school resource needs a battle rule first`)
+			-- A school resource needs its own battle rule (P5: Vitality is the only one so far).
+			T.truthy(
+				school.resource == nil
+					or (school.resource.id == "Vitality" and BattleRules.Vitality.Max == school.resource.max),
+				`{id}: resource {school.resource and school.resource.id} has a rule`
+			)
 
 			-- Its own spells: at least one, each with an unlock.
 			local own = 0

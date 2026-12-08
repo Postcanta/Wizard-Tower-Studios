@@ -347,6 +347,34 @@ function StatusVisuals.aura(kind: string, ground: Vector3, height: number): Mode
 		TweenService:Create(l, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
 			Brightness = 1.6,
 		}):Play()
+	elseif kind == "Bond" then
+		-- P5 Life Bond: a ring of emerald vine leaves slowly circles the ally's waist, with a soft green light.
+		local count = 6
+		local center = ground + Vector3.new(0, height * 0.55, 0)
+		local spin = Instance.new("NumberValue")
+		spin.Parent = model
+		local leaves = {}
+		for i = 1, count do
+			local leaf = newPart(model, `Leaf{i}`, if i % 2 == 0 then "Verdant" else "VerdantGlow")
+			leaf.Size = Vector3.new(0.12, 0.35, 0.6) * f
+			leaf.Transparency = 0.2
+			table.insert(leaves, { part = leaf, angle = (i / count) * math.pi * 2 })
+		end
+		local function place()
+			for _, entry in leaves do
+				local a = entry.angle + spin.Value
+				local at = center + Vector3.new(math.cos(a), 0, math.sin(a)) * 1.3 * f
+				entry.part.CFrame = CFrame.lookAt(at, center) * CFrame.Angles(0, math.rad(90), 0)
+			end
+		end
+		place()
+		spin.Changed:Connect(place)
+		TweenService:Create(
+			spin,
+			TweenInfo.new(5, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+			{ Value = math.pi * 2 }
+		):Play()
+		light(holder, "Verdant", 0.7, 7 * f)
 	else
 		model:Destroy()
 		return nil
@@ -695,6 +723,35 @@ function StatusVisuals.burst(
 			end
 		end)
 		local l = light(holder, "EmberGlow", 2.5, 10 * f)
+		tween(l, seconds, { Brightness = 0 })
+	elseif kind == "Bond" or kind == "Vitality" then
+		-- P5. Bond placed: vines spiral up around the ally and close in. Bond sharing (pulse): a green flash.
+		-- Vitality gained: leaves drift up from the dais into a bright glow; spent (pulse): the glow bursts outward.
+		local color = if kind == "Bond" then "Verdant" else "VerdantGlow"
+		if pulse then
+			local flash = newPart(model, "Flash", color)
+			flash.Shape = Enum.PartType.Ball
+			flash.Transparency = 0.3
+			flash.Size = Vector3.new(0.6, 0.6, 0.6) * f
+			flash.CFrame = CFrame.new(ground + Vector3.new(0, height * 0.7, 0))
+			tween(flash, seconds * 0.6, { Size = Vector3.new(3, 3, 3) * f, Transparency = 1 })
+		else
+			local base = newPart(model, "Base", color)
+			base.Transparency = 1
+			base.Size = Vector3.new(2.4 * f, 0.1, 2.4 * f)
+			base.CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0))
+			emitter(base, {
+				from = "Verdant",
+				to = "VerdantGlow",
+				rate = 0,
+				life = NumberRange.new(0.6, 1),
+				speed = NumberRange.new(2, 3.5),
+				size = 0.3,
+				spread = 15,
+				shape = Enum.ParticleEmitterShape.Disc,
+			}):Emit(if kind == "Bond" then 14 else 10)
+		end
+		local l = light(holder, color, 2.5, 10 * f)
 		tween(l, seconds, { Brightness = 0 })
 	elseif kind == "Interrupt" then
 		-- G43 Thunderclap. Placed: violet sparks circle the enemy's head (grey and brief when it shrugs the stun off).

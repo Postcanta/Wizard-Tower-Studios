@@ -33,6 +33,8 @@ type Outcome = CombatTypes.Outcome
 export type Card = { cardId: string, spellId: string }
 export type Burn = { damagePerTurn: number, turnsLeft: number, casterId: string? } -- casterId: for the per-caster limit (G25)
 export type Regen = { healPerTurn: number, turnsLeft: number } -- G41
+-- P5: Life Bond: `percent` of the spell damage this participant takes goes to `casterId` instead, through `untilRound`.
+export type Bond = { casterId: string, percent: number, untilRound: number }
 
 -- Server-side participant state. Only Battle.snapshot / Battle.privateHand decide what leaves the server.
 export type Participant = {
@@ -57,6 +59,8 @@ export type Participant = {
 	tauntRound: number?, -- G37: the last round its taunt holds (enemies' single-target attacks must hit it); nil: none
 	reflect: number, -- G38: damage it can still send back (BattleRules.ReflectPercent of each spell hit); 0: none
 	regen: Regen?, -- G41: healing at the end of each round (one at a time); nil: none
+	bond: Bond?, -- P5: Life Bond on it (one at a time); nil: none
+	vitality: number, -- P5: Verdant charges (BattleRules.Vitality), 0 to Max
 	-- G43: the round an interrupt cost it an action (counts with freezes for the rest rule), and the round it was used.
 	interruptRound: number?,
 	interruptShown: number?,
@@ -132,6 +136,7 @@ export type Battle = {
 	phase: Phase,
 	round: number,
 	deadline: number?,
+	shownUntil: number?, -- P5: when clients finish showing everything sent so far (U23); the next timer starts after it
 	outcome: Outcome?,
 	seq: number,
 	order: { Participant }, -- players by slot, then enemies by slot
@@ -179,6 +184,7 @@ local function newParticipant(
 		weakness = 0,
 		mark = 0,
 		reflect = 0,
+		vitality = 0,
 		deck = {},
 		hand = {},
 		discard = {},
@@ -328,6 +334,15 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		if p.reflect > 0 then
 			table.insert(statuses, { kind = "Reflect", amount = p.reflect }) -- G38
 		end
+		if p.bond and p.bond.untilRound >= battle.round then
+			table.insert(
+				statuses,
+				{ kind = "Bond", amount = p.bond.percent, turnsLeft = p.bond.untilRound - battle.round + 1 }
+			) -- P5
+		end
+		if p.vitality > 0 then
+			table.insert(statuses, { kind = "Vitality", amount = p.vitality }) -- P5
+		end
 		if p.regen then
 			table.insert(statuses, { kind = "Regen", amount = p.regen.healPerTurn, turnsLeft = p.regen.turnsLeft }) -- G41
 		end
@@ -466,7 +481,11 @@ local function startPlanning(battle: Battle, shownBefore: number?)
 	local events: { PresentationEvent } = { phaseChanged :: PresentationEvent }
 	append(events, battle.rules.startRound(battle))
 	-- The timer starts once clients have shown the last round and this round's start (burns, U23).
-	battle.deadline = battle.clock() + (shownBefore or 0) + battle.playbackSeconds(events) + battle.planningSeconds
+	-- P5: a round can resolve while clients still show the one before (everyone acted at once), so that backlog counts too.
+	local backlog = math.max(0, (battle.shownUntil or 0) - battle.clock())
+	local shown = battle.clock() + backlog + (shownBefore or 0) + battle.playbackSeconds(events)
+	battle.shownUntil = shown
+	battle.deadline = shown + battle.planningSeconds
 	phaseChanged.deadline = battle.deadline :: number
 	sendEvents(battle, events)
 	broadcastState(battle)
@@ -481,7 +500,9 @@ local function finish(battle: Battle, outcome: Outcome, events: { PresentationEv
 	end
 	table.insert(events, { kind = "BattleEnded", outcome = outcome })
 	-- The rematch window opens once clients have shown the final blows (U23).
-	battle.deadline = battle.clock() + battle.playbackSeconds(events) + battle.rematchSeconds
+	local backlog = math.max(0, (battle.shownUntil or 0) - battle.clock()) -- P5: see startPlanning
+	battle.shownUntil = battle.clock() + backlog + battle.playbackSeconds(events)
+	battle.deadline = battle.shownUntil + battle.rematchSeconds
 	sendEvents(battle, events)
 	broadcastState(battle)
 	local onFinished = battle.callbacks.finished
@@ -566,6 +587,8 @@ local function restart(battle: Battle)
 		p.tauntRound = nil
 		p.reflect = 0
 		p.regen = nil
+		p.bond = nil
+		p.vitality = 0
 		p.interruptRound = nil
 		p.interruptShown = nil
 		p.frozenRound = nil

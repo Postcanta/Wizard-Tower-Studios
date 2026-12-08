@@ -972,4 +972,100 @@ return function(T)
 		end
 		T.equal(caster.energy, 0, "paid")
 	end)
+
+	T.test("P5: Vitality comes from healing that lands, caps at 3, and is spent by an empowered spell", function()
+		local h = start(2)
+		quietEnemy(h)
+		local p1, p2 = get(h, "P1"), get(h, "P2")
+		local n = 0
+		local function cast(caster: any, spellId: string, targetId: string): { any }
+			n += 1
+			caster.energy = 4
+			caster.hand[1] = { cardId = `v{n}`, spellId = spellId }
+			return h.battle.rules.resolveCast(h.battle, caster, {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `v{n}`,
+				targetId = targetId,
+			})
+		end
+		-- A heal on full health gives nothing.
+		T.equal(find(cast(p1, "verdant_bloom", "P2"), "StatusApplied", "P1"), nil, "overhealing gives no charge")
+		T.equal(p1.vitality, 0)
+		-- 140 healed: two charges (60 each, rounded down).
+		p2.health = 100
+		local gained = find(cast(p1, "verdant_bloom", "P2"), "StatusApplied", "P1")
+		T.truthy(gained and gained.status == "Vitality" and gained.amount == 2, "two charges")
+		T.equal(p1.vitality, 2)
+		-- Sanctuary healing both (empowered by the 2 charges, then 3 more): capped at 3.
+		p1.health, p2.health = 100, 100
+		cast(p1, "verdant_sanctuary", "P1")
+		T.equal(p1.vitality, BattleRules.Vitality.Max, "capped")
+		-- An empowered hit spends them all: +20% each.
+		local events = cast(p1, "verdant_natures_touch", "E1")
+		local spent = find(events, "StatusTick", "P1")
+		T.truthy(spent and spent.status == "Vitality" and spent.amount == 3, "all spent")
+		local hit = find(events, "Damage", "E1").amount
+		T.truthy(hit >= 224 and hit <= 256, `empowered hit {hit}`) -- 140-160, +60%
+		T.equal(p1.vitality, 0)
+		-- Another school's heal gives none.
+		p2.health = 100
+		cast(p1, "ember_hearthfire", "P2")
+		T.equal(p1.vitality, 0, "only Verdant healing")
+	end)
+
+	T.test("P5: Life Bond sends half of an enemy's hit on the ally to the caster, not on itself", function()
+		local h = start(2)
+		local p1, p2, enemy = get(h, "P1"), get(h, "P2"), get(h, "E1")
+		local function bond(targetId: string): { any }
+			p2.energy = 2
+			p2.hand[1] = { cardId = `bond-{targetId}`, spellId = "verdant_life_bond" }
+			return h.battle.rules.resolveCast(h.battle, p2, {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `bond-{targetId}`,
+				targetId = targetId,
+			})
+		end
+		local function enemyHits(targetId: string): { any }
+			enemy.energy = 1
+			enemy.hand = { { cardId = `e-{h.battle.round}-{targetId}`, spellId = "enemy_cinder_bolt" } }
+			return h.battle.rules.resolveCast(h.battle, enemy, {
+				kind = "Cast",
+				battleId = "b1",
+				round = h.battle.round,
+				cardId = `e-{h.battle.round}-{targetId}`,
+				targetId = targetId,
+			})
+		end
+		local applied: any = find(bond("P2"), "StatusApplied", "P2")
+		T.equal(applied, nil, "on itself: only the shield")
+		T.equal(p2.bond, nil)
+		applied = nil
+		for _, event in bond("P1") do
+			if event.kind == "StatusApplied" and event.status == "Bond" then
+				applied = event
+			end
+		end
+		T.truthy(applied and applied.targetId == "P1" and applied.amount == 50 and applied.turns == 3, "bonded")
+		p1.shield, p2.shield = 0, 0
+		local events = enemyHits("P1")
+		local own = find(events, "Damage", "P1")
+		local tick = find(events, "StatusTick", "P1")
+		local shared = find(events, "Damage", "P2")
+		T.truthy(tick and tick.status == "Bond" and shared and shared.amount == tick.amount, "shared")
+		T.equal(shared.amount, math.floor((own.amount + shared.amount) / 2), "half, rounded down")
+		T.equal(p1.health + p2.health, 2 * p1.maxHealth - own.amount - shared.amount)
+		-- Through the bond's last round, then gone.
+		h.battle.round += 2
+		T.truthy(find(enemyHits("P1"), "Damage", "P2"), "still holds in its last round")
+		h.battle.round += 1
+		T.equal(find(enemyHits("P1"), "Damage", "P2"), nil, "over")
+		-- A fallen caster shares nothing.
+		bond("P1")
+		p2.health = 0
+		T.equal(find(enemyHits("P1"), "Damage", "P2"), nil, "caster down")
+	end)
 end

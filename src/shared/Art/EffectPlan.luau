@@ -42,7 +42,7 @@ export type Cue = {
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
 	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
-	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43) or "Revive" (G44)
+	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Revive" (G44), "Bond" or "Vitality" (P5)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
 }
@@ -247,6 +247,56 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
+	-- P5 Verdant: the Ember bolt template, tinted emerald, for its spells; heals use the usual green column.
+	verdant_natures_touch = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.8,
+		travel = 0.45,
+		sound = "SfxCastVerdant",
+	}),
+	verdant_bloom = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.5,
+		travel = 0.5,
+		sound = "SfxCastVerdant",
+	}),
+	verdant_renewal = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.45,
+		travel = 0.5,
+		sound = "SfxCastVerdant",
+	}),
+	verdant_life_bond = table.freeze({
+		effect = "Shield",
+		template = "VfxGlacierShield",
+		scale = 0.9,
+		travel = 0,
+		sound = "SfxCastVerdant",
+	}),
+	verdant_sanctuary = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.6,
+		travel = 0.5,
+		sound = "SfxCastVerdant",
+	}),
+	verdant_ancient_guardian = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 2,
+		travel = 0.6,
+		sound = "SfxCastVerdant",
+	}),
+	verdant_rebirth = table.freeze({
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.8,
+		travel = 0.5,
+		sound = "SfxCastVerdant",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -285,6 +335,8 @@ EffectPlan.StatusColors = table.freeze({
 	Reflect = "Glacier", -- G38
 	Regen = "Health", -- G41
 	Interrupt = "Tempest", -- G43
+	Bond = "Verdant", -- P5
+	Vitality = "Verdant", -- P5
 } :: { [string]: string })
 
 -- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
@@ -300,6 +352,7 @@ EffectPlan.Auras = table.freeze({
 	Taunt = "Taunt", -- G37
 	Reflect = "Reflect", -- G38
 	Regen = "Regen", -- G41
+	Bond = "Bond", -- P5
 } :: { [string]: string })
 
 function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?
@@ -483,6 +536,20 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = "Reflect",
+				pulse = true,
+			})
+			landed = t
+			t += T.AfterBurnFlare
+		elseif event.kind == "StatusTick" and (event.status == "Bond" or event.status == "Vitality") then
+			-- P5: a Life Bond shares a hit (the partner's Damage event follows), or Vitality is spent as the spell goes.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Verdant",
+				scale = 1,
+				duration = T.StatusSeconds,
+				status = event.status,
 				pulse = true,
 			})
 			landed = t

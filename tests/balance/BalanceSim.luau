@@ -76,11 +76,31 @@ local function botRequest(battle: Battle, p: Participant): any
 			fallen = other
 		end
 	end
+	-- P5: the ally a Life Bond would protect: the hurt one if that isn't the bot, else the first other ally.
+	local partner: Participant? = if hurt and hurt ~= p then hurt else nil
+	for _, ally in allies do
+		if not partner and ally ~= p then
+			partner = ally
+		end
+	end
+	-- P5: Vitality charges make an empowered spell this much bigger.
+	local function boost(spell: SpellConfig.Spell): number
+		return if spell.empower then 1 + spell.empower * p.vitality / 100 else 1
+	end
 	local function value(spell: SpellConfig.Spell): number
 		if spell.targeting == "FallenAlly" then
 			return if fallen then SHIELD_FIRST * 2 else 0 -- G44: a teammate back beats anything else
 		end
 		if spell.targeting == "SingleAlly" or spell.targeting == "AllAllies" then
+			local bond = effectOf(spell, "Bond")
+			if bond and partner then
+				-- P5: a shield plus half of what the partner would take while bonded; not twice on the same ally.
+				if partner.bond and partner.bond.untilRound >= battle.round then
+					return 0
+				end
+				local worth = 80 + ENEMY_TURN * bond.percent / 100 * (bond.rounds + 1) * 0.5
+				return (if hurt == partner then SHIELD_FIRST else 0) + worth / spell.cost
+			end
 			local charge = effectOf(spell, "Energy")
 			if charge then
 				-- G39: worth it when a card in hand costs more than it has; about 60 damage per energy, a bit later.
@@ -104,7 +124,9 @@ local function botRequest(battle: Battle, p: Participant): any
 			end
 			local amount = 0
 			for _, effect in spell.effects do
-				if effect.kind == "Shield" or effect.kind == "Heal" then
+				if effect.kind == "Heal" then
+					amount += effect.amount * boost(spell) -- P5: Vitality
+				elseif effect.kind == "Shield" then
 					amount += effect.amount
 				elseif effect.kind == "Reflect" then
 					amount += effect.amount * 0.6 -- G38: usually not all of it gets sent back
@@ -114,7 +136,7 @@ local function botRequest(battle: Battle, p: Participant): any
 			end
 			return SHIELD_FIRST + amount * (if spell.targeting == "AllAllies" then #allies else 1) / spell.cost
 		end
-		local damage = EnemyAI.averageDamage(spell)
+		local damage = EnemyAI.averageDamage(spell) * boost(spell) -- P5: Vitality
 		local total = if spell.targeting == "AllEnemies" then damage * #foes else damage
 		if effectOf(spell, "Interrupt") and not CombatRules.resting(target, battle.round) then
 			total += ENEMY_TURN -- G43: its next spell this round fizzles
@@ -167,8 +189,10 @@ local function botRequest(battle: Battle, p: Participant): any
 		and not effectOf(spell, "Charm")
 		and not effectOf(spell, "Taunt")
 		and not effectOf(spell, "Energy") -- G37, G39: on itself
+		and not (effectOf(spell, "Bond") and partner) -- P5: on the partner
 	local targetId = if spell.targeting == "FallenAlly" and fallen
 		then fallen.id -- G44
+		elseif effectOf(spell, "Bond") and partner then partner.id -- P5
 		elseif ally then (if toHurt then (hurt :: Participant).id else p.id)
 		else target.id
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }

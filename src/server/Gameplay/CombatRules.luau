@@ -8,6 +8,7 @@ local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local Deck = require("./Deck")
 local EnemyAI = require("./EnemyAI")
+local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
@@ -294,6 +295,17 @@ function CombatRules.new(): Battle.Rules
 			caster.charm = 0
 			caster.weakness = 0
 		end
+		-- P5: an empowered spell spends all the caster's Vitality charges for more damage and healing.
+		local empowered = 0
+		if spell.empower and caster.vitality > 0 then
+			empowered = spell.empower * caster.vitality
+			table.insert(
+				events,
+				{ kind = "StatusTick", targetId = caster.id, status = "Vitality", amount = caster.vitality }
+			)
+			caster.vitality = 0
+		end
+		local healedTotal = 0 -- P5: health this spell actually restored (for Vitality)
 		for _, target in targets do
 			local kind = kindOf(target)
 			for _, effect in spell.effects do
@@ -310,6 +322,7 @@ function CombatRules.new(): Battle.Rules
 						table.clear(target.burns)
 						target.charm, target.weakness, target.mark, target.reflect = 0, 0, 0, 0
 						target.regen, target.tauntRound, target.frozenRound, target.interruptRound = nil, nil, nil, nil
+						target.bond, target.vitality = nil, 0 -- P5
 						table.insert(events, {
 							kind = "Revived",
 							sourceId = caster.id,
@@ -333,7 +346,23 @@ function CombatRules.new(): Battle.Rules
 							{ kind = "StatusTick", targetId = target.id, status = "Mark", amount = mark }
 						)
 					end
-					amount = BattleRules.schoolDamage(kind, spell.school, scaled(amount, modifier + mark + bonus))
+					amount = BattleRules.schoolDamage(
+						kind,
+						spell.school,
+						scaled(amount, modifier + mark + bonus + empowered)
+					)
+					-- P5: a Life Bond on the target sends part of an enemy's hit to the ally who cast it.
+					local partner: Participant? = nil
+					local shared = 0
+					local bond = target.bond
+					if bond and bond.untilRound >= battle.round and caster.team ~= target.team then
+						local p = Battle.participant(battle, bond.casterId)
+						if p and p ~= target and p.health > 0 and (p.kind ~= "Player" or p.connected) then
+							partner = p
+							shared = math.floor(amount * bond.percent / 100)
+							amount -= shared
+						end
+					end
 					local lost, absorbed = CombatRules.applyDamage(target, amount)
 					table.insert(events, {
 						kind = "Damage",
@@ -343,6 +372,20 @@ function CombatRules.new(): Battle.Rules
 						absorbed = absorbed,
 						spellId = spell.id,
 					})
+					if partner and shared > 0 then
+						table.insert(
+							events,
+							{ kind = "StatusTick", targetId = target.id, status = "Bond", amount = shared }
+						)
+						local lostShared, absorbedShared = CombatRules.applyDamage(partner, shared)
+						table.insert(events, {
+							kind = "Damage",
+							sourceId = caster.id,
+							targetId = partner.id,
+							amount = lostShared,
+							absorbed = absorbedShared,
+						})
+					end
 					-- G38: a reflecting target sends part of the hit (shield included) back to a foe who cast it.
 					-- Reflected damage is applied here directly, so it can never be reflected again.
 					if target.reflect > 0 and caster.team ~= target.team and caster.health > 0 then
@@ -406,8 +449,9 @@ function CombatRules.new(): Battle.Rules
 						turns = effect.turns,
 					})
 				elseif effect.kind == "Heal" then
-					local healed = math.min(effect.amount, target.maxHealth - target.health)
+					local healed = math.min(scaled(effect.amount, empowered), target.maxHealth - target.health)
 					target.health += healed
+					healedTotal += healed
 					table.insert(events, {
 						kind = "Healed",
 						sourceId = caster.id,
@@ -477,6 +521,22 @@ function CombatRules.new(): Battle.Rules
 						amount = 0,
 						turns = target.tauntRound - battle.round + 1,
 					})
+				elseif effect.kind == "Bond" then
+					-- P5: never on the caster (a solo cast just keeps the spell's other effects); the newest bond stays.
+					if target ~= caster then
+						target.bond = {
+							casterId = caster.id,
+							percent = effect.percent,
+							untilRound = battle.round + effect.rounds,
+						}
+						table.insert(events, {
+							kind = "StatusApplied",
+							targetId = target.id,
+							status = "Bond",
+							amount = effect.percent,
+							turns = effect.rounds + 1,
+						})
+					end
 				elseif effect.kind == "Trap" then
 					-- G36: marks don't stack; the bigger one stays. List it after Damage so it isn't used at once.
 					target.mark = math.max(target.mark, effect.percent)
@@ -496,6 +556,22 @@ function CombatRules.new(): Battle.Rules
 						{ kind = "StatusApplied", targetId = target.id, status = status, amount = effect.percent }
 					)
 				end
+			end
+		end
+		-- P5: Verdant healing that actually restored health gives Vitality charges, up to the cap.
+		local school = SchoolConfig.ById[spell.school]
+		local resource = school and school.resource
+		if resource and resource.id == "Vitality" and healedTotal > 0 then
+			local rules = BattleRules.Vitality
+			local gained = math.min(rules.Max - caster.vitality, math.floor(healedTotal / rules.HealPerCharge))
+			if gained > 0 then
+				caster.vitality += gained
+				table.insert(events, {
+					kind = "StatusApplied",
+					targetId = caster.id,
+					status = "Vitality",
+					amount = caster.vitality,
+				})
 			end
 		end
 		return events

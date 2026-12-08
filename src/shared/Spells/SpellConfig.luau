@@ -2,7 +2,7 @@
 -- The spells (G00, more in G27). Owner: G. All tunable numbers live here, never in combat logic.
 -- Shared so the HUD can show names, costs and descriptions. The server still owns every outcome.
 
-export type School = "Ember" | "Glacier" | "Tempest"
+export type School = "Ember" | "Glacier" | "Tempest" | "Verdant" -- P5: Verdant (and SchoolConfig)
 export type Targeting = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "AllAllies" | "FallenAlly" -- AllAllies: G27. FallenAlly: G44
 
 export type Effect =
@@ -23,6 +23,8 @@ export type Effect =
 	| { kind: "Regen", healPerTurn: number, turns: number } -- G41: heals at the end of each round for `turns` rounds
 	| { kind: "Interrupt" } -- G43: the target's next action this round fizzles (shares the freeze rest rule)
 	| { kind: "Revive", percent: number } -- G44: a fallen ally comes back with this percent of max health (FallenAlly only)
+	| { kind: "Bond", percent: number, rounds: number } -- P5: `percent` of the spell damage an ally takes goes to the caster
+-- instead, this round and `rounds` more (never on the caster)
 
 export type Spell = {
 	id: string,
@@ -33,6 +35,8 @@ export type Spell = {
 	targeting: Targeting,
 	effects: { Effect },
 	looksLike: string?, -- G33: enemy spells: the player spell whose effects and sound they use
+	-- P5: percent more damage and healing per Vitality charge the caster has; casting it spends them all
+	empower: number?,
 }
 
 local SPELLS: { Spell } = {
@@ -278,6 +282,73 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "AllEnemies",
 		effects = { { kind = "Trap", percent = 40 } },
+	},
+	-- P5: Verdant (healing and team support). Purify (cleanse) waits for P9.
+	{
+		id = "verdant_natures_touch",
+		school = "Verdant",
+		displayName = "Nature's Touch",
+		description = "Thorny vines lash an enemy for 140-160 damage. Vitality makes it hit harder.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 140, max = 160 } },
+		empower = 20,
+	},
+	{
+		id = "verdant_bloom",
+		school = "Verdant",
+		displayName = "Bloom",
+		description = "Heal an ally for 140 health.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Heal", amount = 140 } },
+	},
+	{
+		id = "verdant_renewal",
+		school = "Verdant",
+		displayName = "Renewal",
+		description = "An ally heals 70 health at the end of each of the next 3 rounds.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Regen", healPerTurn = 70, turns = 3 } },
+	},
+	{
+		id = "verdant_life_bond",
+		school = "Verdant",
+		displayName = "Life Bond",
+		description = "Shield an ally for 140 and bind your lives: for 3 rounds you take half the spell damage they take.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Shield", amount = 140 }, { kind = "Bond", percent = 50, rounds = 2 } },
+	},
+	{
+		id = "verdant_sanctuary",
+		school = "Verdant",
+		displayName = "Sanctuary",
+		description = "Heal yourself and every ally for 110 health. Vitality makes it heal more.",
+		cost = 3,
+		targeting = "AllAllies",
+		effects = { { kind = "Heal", amount = 110 } },
+		empower = 20,
+	},
+	{
+		id = "verdant_ancient_guardian",
+		school = "Verdant",
+		displayName = "Ancient Guardian",
+		description = "An ancient treant crushes an enemy for 280-340 damage. Vitality makes it hit harder.",
+		cost = 4,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 280, max = 340 } },
+		empower = 20,
+	},
+	{
+		id = "verdant_rebirth",
+		school = "Verdant",
+		displayName = "Rebirth",
+		description = "Bring a fallen ally back with 40% health and a clean slate. Each ally can be brought back once.",
+		cost = 4,
+		targeting = "FallenAlly",
+		effects = { { kind = "Revive", percent = 40 } },
 	},
 }
 

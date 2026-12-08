@@ -18,6 +18,8 @@ export type StatusKind =
 	| "Reflect"
 	| "Regen"
 	| "Interrupt" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect. G41: Regen. G43: Interrupt
+	| "Bond" -- P5: Life Bond (amount: percent shared; StatusTick amount: damage taken for the ally)
+	| "Vitality" -- P5: Verdant charges (amount: charges now; StatusTick amount: charges spent)
 export type ReactionKind = "ThermalShatter" -- G40: cross-school reactions
 
 -- Opaque server-assigned ids. CardInstanceIds are random per battle and must not reveal deck order.

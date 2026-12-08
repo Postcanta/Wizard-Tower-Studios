@@ -415,6 +415,12 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 	if data.regenTurns and data.regenTurns > 0 then
 		table.insert(parts, `Regen ({data.regenTurns})`) -- G41
 	end
+	if data.bondTurns and data.bondTurns > 0 then
+		table.insert(parts, `Bonded ({data.bondTurns})`) -- P5
+	end
+	if data.vitality and data.vitality > 0 then
+		table.insert(parts, `Vitality {data.vitality}`) -- P5
+	end
 	if data.frozen then
 		table.insert(parts, "Frozen")
 	end

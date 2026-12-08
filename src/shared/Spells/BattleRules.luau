@@ -69,12 +69,21 @@ BattleRules.Energy = table.freeze({
 --   Afflicted bonus (P3, Damage.afflictedBonus): that percent is added to the damage modifier if the target is
 --     burning, marked, frozen (now or next round), stunned this round or weakened when the hit lands. It is checked
 --     before the hit sets off a mark, so a marked target gets both.
+--   Life Bond (P5, Bond): while it holds, Bond.percent of each spell hit on the ally (after marks and school strengths)
+--     goes to the caster instead, through the caster's own shield. Only enemy spells; not burns, reflected damage or
+--     reactions. It does nothing on the caster, and stops while the caster is down or away. One at a time (the newest).
+--   Vitality (P5, Verdant's resource): see BattleRules.Vitality. Regeneration doesn't give charges (only spell heals),
+--     so a heal that lands on full health gives nothing. An empowered spell adds empower x charges percent to its
+--     damage (like a boost) and to its heals.
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark and any
 -- afflicted bonus, then the target's school strength.
 BattleRules.FreezeResistRounds = 1
 BattleRules.ReflectPercent = 50 -- G38
 BattleRules.ThermalShatterPercent = 125 -- G40
+-- P5: Verdant charges. A Verdant spell's healing gives one charge per HealPerCharge it actually restores (overhealing
+-- gives none), up to Max. Spells with `empower` spend them all.
+BattleRules.Vitality = table.freeze({ Max = 3, HealPerCharge = 60 })
 
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20

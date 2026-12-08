@@ -359,3 +359,32 @@ The level-10 Tempest deck in the matrix now carries Chain Surge, so Tempest rows
 
 ## P4: School registry
 Schools now live in one registry, `src/shared/Spells/SchoolConfig.luau`, which says how to add one. The progression lists, palette, school picker and default spell look all read from it. No numbers changed, and the seeded matrix is identical. `SchoolConfig.spec` checks that every school has its colors, rune, sound, default look, spells with unlocks and a valid starter deck. It also checks that the balance bot can play the school's deck at levels 1, 5 and 10, and the matrix picks up a new school by itself.
+
+## P5: Verdant (healing and team support)
+Seven of its eight spells. Purify (cleanse) waits for P9.
+
+| Spell | Energy | Unlock (own/other) | Effect |
+|---|---|---|---|
+| Nature's Touch | 2 | 1 / 5 | 140-160 damage; empowered |
+| Bloom | 2 | 1 / 4 | heal an ally 140 |
+| Renewal | 2 | 2 / 6 | 70 healing a round for 3 rounds |
+| Life Bond | 2 | 3 / 7 | shield 140; for 3 rounds the caster takes 50% of the spell damage the ally takes |
+| Sanctuary | 3 | 4 / 8 | heal everyone on the team 110; empowered |
+| Ancient Guardian | 4 | 5 / 9 | 280-340 damage; empowered |
+| Rebirth | 4 | 7 / 10 | revive a fallen ally with 40% health (once per ally, shared with Phoenix Rite) |
+
+The starter deck is Nature's Touch ×3, Bloom ×2 and Cinder Bolt ×2.
+
+- **Vitality:** each 60 health a Verdant spell actually restores gives a charge, up to 3. Overhealing and Renewal's ticks give none. An empowered spell spends all of them for +20% damage or healing each. A full set of charges is +60%.
+- **Life Bond:** shares only enemy spell hits, not burns, reflected damage or reactions. It does nothing when cast on yourself, apart from the shield, and stops while the caster is down or away.
+
+**Tuning (seed 1234, 1000 battles).** The first draft had only 1-energy cards in the starter deck (Nature's Touch 65-85, Bloom 110). Solo Verdant won 0% at level 1, because a player gets one action a round and a 1-energy card wastes the rest of the energy. Every other school's starter deck has a 2- or 3-energy attack. Nature's Touch, Bloom and Renewal became 2-energy spells. Life Bond's shield went from 80 to 140, so the card isn't dead when playing solo. Bloom settled at 140: at 130 solo dropped to 68% / 62% / 69% (levels 1 / 5 / 10), at 150 level 1 was 90%.
+
+Matrix results. Other schools' rows are unchanged.
+- **Solo:** 82% vs the Sentinel at level 1 (Ember 70%) and 79% at level 10 (Ember 80%, Glacier 86%). Its fights are long, about 14 rounds against the Sentinel.
+- **Against packs at level 10:** 69% solo, against 88-94% for the other schools. That is its intended weakness (no attack that hits every enemy), but it is the largest gap in the matrix.
+- **Pairs:** 79-94%. A Verdant partner adds less than another damage school does: Ember + Verdant 89% vs Ember + Ember 91% at level 10, Tempest + Verdant 87% vs Tempest + Tempest 98%.
+
+Revisit in P9 together with Purify and the bots' healing choices (bots only heal an ally below half health).
+
+**Timer fix found here.** A round could resolve while clients were still showing the one before, for example when everyone acted the moment it started. The next planning timer then started without waiting for that leftover playback, so players got about 20 seconds instead of 30. `Battle` now keeps `shownUntil` and starts each timer, including the rematch window, after everything sent so far. The U23 test's expectations changed to match.
