@@ -351,6 +351,13 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} energy is already full`
 		end
 		return `{who} gained {e.amount} energy`
+	elseif e.kind == "Cleansed" then
+		-- P9
+		local who = nameOf(state, e.targetId)
+		if e.burns == 0 and e.weakness == 0 and not e.freeze then
+			return `{who} had nothing to cleanse`
+		end
+		return `{who} {if who == "You" then "are" else "is"} cleansed`
 	elseif e.kind == "Dispelled" then
 		-- G35
 		local who = possessive(nameOf(state, e.targetId))
@@ -525,6 +532,14 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		table.clear(p.statuses)
 	elseif event.kind == "EnergyGained" and event.targetId == p.id then
 		p.energy += event.amount -- G39
+	elseif event.kind == "Cleansed" and event.targetId == p.id then
+		-- P9: burns, weakness and a coming freeze are gone
+		for i = #p.statuses, 1, -1 do
+			local kind = p.statuses[i].kind
+			if kind == "Burn" or kind == "Weakness" or (kind == "Freeze" and event.freeze) then
+				table.remove(p.statuses, i)
+			end
+		end
 	elseif event.kind == "Dispelled" and event.targetId == p.id then
 		setStatus(p, "Shield", 0) -- G35
 		setStatus(p, "Charm", 0)

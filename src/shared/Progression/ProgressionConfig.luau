@@ -94,6 +94,10 @@ ProgressionConfig.Unlocks = table.freeze({
 	verdant_sanctuary = table.freeze({ own = 4, other = 8 }),
 	verdant_ancient_guardian = table.freeze({ own = 5, other = 9 }),
 	verdant_rebirth = table.freeze({ own = 7, other = 10 }),
+	-- P9: cleanses (G34).
+	verdant_purify = table.freeze({ own = 6, other = 9 }),
+	ember_purifying_flame = table.freeze({ own = 7, other = 9 }),
+	glacier_winters_grace = table.freeze({ own = 7, other = 9 }),
 } :: { [string]: { own: number, other: number } })
 
 -- Rewards for reaching a level (G27), paid once (claim id `level_<n>`) when the XP comes in. Spells unlock on their

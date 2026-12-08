@@ -553,6 +553,25 @@ function CombatRules.new(): Battle.Rules
 					target.shield, target.shieldSchool, target.shieldCasterId = 0, nil, nil
 					target.charm = 0
 					table.insert(events, { kind = "Dispelled", targetId = target.id, shield = shield, charm = charm })
+				elseif effect.kind == "Cleanse" then
+					-- P9: burns, weakness and a freeze that hasn't cost a turn yet; good effects stay.
+					local burns, weakness = #target.burns, target.weakness
+					local freeze = target.frozenRound ~= nil
+						and target.frozenRound >= battle.round
+						and target.frozenShown ~= target.frozenRound
+					table.clear(target.burns)
+					target.weakness = 0
+					if freeze then
+						target.frozenRound = nil
+					end
+					table.insert(events, {
+						kind = "Cleansed",
+						sourceId = caster.id,
+						targetId = target.id,
+						burns = burns,
+						weakness = weakness,
+						freeze = freeze,
+					})
 				elseif effect.kind == "Interrupt" then
 					local took = CombatRules.interrupt(battle, target)
 					table.insert(events, {

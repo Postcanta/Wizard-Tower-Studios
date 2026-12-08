@@ -23,6 +23,7 @@ export type Effect =
 	| { kind: "Regen", healPerTurn: number, turns: number } -- G41: heals at the end of each round for `turns` rounds
 	| { kind: "Interrupt" } -- G43: the target's next action this round fizzles (shares the freeze rest rule)
 	| { kind: "Revive", percent: number } -- G44: a fallen ally comes back with this percent of max health (FallenAlly only)
+	| { kind: "Cleanse" } -- P9: removes the target's burns and weakness (and a freeze still to come)
 	| { kind: "Bond", percent: number, rounds: number } -- P5: `percent` of the spell damage an ally takes goes to the caster
 -- instead, this round and `rounds` more (never on the caster)
 
@@ -350,6 +351,34 @@ local SPELLS: { Spell } = {
 		targeting = "FallenAlly",
 		effects = { { kind = "Revive", percent = 40 } },
 	},
+	-- P9 (G34): cleanses, now that enemies burn and weaken players. One per school that had one planned.
+	{
+		id = "verdant_purify",
+		school = "Verdant",
+		displayName = "Purify",
+		description = "Wash an ally clean of burns and weakness, and heal 60.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Cleanse" }, { kind = "Heal", amount = 60 } },
+	},
+	{
+		id = "ember_purifying_flame",
+		school = "Ember",
+		displayName = "Purifying Flame",
+		description = "A clean flame burns away every ally's burns and weakness; each ally's next damaging spell deals 20% more.",
+		cost = 2,
+		targeting = "AllAllies",
+		effects = { { kind = "Cleanse" }, { kind = "Charm", percent = 20 } },
+	},
+	{
+		id = "glacier_winters_grace",
+		school = "Glacier",
+		displayName = "Winter's Grace",
+		description = "Cool frost clears an ally's burns and weakness and shields them for 100.",
+		cost = 2,
+		targeting = "SingleAlly",
+		effects = { { kind = "Cleanse" }, { kind = "Shield", amount = 100 } },
+	},
 }
 
 -- G33: enemies' own spells. They started as copies of four player spells with the same numbers, so player spells
@@ -396,6 +425,27 @@ local ENEMY_SPELLS: { Spell } = {
 		targeting = "SingleAlly",
 		effects = { { kind = "Shield", amount = 120 } },
 		looksLike = "glacier_crystal_barrier",
+	},
+	-- P9: enemies' first debuffs (what cleanses remove).
+	{
+		id = "enemy_smoldering_thorns",
+		school = "Ember",
+		displayName = "Smoldering Thorns",
+		description = "Burning thorns deal 50-60 damage and set the target burning for 25 a round for 2 rounds.",
+		cost = 2,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 50, max = 60 }, { kind = "Burn", damagePerTurn = 25, turns = 2 } },
+		looksLike = "ember_kindle",
+	},
+	{
+		id = "enemy_hollow_curse",
+		school = "Tempest",
+		displayName = "Hollow Curse",
+		description = "A hollow hex deals 70-90 damage; the target's next damaging spell deals 20% less.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 70, max = 90 }, { kind = "Weaken", percent = 20 } },
+		looksLike = "tempest_static_hex",
 	},
 }
 

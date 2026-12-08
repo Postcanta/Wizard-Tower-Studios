@@ -109,6 +109,11 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Ac
 			local spell = SpellConfig.ById[card.spellId]
 			if not used[card.cardId] and spell and spell.cost <= energy then
 				local value = EnemyAI.averageDamage(spell)
+				for _, effect in spell.effects do
+					if effect.kind == "Weaken" then
+						value += effect.percent * 2 -- P9: a hexed player hits softer next time
+					end
+				end
 				if spell.targeting == "SingleAlly" then
 					value = if hurt then math.huge else 0
 				end
