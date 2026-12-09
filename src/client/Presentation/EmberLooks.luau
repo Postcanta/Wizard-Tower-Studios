@@ -6,7 +6,6 @@
 -- cleanse) keeps its own look (StatusVisuals) and plays right after these beats, so a look shows the spell, not the
 -- status; only spells that burn leave flames licking at their target.
 
-local ArenaBlueprint = require("@game/ReplicatedStorage/Shared/Art/ArenaBlueprint")
 local ArenaView = require("./ArenaView")
 local LookKit = require("./LookKit")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
@@ -29,42 +28,20 @@ local HEART = Color3.fromRGB(225, 50, 45) -- Kindled Heart: a red heart (lerped 
 local GRIME = Color3.fromRGB(70, 50, 90) -- what Purifying Flame burns away
 local HAZE = Color3.fromRGB(95, 80, 74) -- thinner smoke, for columns and clouds that hang in view
 local ROLL_OUT = math.rad(35)
-local FLAT = CFrame.Angles(0, 0, math.rad(90)) -- stands a cylinder's axis upright, for discs on the ground
-local DAIS_TOP = ArenaBlueprint.DaisRadius - 0.2 -- discs and flames on the ground stay on the dais
+local DAIS_TOP = LookKit.DAIS_TOP
+local hit, facing, retire, gather, pool, afterglow, haze, flicker, tipTrail, climb =
+	LookKit.hit,
+	LookKit.facing,
+	LookKit.retire,
+	LookKit.gather,
+	LookKit.pool,
+	LookKit.afterglow,
+	LookKit.haze,
+	LookKit.flicker,
+	LookKit.tipTrail,
+	LookKit.climb
 
 local looks: { [string]: Look } = {}
-
--- How big a hit lands. A visual's scale was sized for the plain template effects; a look already grows with power
--- (the spell's cost), so the scale only nudges it (seen in Studio: at Inferno's 2.2 a strike swallowed the row).
-local function hit(ctx: Context): number
-	return ctx.scale * math.clamp(ctx.cue.scale, 0.8, 1.2)
-end
-
--- Where the camera is, for brands, rings and hearts that should read face-on from any seat.
-local function eyeOf(ctx: Context): Vector3
-	local camera = workspace.CurrentCamera
-	return if camera then camera.CFrame.Position else ctx.from + Vector3.new(0, 10, -30)
-end
-
--- A frame at `at` whose up faces the camera (a ring on it is a full circle on screen).
-local function facing(ctx: Context, at: Vector3): CFrame
-	return CFrame.lookAt(at, eyeOf(ctx)) * CFrame.Angles(math.rad(90), 0, 0)
-end
-
--- Pieces done with their part: hidden now (unless `hide` is false, for pieces still fading) and removed once their
--- trails and particles have faded, so a long look doesn't hold its share of the part budget.
-local function retire(pieces: { BasePart }, after: number, hide: boolean?)
-	if hide ~= false then
-		for _, piece in pieces do
-			piece.Transparency = 1
-		end
-	end
-	task.delay(after, function()
-		for _, piece in pieces do
-			piece:Destroy()
-		end
-	end)
-end
 
 -- A crown of flame tongues leaning out from `at`, flaring outward to `reach` and growing `grow` times as they fade;
 -- they alternate the school's glow and color unless `colors` says otherwise.
@@ -125,79 +102,9 @@ local function blaze(ctx: Context, at: Vector3, s: number, fire: number)
 	})
 end
 
--- Motes streak in from all round to `at` over `seconds`: the charge before a cast lets go. Reduce motion skips it.
-local function gather(ctx: Context, at: Vector3, color: Color3, count: number, seconds: number)
-	if ctx.reduce then
-		return
-	end
-	local rng = Random.new()
-	local reach = 2.4 * ctx.scale
-	local motes: { BasePart } = {}
-	for i = 1, count do
-		local start = at + rng:NextUnitVector() * reach * rng:NextNumber(0.7, 1)
-		local mote = VfxKit.part(ctx.root, color, Vector3.one * 0.14 * ctx.scale, CFrame.new(start), Enum.PartType.Ball)
-		mote.Transparency = 1
-		VfxKit.trail(mote, color, 0.1 * ctx.scale, 0.15, ctx.color)
-		motes[i] = mote
-		local wait = seconds * 0.5 * (i - 1) / count
-		task.delay(wait, function()
-			mote.Transparency = 0
-			VfxKit.tween(mote, math.max(seconds - wait, 0.1), {
-				CFrame = CFrame.new(at),
-				Transparency = 1,
-			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		end)
-	end
-	retire(motes, seconds + 0.25, false)
-end
-
--- A disc of glowing ground at `at` (a dais top): it spreads, turns from `colors[1]` to `colors[2]` and then to
--- `colors[3]` as it fades. Scorched ground cools to char; a hearth's glow just fades.
-local function pool(ctx: Context, at: Vector3, radius: number, seconds: number, colors: { Color3 }, clear: number?)
-	local r = math.min(radius, DAIS_TOP)
-	local disc = VfxKit.part(
-		ctx.root,
-		colors[1],
-		Vector3.new(0.06, r * 0.8, r * 0.8),
-		CFrame.new(at + UP * 0.05) * FLAT,
-		Enum.PartType.Cylinder
-	)
-	disc.Transparency = clear or 0.15
-	VfxKit.tween(disc, 0.25, { Size = Vector3.new(0.06, r * 2, r * 2) }, Enum.EasingStyle.Quart)
-	VfxKit.tween(disc, seconds * 0.4, { Color = colors[2] })
-	task.delay(seconds * 0.4, function()
-		VfxKit.tween(disc, seconds * 0.6, { Color = colors[3], Transparency = 1 })
-	end)
-	retire({ disc }, seconds + 0.05, false)
-end
-
 -- Ground scorched where fire hit: glowing, then char, then gone.
 local function scorch(ctx: Context, radius: number, seconds: number)
 	pool(ctx, ctx.ground, radius, seconds, { ctx.glow, CHAR, DARK })
-end
-
--- Firelight that lingers where fire hit, flickering as it dies away (steady with reduce motion).
-local function afterglow(ctx: Context, at: Vector3, color: Color3, range: number, brightness: number, seconds: number)
-	local holder = VfxKit.part(ctx.root, color, Vector3.one * 0.2, CFrame.new(at))
-	holder.Transparency = 1
-	local light = LookKit.light(holder, color, range, brightness)
-	local seed = math.random() * 100
-	VfxKit.animate(ctx.root, seconds, function(alpha)
-		local flicker = if ctx.reduce then 1 else 0.75 + 0.5 * math.noise(seed, alpha * seconds * 9)
-		light.Brightness = brightness * (1 - alpha) ^ 1.5 * flicker
-	end)
-	retire({ holder }, seconds + 0.05, false)
-end
-
--- Smoke that hangs in view: see-through from the start, so a column or a cloud reads as haze, not a blot (seen in
--- Studio: at full strength the wyrm's smoke was a dark blob).
-local function haze(emitter: ParticleEmitter): ParticleEmitter
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.55),
-		NumberSequenceKeypoint.new(0.6, 0.7),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	return emitter
 end
 
 -- Embers that drift up and hang in the air after the fire.
@@ -215,42 +122,9 @@ local function embers(ctx: Context, at: Vector3, count: number)
 	})
 end
 
--- A projectile's light breathes like a real flame (steady with reduce motion).
-local function flicker(ctx: Context, light: PointLight, seconds: number)
-	if ctx.reduce then
-		return
-	end
-	local base = light.Brightness
-	local seed = math.random() * 100
-	VfxKit.animate(ctx.root, seconds, function(alpha)
-		light.Brightness = base * (0.8 + 0.4 * math.noise(seed, alpha * seconds * 10))
-	end)
-end
-
 -- A white-hot thread inside a projectile's trail.
 local function hotTrail(ctx: Context, part: BasePart, width: number, life: number)
 	VfxKit.trail(part, ctx.glow:Lerp(WHITE, 0.6), width, life, ctx.glow)
-end
-
--- A trail from the tip of a feather or dart (its -Z end) instead of its middle.
-local function tipTrail(part: BasePart, color: Color3, width: number, life: number, fade: Color3)
-	local trail = VfxKit.trail(part, color, width, life, fade)
-	local a0, a1 = trail.Attachment0 :: Attachment, trail.Attachment1 :: Attachment
-	a0.Position += Vector3.new(0, 0, -part.Size.Z / 2)
-	a1.Position += Vector3.new(0, 0, -part.Size.Z / 2)
-end
-
--- A flat ring that climbs from `at` to `height` above it, narrowing as it fades: fire or power rising.
-local function climb(ctx: Context, at: Vector3, color: Color3, radius: number, height: number, seconds: number)
-	local unit = VfxKit.MeshSizes.Ring.X / 2
-	local ring = VfxKit.mesh(ctx.root, "Ring", radius / unit, color, CFrame.new(at))
-	ring.Transparency = 0.1
-	VfxKit.tween(ring, seconds, {
-		CFrame = CFrame.new(at + UP * height),
-		Size = VfxKit.MeshSizes.Ring * (radius * 0.35 / unit),
-		Transparency = 1,
-	})
-	retire({ ring }, seconds + 0.05, false)
 end
 
 -- Small flames that spring up round `at` (a dais top) and keep burning, flickering, for `seconds` before dying down:
@@ -1314,7 +1188,7 @@ looks.KindledHeart = {
 			local at = hand(ctx)
 			local draw = math.max(ctx.cue.drawSeconds or 0, 0.2)
 			local s = ctx.scale
-			local eye = eyeOf(ctx)
+			local eye = LookKit.eye(ctx)
 			gather(ctx, at, GOLD:Lerp(WHITE, 0.3), 6, draw)
 			local pieces = heart(ctx, HEART, at)
 			local halo = VfxKit.part(ctx.root, ctx.color, Vector3.one * 0.1, CFrame.new(at), Enum.PartType.Ball)
@@ -1341,7 +1215,7 @@ looks.KindledHeart = {
 		end,
 		Projectile = function(ctx)
 			local s = ctx.scale
-			local eye = eyeOf(ctx)
+			local eye = LookKit.eye(ctx)
 			local warm = GOLD:Lerp(ctx.glow, 0.5)
 			local pieces = heart(ctx, HEART, ctx.from)
 			local halo =
