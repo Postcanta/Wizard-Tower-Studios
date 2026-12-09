@@ -13,6 +13,7 @@ local BattleHud = require("./UI/BattleHud")
 local BattleState = require("./UI/BattleState")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local SpellEffects = require("./Presentation/SpellEffects")
+local StatusFx = require("./Presentation/StatusFx")
 local TapTargeting = require("./UI/TapTargeting")
 
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
@@ -116,7 +117,9 @@ RunService.RenderStepped:Connect(function()
 	if BattleState.advance(state, t) then
 		ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
 	end
-	ArenaView.showStatuses(arena, BattleState.shownSnapshot(state, t))
+	local shown = BattleState.shownSnapshot(state, t)
+	ArenaView.showStatuses(arena, shown)
+	StatusFx.sync(arena, shown, state.reduceMotion)
 	BattleHud.render(hud, BattleState.view(state, t))
 end)
 

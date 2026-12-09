@@ -44,7 +44,8 @@ export type Cue = {
 	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
 	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Revive" (G44), "Bond" or "Vitality" (P5)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
-	pulse: boolean?, -- Status cues: a frozen participant loses its turn (not a new status)
+	pulse: boolean?, -- Status and Burn cues: a status already on someone acts (a frozen turn lost, a burn burns...)
+	aura: boolean?, -- A batch 6: the cue is about a lasting status on its target (StatusFx flares or forms its aura)
 	look: string?, -- A (VFX overhaul): the spell's signature look (SpellLooks); nil = the plain effect
 	power: number?, -- with `look`: the spell's energy cost, so bigger spells get bigger spectacle
 }
@@ -155,7 +156,7 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxStaticCast",
 	}),
 	-- G29 spells (A31 looks). A small spark flies to the target; then the Heal or Status cue plays on it (see plan:
-	-- Healed, StatusApplied), and the status's aura stays on it (EffectPlan.auraKey).
+	-- Healed, StatusApplied), and the status's aura stays on it (StatusFx).
 	ember_stoke = table.freeze({
 		look = "Stoke",
 		effect = "Projectile",
@@ -493,22 +494,6 @@ EffectPlan.StatusColors = table.freeze({
 	Deflect = "Zephyr", -- P6
 } :: { [string]: string })
 
--- Lasting looks while a status is on someone (ArenaView keeps them in sync with the snapshot). A key starting with
--- "Vfx" is a Studio template (AssetRegistry); the others are built in code (src/client/Presentation/StatusVisuals).
--- A Freeze or Taunt (G37) has no amount, so it shows whenever it is listed; the others show while their amount is above 0.
-EffectPlan.Auras = table.freeze({
-	Shield = "VfxGlacierShield",
-	Burn = "VfxBurn",
-	Freeze = "Freeze",
-	Charm = "Charm",
-	Weakness = "Weakness",
-	Mark = "Mark", -- G36
-	Taunt = "Taunt", -- G37
-	Reflect = "Reflect", -- G38
-	Regen = "Regen", -- G41
-	Bond = "Bond", -- P5
-} :: { [string]: string })
-
 -- G40, P7: how each reaction (ReactionConfig) shows on its target: a StatusVisuals one-off look and its color. Their
 -- own art for Overcharge, Stormguard, Living Bastion and the P7b reactions is a P8 item; until then they reuse existing looks.
 EffectPlan.ReactionLooks = table.freeze({
@@ -521,14 +506,6 @@ EffectPlan.ReactionLooks = table.freeze({
 	SecondWind = { status = "Regen", color = "Zephyr" }, -- P7b
 } :: { [string]: { status: string, color: string } })
 local ReactionLooks = EffectPlan.ReactionLooks
-
-function EffectPlan.auraKey(status: CombatTypes.StatusEffect): string?
-	local key = EffectPlan.Auras[status.kind]
-	if key and (status.kind == "Freeze" or status.kind == "Taunt" or status.amount > 0) then
-		return key
-	end
-	return nil
-end
 
 EffectPlan.MaxCues = 40 -- performance budget: anything past this in one batch is dropped
 
@@ -760,6 +737,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.FrozenSeconds,
 				status = "Interrupt",
 				pulse = true,
+				aura = true,
 			})
 			landed = t
 			t += T.AfterStatus
@@ -774,6 +752,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.FrozenSeconds,
 				status = "Freeze",
 				pulse = true,
+				aura = true,
 			})
 			landed = t
 			t += T.AfterStatus
@@ -788,6 +767,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.StatusSeconds,
 				status = "Reflect",
 				pulse = true,
+				aura = true,
 			})
 			landed = t
 			t += T.AfterBurnFlare
@@ -807,6 +787,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.StatusSeconds,
 				status = event.status,
 				pulse = true,
+				aura = true,
 				look = look,
 				power = power,
 			})
@@ -823,6 +804,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.StatusSeconds,
 				status = event.status,
 				pulse = true,
+				aura = true,
 			})
 			landed = t
 			t += T.AfterBurnFlare
@@ -837,6 +819,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.StatusSeconds,
 				status = "Mark",
 				pulse = true,
+				aura = true,
 			})
 			landed = t
 		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
@@ -879,6 +862,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = if resisted then T.ResistedSeconds else T.StatusSeconds,
 				status = event.status,
 				resisted = resisted,
+				aura = true,
 				look = own,
 				power = ownPower,
 			})
@@ -894,6 +878,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 					color = "Burn",
 					scale = 1,
 					duration = T.BurnSeconds,
+					pulse = event.kind == "StatusTick",
+					aura = true,
 				})
 				landed = t
 				t += T.AfterBurnFlare

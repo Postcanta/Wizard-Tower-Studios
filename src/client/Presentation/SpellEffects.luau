@@ -15,6 +15,7 @@ local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local RuneCasting = require("./RuneCasting")
 local SpellLooks = require("./SpellLooks")
+local StatusFx = require("./StatusFx")
 local StatusVisuals = require("./StatusVisuals")
 
 type Cue = EffectPlan.Cue
@@ -118,6 +119,21 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue, reduce: boolean)
 	local origin = if cue.fromId then ArenaView.aimPoint(view, cue.fromId) else nil
 	playSound(cue, origin or target, folder)
 
+	-- A batch 6: a cue about a lasting status plays on its aura too. Landing again flares it (a new one forms in by
+	-- itself as the screen catches up); a status that acts (a burn burns, a frozen turn is lost) flares it instead of
+	-- a separate one-off look; one shrugged off forms greyed and falls apart.
+	local onAura = false
+	if cue.aura then
+		local kind = if cue.effect == "Burn" then "Burn" else cue.status or ""
+		if cue.resisted then
+			onAura = StatusFx.resist(view, cue.toId, kind)
+		elseif cue.pulse then
+			onAura = StatusFx.pulse(view, cue.toId, kind)
+		else
+			StatusFx.land(view, cue.toId, kind)
+		end
+	end
+
 	-- A (VFX overhaul): signature looks play their own beat; a Rune beat still draws the rune.
 	if cue.look then
 		local holder, life = SpellLooks.play(view, folder, cue, reduce)
@@ -146,6 +162,9 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue, reduce: boolean)
 	end
 
 	if cue.effect == "Heal" or cue.effect == "Status" then
+		if onAura then
+			return
+		end
 		-- A31: built in code (StatusVisuals), placed on the target's dais.
 		local ground, height = ArenaView.groundPoint(view, cue.toId)
 		local kind = if cue.effect == "Heal" then "Heal" else cue.status or ""
@@ -212,6 +231,7 @@ function SpellEffects.play(view: ArenaView.ArenaView, batch: CombatTypes.Present
 	end
 	local reduce = if reduceMotion == nil then SpellEffects.reduceMotion() else reduceMotion
 	local cues = EffectPlan.plan(batch.events, { reduceMotion = reduce })
+	StatusFx.note(view, batch.events)
 	for _, cue in cues do
 		task.delay(cue.at, playCue, view, cue, reduce)
 	end

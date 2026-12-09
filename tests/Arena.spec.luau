@@ -462,14 +462,8 @@ return function(T)
 			T.truthy(statuses[i].at > statuses[i - 1].at, "looks play one after another")
 		end
 
-		-- Lasting looks: each status shows its own, never burn flames for a charm or weakness.
-		T.equal(EffectPlan.auraKey({ kind = "Charm", amount = 40 }), "Charm")
-		T.equal(EffectPlan.auraKey({ kind = "Weakness", amount = 40 }), "Weakness")
-		T.equal(EffectPlan.auraKey({ kind = "Mark", amount = 50 }), "Mark", "G36")
-		T.equal(EffectPlan.auraKey({ kind = "Taunt", amount = 0, turnsLeft = 2 }), "Taunt", "G37: shows with no amount")
-		T.equal(EffectPlan.auraKey({ kind = "Reflect", amount = 85 }), "Reflect", "G38")
-		T.equal(EffectPlan.auraKey({ kind = "Regen", amount = 60, turnsLeft = 2 }), "Regen", "G41")
-		T.equal(EffectPlan.auraKey({ kind = "Reflect", amount = 0 }), nil, "G38: a spent mirror shows nothing")
+		-- Lasting looks (A batch 6: StatusFx, tested in StatusArt.spec): the cues about a status on someone say so.
+		T.truthy(statuses[1].aura and statuses[3].aura and statuses[5].aura, "status cues play on their auras")
 		-- G39: a charge is a small strike, then the spiral; a charge that gave nothing shows nothing.
 		local charge = EffectPlan.plan({ { kind = "EnergyGained", targetId = "P2", amount = 3 } } :: { any })
 		T.equal(#charge, 2)
@@ -499,16 +493,17 @@ return function(T)
 		T.truthy(stun[1].status == "Interrupt" and not stun[1].resisted and stun[1].color == "Tempest")
 		T.truthy(stun[2].resisted and stun[2].color == "Mist")
 		T.truthy(stun[3].status == "Interrupt" and stun[3].pulse)
-		T.equal(EffectPlan.auraKey({ kind = "Freeze", amount = 0, turnsLeft = 1 }), "Freeze")
-		T.equal(EffectPlan.auraKey({ kind = "Burn", amount = 20, turnsLeft = 2 }), "VfxBurn")
-		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 60 }), "VfxGlacierShield")
-		T.equal(EffectPlan.auraKey({ kind = "Charm", amount = 0 }), nil, "a used-up charm shows nothing")
-		T.equal(EffectPlan.auraKey({ kind = "Shield", amount = 0 }), nil, "a broken shield shows nothing")
-		for _, key in EffectPlan.Auras do
-			if string.sub(key, 1, 3) == "Vfx" then
-				T.truthy(AssetRegistry.get(key) ~= nil, `{key} is a registered template`)
-			end
-		end
+		T.truthy(stun[2].aura and stun[3].aura, "a stun shrugged off and a fizzle play on the stun's aura")
+		local burn = EffectPlan.plan({
+			{ kind = "StatusApplied", targetId = "E1", status = "Burn", amount = 20, turns = 2 },
+			{ kind = "StatusTick", targetId = "E1", status = "Burn", amount = 20 },
+		} :: { any })
+		T.truthy(burn[1].aura and not burn[1].pulse, "a burn landing forms its flames")
+		T.truthy(burn[2].aura and burn[2].pulse, "a burn burning flares them")
+		local reaction = EffectPlan.plan({
+			{ kind = "Reaction", reaction = "LivingBastion", sourceId = "P1", targetId = "P2" },
+		} :: { any })
+		T.truthy(reaction[1] and not reaction[1].aura, "a reaction's one-off look is not a lasting status")
 	end)
 	T.test("A VFX: signature spells carry their look and cost on every beat, and no beat moves", function()
 		local D = EffectPlan.Timing
