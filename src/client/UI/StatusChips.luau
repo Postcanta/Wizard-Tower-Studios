@@ -14,8 +14,9 @@ export type Chip = {
 	color: string, -- Palette name for the chip's color bar
 	detail: string, -- one sentence for the details panel
 	icon: string?, -- A batch 6: the status's icon (a StatusKind, the key of its icon); nil = words only
-	count: number?, -- A batch 6: stacks or charges (2 or more burns, Momentum, Vitality), for a badge
-	rounds: number?, -- A batch 6: rounds it still holds, for a badge
+	-- A batch 6: badges on the icon, only for what the words don't already say ("Burn 2" says its rounds):
+	count: number?, -- stacks (2 or more burns)
+	rounds: number?, -- rounds it still holds
 }
 
 -- Same shape as SpellDetails.Details (the HUD draws both in one panel), plus a title color.
@@ -122,7 +123,7 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Burn",
 			(if stacks > 1 then `Burning ({stacks} burns)` else "Burning")
 				.. `: takes {row.burnDamage or 0} damage at the end of each round, for up to {turns(row.burnTurns)}.`,
-			{ icon = "Burn", count = if stacks > 1 then stacks else nil, rounds = row.burnTurns }
+			{ icon = "Burn", count = if stacks > 1 then stacks else nil }
 		)
 	end
 	if row.frozen then
@@ -183,7 +184,7 @@ function StatusChips.forRow(row: Row): { Chip }
 			if veiled
 				then "Veiled: the next single-target enemy spell at it misses (not charged attacks)."
 				else "Deflecting: the next single-target enemy spell at it hits another enemy instead.",
-			{ icon = if veiled then "Evade" else "Deflect", rounds = row.wardTurns }
+			{ icon = if veiled then "Evade" else "Deflect" }
 		)
 	end
 	if (row.reflect or 0) > 0 then
@@ -229,7 +230,7 @@ function StatusChips.forRow(row: Row): { Chip }
 			`Regen {row.regenTurns}`,
 			"Health",
 			`Regenerating: heals at the end of each round, for {turns(row.regenTurns)}.`,
-			{ icon = "Regen", rounds = row.regenTurns }
+			{ icon = "Regen" }
 		)
 	end
 	if (row.bondTurns or 0) > 0 then
@@ -238,7 +239,7 @@ function StatusChips.forRow(row: Row): { Chip }
 			`Bond {row.bondTurns}`,
 			"Verdant",
 			`Life Bond: part of each enemy spell hit on it goes to the ally who cast it, for {turns(row.bondTurns)}.`,
-			{ icon = "Bond", rounds = row.bondTurns }
+			{ icon = "Bond" }
 		)
 	end
 	-- G42 (A batch 6): turn order, worded apart from damage boosts.
@@ -267,7 +268,7 @@ function StatusChips.forRow(row: Row): { Chip }
 			`Momentum {row.momentum}`,
 			"Zephyr",
 			`Momentum {row.momentum}/{m.Max}: enemy spells deal {row.momentum * m.Guard}% less to it; empowered Zephyr spells spend it all.`,
-			{ icon = "Momentum", count = row.momentum }
+			{ icon = "Momentum" }
 		)
 	end
 	if (row.vitality or 0) > 0 then
@@ -276,7 +277,7 @@ function StatusChips.forRow(row: Row): { Chip }
 			`Vitality {row.vitality}`,
 			"Verdant",
 			`Vitality {row.vitality}/{BattleRules.Vitality.Max}: empowered Verdant spells spend it all for more damage and healing.`,
-			{ icon = "Vitality", count = row.vitality }
+			{ icon = "Vitality" }
 		)
 	end
 	if row.storm then

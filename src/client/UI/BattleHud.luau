@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local HudLayout = require("./HudLayout")
 local StatusChips = require("./StatusChips")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+local StatusIcons = require("@game/ReplicatedStorage/Shared/Art/StatusIcons")
 
 type View = any -- BattleState.View (kept loose to avoid a require cycle through types)
 
@@ -26,7 +27,8 @@ export type Handlers = {
 }
 
 -- P8b: one status chip: a small panel with a color bar and short text.
-type ChipUi = { frame: Frame, bar: Frame, text: TextLabel }
+-- A batch 6: a chip's status icon (once the sheet is uploaded) with its stack and rounds badges.
+type ChipUi = { frame: Frame, bar: Frame, text: TextLabel, icon: ImageLabel, count: TextLabel, rounds: TextLabel }
 
 type RowUi = {
 	button: TextButton,
@@ -830,8 +832,36 @@ local function makeChip(parent: Instance): ChipUi
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	frame.Name, bar.Name, text.Name = "Chip", "Bar", "Text"
-	return { frame = frame, bar = bar, text = text }
+	local icon: ImageLabel = make("ImageLabel", {
+		Parent = frame,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(BattleHud.ChipHeight, BattleHud.ChipHeight),
+		ScaleType = Enum.ScaleType.Fit,
+		Visible = false,
+	})
+	-- Badges over the icon's corners, outlined to read on it: stacks at the bottom right, rounds at the top right.
+	local function badge(anchor: Vector2, position: UDim2, tint: string): TextLabel
+		return label({
+			Parent = icon,
+			AnchorPoint = anchor,
+			Position = position,
+			Size = UDim2.fromScale(0.62, 0.62),
+			Font = Enum.Font.GothamBold,
+			TextScaled = true,
+			TextWrapped = false,
+			TextColor3 = color(tint),
+			TextStrokeTransparency = 0.15,
+			TextStrokeColor3 = color("Night"),
+			ZIndex = 2,
+		})
+	end
+	local count = badge(Vector2.new(1, 1), UDim2.fromScale(1.1, 1.12), "Parchment")
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	local rounds = badge(Vector2.new(1, 0), UDim2.fromScale(1.1, -0.12), "Gold")
+	rounds.TextXAlignment = Enum.TextXAlignment.Right
+	frame.Name, bar.Name, text.Name, icon.Name = "Chip", "Bar", "Text", "Icon"
+	count.Name, rounds.Name = "Count", "Rounds"
+	return { frame = frame, bar = bar, text = text, icon = icon, count = count, rounds = rounds }
 end
 
 -- P8b: the row's chips that fit, then "+N" for the rest (their words are in the details panel).
@@ -852,10 +882,31 @@ local function drawChips(row: RowUi, chips: { StatusChips.Chip })
 			table.insert(list, copy)
 		end
 	end
-	local shown, hidden = StatusChips.fit(list, width, chipWidth, gap)
-	local items: { { text: string, color: string } } = {}
+	-- A batch 6: a chip with an icon is that much wider: the icon (a square as tall as the chip, then 2 px) takes the
+	-- place of the color bar and its 7 px.
+	local height = row.status.AbsoluteSize.Y
+	if height < 1 then
+		height = BattleHud.ChipHeight
+	end
+	local iconExtra = height + 2 - 7
+	local icons: { [string]: StatusIcons.Icon } = {}
+	for _, chip in list do
+		local icon = if chip.icon then StatusIcons.get(chip.icon) else nil
+		if icon then
+			icons[chip.text] = icon
+		end
+	end
+	local function measure(text: string): number
+		return chipWidth(text) + (if icons[text] then iconExtra else 0)
+	end
+	local shown, hidden = StatusChips.fit(list, width, measure, gap)
+	type Item = { text: string, color: string, icon: StatusIcons.Icon?, count: number?, rounds: number? }
+	local items: { Item } = {}
 	for _, chip in shown do
-		table.insert(items, { text = chip.text, color = chip.color })
+		table.insert(
+			items,
+			{ text = chip.text, color = chip.color, icon = icons[chip.text], count = chip.count, rounds = chip.rounds }
+		)
 	end
 	if hidden > 0 then
 		table.insert(items, { text = `+{hidden}`, color = "Mist" })
@@ -868,16 +919,32 @@ local function drawChips(row: RowUi, chips: { StatusChips.Chip })
 		local item = items[index]
 		ui.frame.Visible = item ~= nil
 		if item then
-			local w = chipWidth(item.text)
+			local w = measure(item.text)
 			-- A long first chip (a telegraph) gives way to the "+N" chip after it.
 			if index == 1 and hidden > 0 and #items == 2 then
-				w = math.min(w, width - gap - chipWidth(items[2].text))
+				w = math.min(w, width - gap - measure(items[2].text))
 			end
 			w = math.max(0, math.min(w, width - x))
 			ui.frame.Position = UDim2.fromOffset(x, 0)
 			ui.frame.Size = UDim2.new(0, w, 1, 0)
 			ui.bar.BackgroundColor3 = color(item.color)
 			ui.text.Text = item.text
+			local icon = item.icon
+			ui.icon.Visible = icon ~= nil
+			ui.bar.Visible = icon == nil
+			if icon then
+				ui.icon.Image = icon.image
+				ui.icon.ImageRectOffset = Vector2.new(icon.x, icon.y)
+				ui.icon.ImageRectSize = Vector2.new(icon.size, icon.size)
+				ui.icon.Size = UDim2.fromOffset(height, height)
+				ui.count.Text = if item.count then `×{item.count}` else ""
+				ui.rounds.Text = if item.rounds then `{item.rounds}` else ""
+				ui.text.Position = UDim2.fromOffset(height + 2, 0)
+				ui.text.Size = UDim2.new(1, -(height + 6), 1, 0)
+			else
+				ui.text.Position = UDim2.fromOffset(7, 0)
+				ui.text.Size = UDim2.new(1, -11, 1, 0)
+			end
 			x += w + gap
 		end
 	end

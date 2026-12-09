@@ -52,6 +52,7 @@ local function everything(): any
 		ward = "Veiled (1)",
 		reflect = 80,
 		taunting = true,
+		tauntTurns = 1,
 		guard = 40,
 		charm = 20,
 		regenTurns = 3,
@@ -111,11 +112,12 @@ return function(T)
 			end
 		end
 		T.equal(by.Burn.count, 2, "two burns")
-		T.equal(by.Burn.rounds, 2)
+		T.equal(by.Burn.rounds, nil, "its words already say its rounds (Burn 2)")
 		T.truthy(string.find(by.Burn.detail, "2 burns", 1, true) ~= nil, by.Burn.detail)
-		T.equal(by.Momentum.count, 2)
-		T.equal(by.Vitality.count, 1)
-		T.equal(by.Haste.rounds, 2)
+		T.equal(by.Momentum.count, nil, "its words already say its charges (Momentum 2)")
+		T.equal(by.Haste.rounds, 2, "Haste +1 says how much, the badge how long")
+		T.equal(by.Taunt.rounds, 1)
+		T.equal(by.Frozen.rounds, 1)
 		T.equal(by.Stunned.icon, "Interrupt")
 		T.truthy(by.Charm.icon ~= by.Haste.icon, "a damage boost and a haste never share an icon")
 		T.truthy(string.find(by.Charm.text, "Power", 1, true) ~= nil, by.Charm.text)

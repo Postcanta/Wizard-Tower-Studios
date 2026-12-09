@@ -7,6 +7,8 @@ local EffectPlan = require("../src/shared/Art/EffectPlan")
 local Palette = require("../src/shared/Art/Palette")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local StatusArt = require("../src/shared/Art/StatusArt")
+local StatusIcons = require("../src/shared/Art/StatusIcons")
+local fs = require("@lune/fs")
 
 -- Every StatusKind in CombatTypes (keep in step with it).
 local KINDS = {
@@ -217,4 +219,33 @@ return function(T)
 		local notes = StatusArt.notes(events)
 		T.equal(notes[#notes].what, "Used", "and it ends spent, not run out")
 	end)
+
+	T.test(
+		"A6: every status has its own icon cell, in the art source's order, on a sheet Roblox takes whole",
+		function()
+			local used: { [number]: string } = {}
+			for _, kind in KINDS do
+				local slot = StatusIcons.Slots[kind]
+				T.truthy(slot ~= nil, `{kind} has an icon`)
+				if slot then
+					T.truthy(used[slot] == nil, `{kind}'s slot {slot} is its own`)
+					used[slot] = kind
+					local x, y = StatusIcons.cell(kind)
+					T.truthy(x ~= nil and y ~= nil and (x :: number) + StatusIcons.Cell <= StatusIcons.Size, kind)
+					T.truthy((y :: number) + StatusIcons.Cell <= StatusIcons.Size, kind)
+				end
+			end
+			T.truthy(StatusIcons.Size <= 1024, "Roblox keeps images up to 1024 px whole")
+			-- icon_spec.ORDER (the art) lists the same slots.
+			local source = fs.readFile("art/vfx/status-icons/icon_spec.py")
+			local list = string.match(source, "ORDER = %[(.-)%]") or ""
+			local index = 0
+			for name in string.gmatch(list, '"(%a+)"') do
+				T.equal(StatusIcons.Slots[name], index, `{name} sits in the same slot in icon_spec.py`)
+				index += 1
+			end
+			T.equal(index, #KINDS)
+			T.equal(StatusIcons.get("Burn"), nil, "no icon until the sheet is uploaded (words only)")
+		end
+	)
 end
