@@ -13,6 +13,7 @@ local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local EmberLooks = require("./EmberLooks")
 local GlacierLooks = require("./GlacierLooks")
 local LookKit = require("./LookKit")
+local ReactionLooks = require("./ReactionLooks")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local TempestLooks = require("./TempestLooks")
 local VerdantLooks = require("./VerdantLooks")
@@ -29,9 +30,9 @@ local UP = LookKit.UP
 local STAGE = LookKit.STAGE
 
 -- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier, batch 3: Tempest, batch 4: Verdant,
--- batch 5: Zephyr).
+-- batch 5: Zephyr). Batch 7: the team-up reactions and boss phase surges.
 local looks: { [string]: Look } = table.clone(EmberLooks)
-for _, school in { GlacierLooks, TempestLooks, VerdantLooks, ZephyrLooks } do
+for _, school in { GlacierLooks, TempestLooks, VerdantLooks, ZephyrLooks, ReactionLooks } do
 	for name, look in school do
 		looks[name] = look
 	end

@@ -18,6 +18,7 @@ local SpellDetails = require("@game/ReplicatedStorage/Shared/Spells/SpellDetails
 local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
 local StatusArt = require("@game/ReplicatedStorage/Shared/Art/StatusArt")
 local StatusChips = require("./StatusChips")
+local TelegraphArt = require("@game/ReplicatedStorage/Shared/Art/TelegraphArt")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
 type PrivateHandSnapshot = CombatTypes.PrivateHandSnapshot
@@ -68,6 +69,8 @@ export type State = {
 	tallies: { [string]: Tally }, -- P8c: per player, reset when a battle or rematch starts
 	lastCasterId: string?, -- P8c: who cast the spell whose events are landing (shields name no caster)
 	closed: boolean, -- battle cleaned up: hide the HUD
+	-- A batch 7: team-up and boss phase callouts, each shown in turn from the moment its event lands.
+	callouts: { { callout: TelegraphArt.Callout, from: number } },
 }
 
 export type RowView = {
@@ -110,6 +113,7 @@ export type RowView = {
 	-- P9: enemies: what it will do this round (telegraphs) or a charge winding up, e.g. "Next: Frost Lance at you"
 	intent: string?,
 	intentDanger: boolean, -- P9: a charged attack goes off this round (the HUD can make it stand out)
+	intentKind: string?, -- A batch 7: what the first plan will do (TelegraphArt.Intent), for the chip's icon
 	energy: number,
 	ready: boolean,
 	connected: boolean,
@@ -158,6 +162,8 @@ export type View = {
 		leaveEnabled: boolean,
 		summary: { string }, -- P8c: "Won in 8 rounds", then a line per player
 	}?,
+	-- A batch 7: a team-up ("Team-up! Overcharge") or a boss's new phase, with how far through its time it is (0..1).
+	callout: (TelegraphArt.Callout & { progress: number })?,
 }
 
 local BattleState = {}
@@ -166,6 +172,8 @@ BattleState.LogLines = 4
 BattleState.HistoryLines = 200 -- P8c: the full log keeps this many lines
 BattleState.NoticeSeconds = 3
 BattleState.ShakeSeconds = 0.4 -- a refused or unaffordable card shakes this long (U22)
+BattleState.CalloutSeconds = 1.8 -- A batch 7: how long a team-up or boss phase callout shows
+BattleState.MaxCallouts = 3 -- waiting to show at once; more in one round are dropped (the log has them all)
 
 local REJECT_TEXT: { [string]: string } = {
 	NotEnoughEnergy = "Not enough energy for that spell",
@@ -207,6 +215,7 @@ function BattleState.new(): State
 		tallies = {},
 		lastCasterId = nil,
 		closed = false,
+		callouts = {},
 	}
 end
 
@@ -305,6 +314,7 @@ function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot, now: 
 		state.logOpen = false
 		state.tallies = {}
 		state.lastCasterId = nil
+		state.callouts = {}
 	elseif current.round ~= snapshot.round or current.phase ~= snapshot.phase then
 		-- P8c: a rematch starts the numbers again; the full log keeps going with a divider.
 		if current.phase == "Finished" and snapshot.phase ~= "Finished" and snapshot.phase ~= "Cleanup" then
@@ -653,6 +663,30 @@ function BattleState.applyPresentation(state: State, batch: PresentationBatch, n
 	return startAt - now
 end
 
+-- A batch 7: a callout for an event that has just landed (team-ups and boss phases), queued after any showing.
+local function callout(state: State, event: PresentationEvent, now: number)
+	local made: TelegraphArt.Callout? = nil
+	if event.kind == "Reaction" then
+		made = TelegraphArt.teamUp(event.reaction)
+	elseif event.kind == "BossPhase" then
+		local boss = participant(state, event.participantId)
+		made = TelegraphArt.bossPhase(event.name, TelegraphArt.phaseSchool(boss and boss.enemyKind, event.phase))
+	end
+	if not made then
+		return
+	end
+	local queue = state.callouts
+	while queue[1] and queue[1].from + BattleState.CalloutSeconds <= now do
+		table.remove(queue, 1)
+	end
+	if #queue >= BattleState.MaxCallouts then
+		return
+	end
+	local last = queue[#queue]
+	local from = if last then math.max(now, last.from + BattleState.CalloutSeconds) else now
+	table.insert(queue, { callout = made, from = from })
+end
+
 -- Call every frame (U23): adds log lines whose moment has come and, once everything queued has been shown, applies
 -- the snapshot and hand that were waiting. Returns true when the snapshot changed.
 function BattleState.advance(state: State, now: number): boolean
@@ -660,6 +694,7 @@ function BattleState.advance(state: State, now: number): boolean
 		local item = table.remove(state.pendingLog, 1) :: any
 		pushLog(state, BattleState.describe(state, item.event))
 		tally(state, item.event) -- P8c
+		callout(state, item.event, now) -- A batch 7
 	end
 	if now < state.playbackEnd then
 		return false
@@ -1093,7 +1128,14 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	-- still winding up.
 	local intentParts = {}
 	local danger = false
+	local intentKind: string? = nil
 	for _, telegraph in p.intents or {} do
+		local planned = SpellConfig.ById[telegraph.spellId]
+		if telegraph.charged then
+			intentKind = "Charge"
+		elseif planned and not intentKind then
+			intentKind = TelegraphArt.intentOf(planned)
+		end
 		local who = targetName(state, telegraph.targetId)
 		local spell = SpellConfig.ById[telegraph.spellId]
 		-- G42: in a battle ordered by initiative: before or after your ordinary spells.
@@ -1113,6 +1155,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local intent: string? = if #intentParts > 0 then "Next: " .. table.concat(intentParts, ", ") else nil
 	if not intent and p.charging and p.health > 0 then
 		intent = `Charging {spellName(p.charging.spellId)} at {targetName(state, p.charging.targetId)}`
+		intentKind = "Charge"
 	end
 	local row: RowView = {
 		id = p.id,
@@ -1153,6 +1196,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		delayTurns = delayTurns,
 		intent = intent,
 		intentDanger = danger,
+		intentKind = intentKind,
 		energy = p.energy,
 		ready = p.hasActed,
 		connected = p.connected,
@@ -1280,6 +1324,16 @@ function BattleState.view(state: State, now: number): View
 	end
 	local held = rowDetails(state.holdRowId)
 	view.inspect, view.inspectHeld = held or rowDetails(state.hoverRowId), held ~= nil
+
+	-- A batch 7: the callout showing now.
+	for _, item in state.callouts do
+		local progress = (now - item.from) / BattleState.CalloutSeconds
+		if progress >= 0 and progress < 1 then
+			local c = item.callout
+			view.callout = { text = c.text, colors = c.colors, style = c.style, progress = progress }
+			break
+		end
+	end
 
 	if snapshot.phase == "Finished" and snapshot.outcome then
 		view.banner = {

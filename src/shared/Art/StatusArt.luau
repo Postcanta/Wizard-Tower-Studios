@@ -52,6 +52,9 @@ StatusArt.CrownSlots = 3 -- statuses shown over one head at once (the HUD lists 
 StatusArt.LoudBody = 3 -- statuses round one body shown in full; the rest go quiet
 
 StatusArt.Statuses = table.freeze({
+	-- A batch 7: a charged attack winding up (not a status on the server: StatusFx reads it from `charging`). Its amount
+	-- is the rounds until it lands (0: this round).
+	Charging = { layer = "Body", rank = 0, school = "Tempest", family = "Boss", always = true },
 	Freeze = { layer = "Body", rank = 1, school = "Glacier", family = "Bane", always = true },
 	Interrupt = { layer = "Crown", rank = 2, school = "Tempest", family = "Bane", always = true },
 	Vulnerable = { layer = "Body", rank = 3, school = "Tempest", family = "Boss" },
@@ -184,6 +187,10 @@ function StatusArt.notes(events: { PresentationEvent }): { Note }
 		if event.kind == "SpellCast" then
 			school = schoolOf(event.spellId)
 			local spell = SpellConfig.ById[event.spellId]
+			if spell and spell.charge then
+				-- A batch 7: a charged spell is cast only when its charge goes off (it winds up with ChargeStarted).
+				note(event.casterId, "Charging", "Used")
+			end
 			if spell and StatusArt.dealsDamage(spell) then
 				-- G29: a damaging spell uses up its caster's charm (and weakness).
 				note(event.casterId, "Charm", "Used")
@@ -211,6 +218,10 @@ function StatusArt.notes(events: { PresentationEvent }): { Note }
 			then
 				note(event.targetId, event.status, "Used")
 			end
+		elseif event.kind == "ChargeStarted" then
+			note(event.casterId, "Charging", "Applied", schoolOf(event.spellId))
+		elseif event.kind == "ChargeBroken" then
+			note(event.casterId, "Charging", "Broken")
 		elseif event.kind == "Dispelled" then
 			note(event.targetId, "Shield", "Broken")
 			note(event.targetId, "Charm", "Broken")

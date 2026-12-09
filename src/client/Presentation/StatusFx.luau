@@ -20,6 +20,7 @@ local ArenaView = require("./ArenaView")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local StatusArt = require("@game/ReplicatedStorage/Shared/Art/StatusArt")
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local VfxKit = require("./VfxKit")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
@@ -1427,6 +1428,145 @@ shapes.Vulnerable = {
 	end,
 }
 
+-- Charging (A batch 7): a charged attack winding up. Power gathers in front of the enemy: a bright core in a soft
+-- shell, motes drawn in from all round and a glyph ring on the ground that tightens and quickens as the landing
+-- nears (amount: rounds left, 0 = this round). Released, the core flashes and blasts out; broken, it sputters apart.
+shapes.Charging = {
+	cost = 4,
+	build = function(a)
+		a.data.core = block(a, a.skin.glow, Vector3.one * 0.55 * a.u, 0.1, Enum.PartType.Ball)
+		a.data.shell = block(a, a.skin.color, Vector3.one * 1.1 * a.u, 0.72, Enum.PartType.Ball)
+		a.data.ring = ring(a, a.radius * 1.25, a.skin.color, 0.3)
+		a.data.inner = ring(a, a.radius * 0.8, a.skin.glow, 0.45)
+		a.data.lamp = lamp(a, a.data.core.part, a.skin.glow, 10 * a.u, 1)
+		local well = holder(a, Vector3.one * 3.2 * a.u)
+		a.data.well = well
+		local emitter = motes(a, well, {
+			rate = 14,
+			size = 0.16 * a.u,
+			speed = NumberRange.new(2.2 * a.u, 3 * a.u),
+			life = 0.55,
+			drag = 0.5,
+		})
+		-- Drawn in: motes start on a sphere round the core and fly inward.
+		emitter.Shape = Enum.ParticleEmitterShape.Sphere
+		emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+		emitter.SpreadAngle = Vector2.zero
+	end,
+	step = function(a, t)
+		local urgent = a.amount <= 0
+		local heat = if urgent then 1 else 0.55
+		local at = a.ground + UP * a.height * 0.95 + a.facing * a.radius * 1.1
+		a.center = at
+		local quick = if urgent then 2.2 else 1
+		local core: Piece = a.data.core
+		core.part.CFrame = CFrame.new(at)
+		local beat = 0.5 + 0.5 * math.sin(t * 5 * quick + a.phase)
+		core.scale = (0.75 + 0.35 * heat) * (0.92 + 0.16 * beat)
+		local shell: Piece = a.data.shell
+		shell.part.CFrame = CFrame.new(at)
+		shell.scale = (0.8 + 0.4 * heat) * (1.05 - 0.1 * beat)
+		a.data.well.CFrame = CFrame.new(at)
+		a.data.lamp.mul = 0.6 + 0.9 * heat * (0.7 + 0.3 * beat)
+		local r: Piece = a.data.ring
+		r.part.CFrame = CFrame.new(a.ground + UP * 0.1) * CFrame.Angles(0, t * 0.6 * quick + a.phase, 0)
+		r.scale = 1 - 0.18 * heat
+		local inner: Piece = a.data.inner
+		inner.part.CFrame = CFrame.new(a.ground + UP * 0.12) * CFrame.Angles(0, -t * 1.1 * quick, 0)
+		inner.fade = 0.3 * (1 - beat)
+		for _, glow in a.glows do
+			glow.rate = 14 * (0.6 + 0.7 * heat)
+		end
+	end,
+	finish = {
+		Used = function(a)
+			-- Released: a flash, the core blasts forward and a shock ring runs out over the ground.
+			local l = a.data.lamp.light
+			l.Brightness = 6
+			VfxKit.tween(l, 0.45, { Brightness = 0 })
+			local core: Piece = a.data.core
+			VfxKit.tween(core.part, 0.1, { Size = core.part.Size * 2.2, Transparency = 0 })
+			task.delay(0.1, function()
+				if core.part.Parent then
+					VfxKit.tween(core.part, 0.3, {
+						CFrame = core.part.CFrame + a.facing * 4 * a.u,
+						Size = core.part.Size * 0.3,
+						Transparency = 1,
+					}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				end
+			end)
+			local shell: Piece = a.data.shell
+			VfxKit.tween(shell.part, 0.35, { Size = shell.part.Size * 2.4, Transparency = 1 })
+			for _, name in { "ring", "inner" } do
+				local piece: Piece = a.data[name]
+				VfxKit.tween(
+					piece.part,
+					0.45,
+					{ Size = piece.part.Size * 1.8, Transparency = 1 },
+					Enum.EasingStyle.Quart
+				)
+			end
+			puff(a.model.Parent or a.model, a.center, a.skin.glow, 18, {
+				rate = 0,
+				size = 0.3 * a.u,
+				speed = NumberRange.new(4 * a.u, 8 * a.u),
+				life = 0.45,
+				spread = 180,
+				drag = 4,
+				texture = a.skin.mote,
+			})
+			return 0.5
+		end,
+		Broken = function(a)
+			-- Broken by a freeze or a stun: the core sputters, gutters grey and bursts into dull sparks.
+			local core: Piece = a.data.core
+			local l = a.data.lamp.light
+			for i = 0, 3 do
+				task.delay(i * 0.07, function()
+					if core.part.Parent then
+						core.part.Transparency = if i % 2 == 0 then 0.7 else 0.1
+						l.Brightness = if i % 2 == 0 then 0.2 else 2
+					end
+				end)
+			end
+			task.delay(0.3, function()
+				if not core.part.Parent then
+					return
+				end
+				l.Brightness = 0
+				for _, piece in a.pieces do
+					VfxKit.tween(piece.part, 0.35, {
+						Color = a.skin.dull,
+						Transparency = 1,
+						Size = piece.part.Size * 0.5,
+					})
+				end
+				puff(a.model.Parent or a.model, a.center, a.skin.dull, 16, {
+					rate = 0,
+					size = 0.3 * a.u,
+					speed = NumberRange.new(2.5 * a.u, 5 * a.u),
+					life = 0.6,
+					spread = 180,
+					drag = 3,
+					accel = -UP * 6 * a.u,
+				})
+				puff(a.model.Parent or a.model, a.center, GREY, 6, {
+					rate = 0,
+					size = 0.8 * a.u,
+					speed = NumberRange.new(0.5 * a.u, 1.2 * a.u),
+					life = 0.9,
+					spread = 180,
+					texture = VfxKit.Textures.Smoke,
+					glow = 0,
+					drag = 2,
+				})
+			end)
+			return 0.75
+		end,
+	},
+}
+
 -- The loop -------------------------------------------------------------------------------------------------------
 
 local function eased(x: number): number
@@ -1677,6 +1817,17 @@ function StatusFx.sync(view: any, snapshot: BattleSnapshot?, reduce: boolean?)
 	end
 	local want: { [string]: { id: string, kind: string, amount: number, turns: number, stacks: number } } = {}
 	for _, p in snapshot.participants do
+		-- A batch 7: a charge winding up shows as Charging, in its spell's school.
+		local charging = p.charging
+		if p.health > 0 and charging then
+			local key = keyOf(p.id, "Charging")
+			local rounds = math.max(0, charging.landsRound - snapshot.round)
+			want[key] = { id = p.id, kind = "Charging", amount = rounds, turns = rounds, stacks = 1 }
+			local spell = SpellConfig.ById[charging.spellId]
+			if spell and not fx.auras[key] then
+				fx.sources[key] = spell.school
+			end
+		end
 		if p.health > 0 then
 			for _, status in p.statuses do
 				if StatusArt.shows(status) and shapes[status.kind] then

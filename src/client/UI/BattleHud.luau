@@ -86,6 +86,12 @@ export type Hud = {
 	textScale: number, -- P8d: the layout's room for text (1 = default)
 	chipHeight: number, -- P8d
 	textSizes: { [UITextSizeConstraint]: number }, -- P8d: shrink-to-fit labels and their default largest size
+	-- A batch 7: a team-up or boss phase callout over the arena, its rim in the two schools' colors.
+	callout: Frame,
+	calloutText: TextLabel,
+	calloutGradient: UIGradient,
+	calloutStroke: UIStroke,
+	calloutScale: UIScale,
 }
 
 local BattleHud = {}
@@ -482,6 +488,36 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		{ Parent = hud.hint, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = 16 }
 	)] =
 		16
+	-- A batch 7: the callout.
+	hud.callout = make("Frame", {
+		Parent = root,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = color("Night"),
+		BackgroundTransparency = 0.2,
+		Visible = false,
+		ZIndex = 4,
+	}, { corner(12) })
+	hud.calloutStroke = make("UIStroke", { Parent = hud.callout, Thickness = 2.5, Color = Color3.new(1, 1, 1) })
+	hud.calloutGradient = make("UIGradient", { Parent = hud.calloutStroke })
+	hud.calloutScale = make("UIScale", { Parent = hud.callout })
+	hud.calloutText = label({
+		Parent = hud.callout,
+		Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.GothamBold,
+		TextScaled = true,
+		TextWrapped = false,
+		TextColor3 = color("Parchment"),
+		TextStrokeTransparency = 0.4,
+		ZIndex = 5,
+	})
+	make("UIPadding", {
+		Parent = hud.calloutText,
+		PaddingLeft = UDim.new(0, 14),
+		PaddingRight = UDim.new(0, 14),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+	})
+	hud.callout.Name, hud.calloutText.Name = "Callout", "Text"
 	root.Name = "Root"
 	hud.topBar.Name, hud.hint.Name, hud.log.Name = "TopBar", "Hint", "Log"
 	hud.pass.Name, hud.banner.Name = "PassButton", "Banner"
@@ -793,6 +829,10 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	place(hud.pass, layout.pass)
 	local view = layout.battleView
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
+	-- A batch 7: the callout sits over the arena, a little above the middle (anchored at its centre).
+	local calloutW = math.min(view.w * 0.8, 380 * s)
+	hud.callout.Position = UDim2.fromOffset(view.x + view.w / 2, view.y + view.h * 0.36)
+	hud.callout.Size = UDim2.fromOffset(calloutW, math.floor(42 * s))
 	local function rows(list: { RowUi }, rects: { HudLayout.Rect }, prefix: string)
 		while #list < #rects do
 			table.insert(list, makeRow(hud, hud.root))
@@ -1096,6 +1136,24 @@ function BattleHud.render(hud: Hud, view: View)
 		end
 	else
 		hud.logCount = -1
+	end
+
+	-- A batch 7: the callout pops in, holds, then fades (stays put with reduce motion: no pop).
+	local callout = view.callout
+	hud.callout.Visible = callout ~= nil and view.banner == nil
+	if callout then
+		local first = color(callout.colors[1] or "Gold")
+		local second = color(callout.colors[2] or callout.colors[1] or "Gold")
+		hud.calloutText.Text = callout.text
+		hud.calloutText.TextColor3 = if callout.style == "Boss" then color("Gold") else color("Parchment")
+		hud.calloutGradient.Color = ColorSequence.new(first, second)
+		local p = callout.progress
+		local fade = math.clamp((p - 0.8) / 0.2, 0, 1)
+		hud.calloutScale.Scale = 0.85 + 0.15 * math.min(1, p / 0.1) ^ 0.5
+		hud.callout.BackgroundTransparency = 0.2 + 0.8 * fade
+		hud.calloutStroke.Transparency = fade
+		hud.calloutText.TextTransparency = fade
+		hud.calloutText.TextStrokeTransparency = 0.4 + 0.6 * fade
 	end
 
 	local banner = view.banner

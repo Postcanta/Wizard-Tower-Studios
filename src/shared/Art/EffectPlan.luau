@@ -48,6 +48,7 @@ export type Cue = {
 	aura: boolean?, -- A batch 6: the cue is about a lasting status on its target (StatusFx flares or forms its aura)
 	look: string?, -- A (VFX overhaul): the spell's signature look (SpellLooks); nil = the plain effect
 	power: number?, -- with `look`: the spell's energy cost, so bigger spells get bigger spectacle
+	phase: number?, -- A batch 7: BossSurge cues: the phase the boss entered (its school: TelegraphArt.phaseSchool)
 }
 
 export type Visual = {
@@ -494,8 +495,8 @@ EffectPlan.StatusColors = table.freeze({
 	Deflect = "Zephyr", -- P6
 } :: { [string]: string })
 
--- G40, P7: how each reaction (ReactionConfig) shows on its target: a StatusVisuals one-off look and its color. Their
--- own art for Overcharge, Stormguard, Living Bastion and the P7b reactions is a P8 item; until then they reuse existing looks.
+-- G40, P7: how each reaction (ReactionConfig) shows on its target: a StatusVisuals one-off look and its color, played
+-- only if its signature look (A batch 7: ReactionLooks, "Reaction" .. id) can't be.
 EffectPlan.ReactionLooks = table.freeze({
 	ThermalShatter = { status = "Shatter", color = "Glacier" },
 	Overcharge = { status = "Energy", color = "Tempest" },
@@ -903,7 +904,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.ReviveSeconds
 		elseif event.kind == "Reaction" and ReactionLooks[event.reaction] then
-			-- G40, P7: the reaction's look on the target; its damage or shield (the next event) lands with it.
+			-- G40, P7: the reaction's look on the target; its damage or shield (the next event) lands with it. A batch 7:
+			-- each reaction has its own look blending its two schools.
 			local look = ReactionLooks[event.reaction]
 			add({
 				at = t,
@@ -913,6 +915,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = look.status,
+				look = `Reaction{event.reaction}`,
 			})
 			landed = t
 			t += T.ShatterSeconds
@@ -950,7 +953,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.AfterStatus
 		elseif event.kind == "BossPhase" or event.kind == "Summoned" then
-			-- P9: the boss surges (a power flare on it), or a summoned enemy sprouts on its dais (leaves rising).
+			-- P9: the boss surges (a power flare on it), or a summoned enemy sprouts on its dais (leaves rising). A batch 7:
+			-- the surge has its own look in the phase's school.
 			add({
 				at = t,
 				effect = "Status",
@@ -959,6 +963,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				scale = if event.kind == "BossPhase" then 1.6 else 1,
 				duration = T.StatusSeconds,
 				status = if event.kind == "BossPhase" then "Energy" else "Regen",
+				look = if event.kind == "BossPhase" then "BossSurge" else nil,
+				phase = if event.kind == "BossPhase" then event.phase else nil,
 			})
 			landed = t
 			t += T.AfterStatus

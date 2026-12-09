@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+<title>IntentHeal</title>
+<defs><linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="160"><stop offset="0" stop-color="#2A3C4A"/><stop offset="1" stop-color="#22303A"/></linearGradient><linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="188"><stop offset="0" stop-color="#1D2A3A"/><stop offset="1" stop-color="#131B24"/></linearGradient><linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="188"><stop offset="0" stop-color="#93E8A3"/><stop offset="1" stop-color="#6FCC81"/></linearGradient><linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="0" y1="50.0" x2="0" y2="150.0"><stop offset="0" stop-color="#90E7A1"/><stop offset="1" stop-color="#7BE38F"/></linearGradient><linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="0" y1="50.0" x2="0" y2="150.0"><stop offset="0" stop-color="#90E7A1"/><stop offset="1" stop-color="#7BE38F"/></linearGradient></defs>
+<g id="tile">
+<path d="M46.0 12.0 H154.0 C172.7782 12.0 188.0 27.221799999999998 188.0 46.0 V154.0 C188.0 172.7782 172.7782 188.0 154.0 188.0 H46.0 C27.221799999999998 188.0 12.0 172.7782 12.0 154.0 V46.0 C12.0 27.221799999999998 27.221799999999998 12.0 46.0 12.0 Z" fill="url(#g2)"/>
+<path d="M56.0 40.0 H144.0 C152.8368 40.0 160.0 47.1632 160.0 56.0 V144.0 C160.0 152.8368 152.8368 160.0 144.0 160.0 H56.0 C47.1632 160.0 40.0 152.8368 40.0 144.0 V56.0 C40.0 47.1632 47.1632 40.0 56.0 40.0 Z" fill="url(#g1)"/>
+<path d="M100 48 C128.72 48 152 71.28 152 100 C152 128.72 128.72 152 100 152 C71.28 152 48 128.72 48 100 C48 71.28 71.28 48 100 48 Z" fill="none" stroke="#7BE38F" stroke-opacity="0.24" stroke-width="1.4"/>
+<path d="M46.0 14.0 H154.0 C171.6736 14.0 186.0 28.3264 186.0 46.0 V154.0 C186.0 171.6736 171.6736 186.0 154.0 186.0 H46.0 C28.3264 186.0 14.0 171.6736 14.0 154.0 V46.0 C14.0 28.3264 28.3264 14.0 46.0 14.0 Z" fill="none" stroke="url(#g3)" stroke-width="4.0"/>
+</g>
+<g id="glyph" stroke-linecap="round" stroke-linejoin="round">
+<path d="M88 58 L112 58 L112 88 L142 88 L142 112 L112 112 L112 142 L88 142 L88 112 L58 112 L58 88 L88 88 Z" fill="url(#g4)" fill-opacity="0.24" stroke="url(#g4)" stroke-width="7"/>
+<path d="M136 51 L138.47 59.53 L147 62 L138.47 64.47 L136 73 L133.53 64.47 L125 62 L133.53 59.53 Z" fill="url(#g5)" fill-opacity="1.0"/>
+</g>
+</svg>
