@@ -1,16 +1,18 @@
 # Arcane Academy status icons: the editable source (A batch 6).
 #
-# Every icon is a tile (drawn by build_icons.py from the icon's color: rim, dark inset, faint rune ring) with a glyph
-# on it. Glyphs are SVG path data in a 200 x 200 cell (y down, centre 100,100), so they can be edited here or in any
-# vector editor (build_icons.py also writes each icon as a standalone .svg in svg/). Keep glyphs inside about
-# 48..152 and strokes bold (8 to 11 units): build_icons.py draws them GLYPH_SCALE bigger, and the HUD shows these at
-# 17 to 40 px.
+# The look follows the user's reference sheet (2026-12-09): every icon is a rounded tile with a thin rim in the
+# status color, a dark navy body, a slightly lighter inset and a faint circle (all drawn by build_icons.py), and on it
+# one clean outlined symbol in the same color with a light see-through fill. No glow, no gloss.
+#
+# Glyphs are SVG path data in a 200 x 200 cell (y down, centre 100,100), so they can be edited here or in any vector
+# editor (build_icons.py also writes each icon as a standalone .svg in svg/). Keep glyphs inside about 50..150 (the
+# inset is 40..160) and outlines W units wide: the HUD shows these at 17 to 40 px.
 #
 # Layer kinds (drawn in order):
-#   shape(d)  the glyph's body: a soft gradient fill under a bold gradient outline, with a glow
-#   line(d)   a bold stroke only (details: crosses, arrows, ticks)
+#   shape(d)  an outlined symbol with a light see-through fill
+#   line(d)   a stroke only (crosses, arrows, ticks)
 #   solid(d)  a fill only (sparks, sand, dots)
-#   cut(d)    a stroke in the inset's dark color, to separate overlapping parts (linked rings)
+#   cut(d)    a stroke in the inset's color, to separate overlapping parts (linked rings)
 # Colors: "main" (the icon's color), "light" (paler), "deep" (darker), "white", or a hex string.
 
 import math
@@ -26,26 +28,29 @@ ORDER = [
 
 COLORS = {
     "Shield": "#6FA8FF",
-    "Burn": "#FF8A3D",
+    "Burn": "#FF9447",
     "Freeze": "#7FE6FF",
-    "Regen": "#5BE08A",
-    "Charm": "#F2C14E",
-    "Weakness": "#A77CFF",
-    "Hasted": "#4FD8C8",
-    "Delayed": "#8E96B8",
-    "Mark": "#FF6B6B",
-    "Reflect": "#B3BCFF",
-    "Guarded": "#A9B6CC",
-    "Storm": "#D07BFF",
-    "Vulnerable": "#FF4D6A",
+    "Regen": "#6BE08E",
+    "Charm": "#F5C64F",
+    "Weakness": "#B07CFF",
+    "Hasted": "#56D8C4",
+    "Delayed": "#9AA3C4",
+    "Mark": "#FF6F6F",
+    "Reflect": "#AAB4FF",
+    "Guarded": "#A3ADBF",
+    "Storm": "#D47BFF",
+    "Vulnerable": "#FF5C78",
     "Interrupt": "#FFE066",
-    "Taunt": "#FF7FC8",
-    "Evade": "#E3EEFF",
+    "Taunt": "#FF85C8",
+    "Evade": "#DDE8FF",
     "Deflect": "#7FF0C4",
     "Bond": "#3FD69A",
     "Vitality": "#C6F26B",
     "Momentum": "#5CC8FF",
 }
+
+W = 7  # outline width (units): a touch bolder than the reference so it holds up at 17 px
+THIN = 4.5  # secondary details
 
 
 # Path helpers -------------------------------------------------------------------------------------------------------
@@ -87,24 +92,22 @@ def star4(cx, cy, R, r):
     return poly(pts)
 
 
-def rotate(points, deg, cx=100, cy=100):
-    a = math.radians(deg)
-    c, s = math.cos(a), math.sin(a)
-    return [(cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c) for x, y in points]
+def seg(a, b):
+    return f"M{f(a[0])} {f(a[1])} L{f(b[0])} {f(b[1])}"
 
 
 # Layer helpers ----------------------------------------------------------------------------------------------------------
 
-def shape(d, w=10, fill=0.5, glow=1.0):
-    return {"kind": "shape", "d": d, "w": w, "fill": fill, "glow": glow}
+def shape(d, w=W, fill=0.22):
+    return {"kind": "shape", "d": d, "w": w, "fill": fill}
 
 
-def line(d, w=9, color="light", alpha=1.0, glow=1.0):
-    return {"kind": "line", "d": d, "w": w, "color": color, "alpha": alpha, "glow": glow}
+def line(d, w=W, color="main", alpha=1.0):
+    return {"kind": "line", "d": d, "w": w, "color": color, "alpha": alpha}
 
 
-def solid(d, color="light", alpha=1.0, glow=0.6):
-    return {"kind": "solid", "d": d, "color": color, "alpha": alpha, "glow": glow}
+def solid(d, color="main", alpha=1.0):
+    return {"kind": "solid", "d": d, "color": color, "alpha": alpha}
 
 
 def cut(d, w):
@@ -113,89 +116,56 @@ def cut(d, w):
 
 # Glyphs -------------------------------------------------------------------------------------------------------------
 
-def shield_outline():
-    return "M100 48 C112 56 127 60 144 61 C144 101 131 129 100 150 C69 129 56 101 56 61 C73 60 88 56 100 48 Z"
+SHIELD = "M100 52 C111 59 125 63 140 64 C140 101 128 127 100 148 C72 127 60 101 60 64 C75 63 89 59 100 52 Z"
 
 
 def glyph_Shield():
-    # A ward: the heater shield, a bevel inside, the healer's cross.
-    return [
-        shape(shield_outline()),
-        line("M100 66 C108 71 118 74 129 75 C128 103 118 123 100 136 C82 123 72 103 71 75 C82 74 92 71 100 66 Z",
-             w=3, alpha=0.35, glow=0),
-        line("M100 80 V118 M81 99 H119", w=10),
-    ]
+    # A ward: a shield with a plus.
+    return [shape(SHIELD, fill=0.2), line("M100 78 V116 M81 97 H119")]
 
 
 def glyph_Guarded():
-    # A boss's guard stance: a tower shield with battlements and a seal of approval (it takes less damage).
-    body = ("M56 58 H72 V68 H90 V58 H110 V68 H128 V58 H144 V70 C144 106 131 131 100 150 C69 131 56 106 56 70 Z")
-    return [
-        shape(body),
-        line("M79 102 L95 118 L123 88", w=11),
-    ]
+    # A boss's guard stance (takes less damage): a grey shield with a check.
+    return [shape(SHIELD, fill=0.16), line("M82 98 L95 111 L119 85")]
 
 
 def glyph_Vulnerable():
-    # Laid open: the shield split down the middle, the halves knocked apart.
-    left = [(96, 50), (90, 74), (100, 92), (90, 112), (95, 146)]
-    right = [(106, 52), (100, 74), (110, 92), (100, 112), (105, 145)]
-    left_d = (poly(left, closed=False) + " C70 128 57 100 57 62 C73 61 86 57 96 50 Z")
-    right_pts = rotate(right, 7, 120, 100)
-    right_d = ("M" + " L".join(f"{f(x)} {f(y)}" for x, y in right_pts) + " " +
-               "C" + " ".join(f"{f(x)} {f(y)}" for x, y in rotate([(130, 128), (143, 100), (143, 62)], 7, 120, 100)) +
-               " C" + " ".join(f"{f(x)} {f(y)}" for x, y in rotate([(127, 61), (115, 58), (106, 52)], 7, 120, 100)) +
-               " Z")
-    return [
-        shape(left_d),
-        shape(right_d),
-        solid(star4(104, 130, 6, 2), color="white", alpha=0.9),
-    ]
+    # Laid open (takes more damage): a shield cracked by a bolt.
+    return [shape(SHIELD, fill=0.2), line("M108 70 L89 99 H111 L92 128")]
 
 
 def glyph_Burn():
-    outer = ("M100 46 C104 62 120 72 130 88 C140 104 138 128 124 140 C114 149 104 152 100 152 "
-             "C84 152 70 144 64 130 C58 114 64 98 74 88 C74 100 80 108 88 110 C84 92 88 70 100 46 Z")
-    inner = "M101 102 C108 112 116 119 115 131 C114 140 108 145 100 145 C92 145 86 139 86 130 C86 121 94 112 101 102 Z"
-    return [
-        shape(outer, fill=0.6),
-        solid(inner, color="#FFE7A8", alpha=0.95),
-    ]
+    # A flame with a second lick at its side.
+    flame = ("M102 52 C106 68 122 78 131 94 C140 110 136 132 122 142 C114 147 107 148 100 148 "
+             "C84 148 70 140 65 126 C60 112 65 98 75 86 C76 98 81 106 89 109 C85 90 89 72 102 52 Z")
+    return [shape(flame, fill=0.38)]
 
 
 def glyph_Freeze():
-    layers = []
-    arms = []
-    for k in range(3):
-        a = math.radians(90 + 60 * k)
-        arms.append(f"M{f(100 + 47 * math.cos(a))} {f(100 + 47 * math.sin(a))} L{f(100 - 47 * math.cos(a))} {f(100 - 47 * math.sin(a))}")
-    layers.append(line(" ".join(arms), w=9))
+    # A snowflake: six spokes, a V near each tip.
+    spokes = []
     branches = []
     for k in range(6):
         a = math.radians(-90 + 60 * k)
         ux, uy = math.cos(a), math.sin(a)
-        bx, by = 100 + 28 * ux, 100 + 28 * uy
+        spokes.append(seg((100, 100), (100 + 47 * ux, 100 + 47 * uy)))
+        bx, by = 100 + 29 * ux, 100 + 29 * uy
         for side in (-1, 1):
-            b = a + side * math.radians(50)
-            branches.append(f"M{f(bx)} {f(by)} L{f(bx + 15 * math.cos(b))} {f(by + 15 * math.sin(b))}")
-    layers.append(line(" ".join(branches), w=7))
-    hexagon = [(100 + 11 * math.cos(math.radians(-90 + 60 * i)), 100 + 11 * math.sin(math.radians(-90 + 60 * i)))
-               for i in range(6)]
-    layers.append(shape(poly(hexagon), w=6, fill=0.9))
-    return layers
+            b = a + side * math.radians(45)
+            branches.append(seg((bx, by), (bx + 14 * math.cos(b), by + 14 * math.sin(b))))
+    return [line(" ".join(spokes)), line(" ".join(branches), w=6)]
 
 
 def glyph_Regen():
-    heart = ("M100 144 C70 122 53 104 53 84 C53 67 65 56 80 56 C90 56 96 62 100 70 "
-             "C104 62 110 56 120 56 C135 56 147 67 147 84 C147 104 130 122 100 144 Z")
-    return [
-        shape(heart, fill=0.45),
-        line(poly([(58, 98), (80, 98), (88, 84), (99, 116), (108, 90), (114, 98), (142, 98)], closed=False), w=8),
-    ]
+    # Healing over time: a heart with a pulse across it.
+    heart = ("M100 142 C72 122 56 105 56 86 C56 70 67 60 81 60 C90 60 96 65 100 72 "
+             "C104 65 110 60 119 60 C133 60 144 70 144 86 C144 105 128 122 100 142 Z")
+    pulse = poly([(58, 100), (80, 100), (87, 88), (98, 116), (107, 92), (113, 100), (142, 100)], closed=False)
+    return [shape(heart, fill=0.24), line(pulse)]
 
 
 def sword(base, tip):
-    # A sword from its pommel (base) to its tip, as layers.
+    # An outlined sword from its pommel (base) to its tip.
     bx, by = base
     tx, ty = tip
     L = math.hypot(tx - bx, ty - by)
@@ -206,79 +176,61 @@ def sword(base, tip):
         return (bx + ux * s + nx * w, by + uy * s + ny * w)
 
     guard = 0.27 * L
-    blade = [at(guard + 4, 9), at(L - 18, 9), at(L, 0), at(L - 18, -9), at(guard + 4, -9)]
-    g0, g1 = at(guard, 19), at(guard, -19)
-    p0, p1 = at(6, 0), at(guard - 4, 0)
+    blade = [at(guard + 3, 7), at(L - 13, 7), at(L, 0), at(L - 13, -7), at(guard + 3, -7)]
     return [
-        shape(poly(blade), w=7, fill=0.8),
-        line(f"M{f(g0[0])} {f(g0[1])} L{f(g1[0])} {f(g1[1])}", w=10, color="main"),
-        line(f"M{f(p0[0])} {f(p0[1])} L{f(p1[0])} {f(p1[1])}", w=9, color="deep"),
-        solid(circle(*at(3, 0), 7), color="main"),
+        shape(poly(blade), w=6.5, fill=0.24),
+        line(seg(at(guard, 15), at(guard, -15))),
+        line(seg(at(5, 0), at(guard - 3, 0))),
     ]
 
 
 def glyph_Charm():
-    # Power (a damage boost): two crossed swords, a spark where they meet.
-    return sword((144, 146), (60, 58)) + sword((56, 146), (140, 58)) + [
-        solid(star4(100, 92, 15, 4), color="white", alpha=0.95),
-    ]
+    # Power (a damage boost): two crossed swords, tips up.
+    return sword((140, 146), (62, 56)) + sword((60, 146), (138, 56))
 
 
 def glyph_Weakness():
-    # Weakened (less damage): a sinking arrow in a ring, a broken notch in the ring.
-    return [
-        shape(circle(100, 100, 42), w=9, fill=0.35),
-        line("M100 72 V122 M80 104 L100 124 L120 104", w=12, color="white"),
-    ]
+    # Weakened (deals less damage): a down arrow in a ring.
+    return [shape(circle(100, 100, 41), fill=0.18), line("M100 76 V122 M82 106 L100 124 L118 106")]
 
 
 def glyph_Hasted():
-    # Haste (turn order, not damage): gusts racing forward, the middle one an arrow.
+    # Haste (turn order, not damage): gusts of wind, the outer two curling.
     return [
-        line("M54 74 H118 C131 74 138 66 133 58 C129 52 120 54 120 61", w=9, color="main"),
-        line("M46 100 H140 M126 86 L144 100 L126 114", w=10),
-        line("M60 126 H120 C133 126 140 134 135 142 C131 148 122 146 122 139", w=9, color="main"),
+        line("M56 76 H118 C130 76 137 68 133 60 C129 53 119 55 119 62"),
+        line("M48 100 H140"),
+        line("M60 124 H120 C132 124 139 132 135 140 C131 147 121 145 121 138"),
     ]
 
 
 def glyph_Delayed():
     # Slowed (turn order, not damage): an hourglass, the sand still mostly on top.
-    glass = "M72 56 C72 84 94 92 94 100 C94 108 72 116 72 144 H128 C128 116 106 108 106 100 C106 92 128 84 128 56 Z"
+    glass = "M74 58 C74 84 94 92 94 100 C94 108 74 116 74 142 H126 C126 116 106 108 106 100 C106 92 126 84 126 58 Z"
     return [
-        shape(glass, w=8, fill=0.25),
-        solid("M82 66 H118 C116 78 106 86 100 90 C94 86 84 78 82 66 Z", color="light", alpha=0.9),
-        solid("M86 140 C88 130 96 124 100 120 C104 124 112 130 114 140 Z", color="light", alpha=0.6),
-        line("M62 52 H138 M62 148 H138", w=10, color="main"),
+        shape(glass, fill=0.12),
+        solid("M84 68 H116 C114 79 106 86 100 90 C94 86 86 79 84 68 Z", alpha=0.55),
+        solid("M88 138 C90 129 96 124 100 120 C104 124 110 129 112 138 Z", alpha=0.35),
+        line("M64 56 H136 M64 144 H136"),
     ]
 
 
 def glyph_Mark():
-    # Marked (takes more damage): a crosshair.
+    # Marked / trap (takes more damage): a crosshair.
     return [
-        shape(circle(100, 100, 34), w=9, fill=0.2),
-        solid(circle(100, 100, 9), color="light"),
-        line("M100 48 V72 M100 128 V152 M48 100 H72 M128 100 H152", w=9),
+        shape(circle(100, 100, 31), fill=0.14),
+        line(circle(100, 100, 9)),
+        line("M100 50 V80 M100 120 V150 M50 100 H80 M120 100 H150"),
     ]
 
 
 def glyph_Reflect():
-    # Mirror ice: a faceted crystal, a hit glancing back off it.
-    return [
-        shape(poly([(100, 48), (142, 100), (100, 152), (58, 100)]), w=9, fill=0.4),
-        line("M100 48 V152 M58 100 H142", w=4, alpha=0.6, glow=0),
-        line("M100 48 L80 100 L100 152 M100 48 L120 100 L100 152", w=3, alpha=0.35, glow=0),
-    ]
+    # Mirror: a crystal diamond, crossed.
+    return [shape(poly([(100, 52), (140, 100), (100, 148), (60, 100)]), fill=0.15), line("M100 52 V148 M60 100 H140")]
 
 
 def glyph_Storm():
-    # A boss's storm: a thundercloud loosing a bolt.
-    cloud = ("M64 94 C55 94 49 87 49 79 C49 70 56 64 65 65 C68 55 77 49 88 49 C99 49 107 55 110 64 "
-             "C113 62 117 61 121 61 C133 61 143 70 143 82 C143 89 138 94 132 94 Z")
-    bolt = "M106 84 L84 120 H101 L92 152 L124 108 H107 L116 84 Z"
-    return [
-        shape(cloud, w=8, fill=0.35),
-        shape(bolt, w=6, fill=0.95),
-    ]
+    # A boss's storm: a lightning bolt.
+    return [shape("M112 52 L70 106 H98 L88 148 L130 92 H102 L112 52 Z", fill=0.34)]
 
 
 def glyph_Interrupt():
@@ -288,68 +240,68 @@ def glyph_Interrupt():
     for i in range(80):
         t = i / 79
         a = math.radians(-90 + 360 * turns * t)
-        r = 4 + 36 * t
-        pts.append((100 + r * math.cos(a), 108 + r * math.sin(a)))
+        r = 4 + 34 * t
+        pts.append((100 + r * math.cos(a), 106 + r * math.sin(a)))
     return [
-        line(poly(pts, closed=False), w=11),
-        solid(star4(62, 62, 13, 4), color="white", alpha=0.95),
-        solid(star4(140, 58, 10, 3), color="light"),
-        solid(star4(146, 92, 6, 2), color="light", alpha=0.8),
+        line(poly(pts, closed=False)),
+        solid(star4(64, 62, 12, 3.5)),
+        solid(star4(138, 60, 8, 2.5), alpha=0.8),
     ]
 
 
 def glyph_Taunt():
     # Taunting (enemies must aim at it): a war cry, sound waves either side.
     return [
-        shape("M93 52 H107 L104 116 H96 Z", w=8, fill=0.9),
-        solid(circle(100, 136, 8), color="light"),
-        line(arc(100, 98, 32, 140, 220, 24) + " " + arc(100, 98, 32, -40, 40, 24), w=8, color="main"),
-        line(arc(100, 98, 48, 145, 215, 24) + " " + arc(100, 98, 48, -35, 35, 24), w=7, color="main", alpha=0.7),
+        shape("M93 56 H107 L104 114 H96 Z", fill=0.3),
+        solid(circle(100, 134, 7)),
+        line(arc(100, 96, 30, 140, 220, 24) + " " + arc(100, 96, 30, -40, 40, 24)),
+        line(arc(100, 96, 45, 145, 215, 24) + " " + arc(100, 96, 45, -35, 35, 24), alpha=0.6),
     ]
 
 
 def glyph_Evade():
     # Veiled (the next spell misses): a wind-borne feather.
-    vane = ("M138 50 C142 82 128 110 102 126 C93 131 83 134 72 140 C78 122 86 106 97 92 C108 77 121 62 138 50 Z")
+    vane = "M138 52 C142 82 128 110 102 126 C93 131 83 134 72 140 C78 122 86 106 97 92 C108 77 121 63 138 52 Z"
     return [
-        shape(vane, w=8, fill=0.45),
-        line("M60 150 C84 124 110 90 138 50", w=7),
-        line("M118 82 L132 86 M106 100 L124 106 M94 116 L110 122", w=4, alpha=0.6, glow=0),
+        shape(vane, fill=0.2),
+        line("M60 150 C84 124 110 90 138 52"),
+        line("M118 82 L131 86 M106 100 L122 105 M94 116 L108 121", w=THIN, alpha=0.7),
     ]
 
 
 def glyph_Deflect():
     # Deflecting (the next spell hits another enemy): a spell glancing off a curved blade.
     return [
-        shape("M118 50 C146 72 146 128 118 150 C128 128 128 72 118 50 Z", w=8, fill=0.6),
-        line("M48 132 L112 100 L68 62", w=9),
-        line("M68 62 L86 62 M68 62 L70 80", w=9),
+        shape("M118 52 C146 74 146 126 118 148 C128 126 128 74 118 52 Z", fill=0.26),
+        line("M50 130 L110 100 L70 64"),
+        line("M70 64 L86 64 M70 64 L72 80"),
     ]
 
 
 def glyph_Bond():
-    # Life Bond: two linked rings, a leaf where they meet.
-    # Ring b lies over ring a at the top crossing; ring a passes back over b at the bottom one (around 30 degrees
-    # on ring a), so they read as linked.
+    # Life Bond: two linked rings, a leaf above.
+    # Ring b lies over ring a at the top crossing; ring a passes back over b at the bottom one, so they read linked.
     a = (84, 106)
     b = (116, 94)
-    r = 27
+    r = 26
     return [
-        line(circle(*a, r), w=10, color="main"),
-        line(circle(*b, r), w=10),
-        cut(arc(*a, r, 8, 52, 12), w=19),
-        line(arc(*a, r, 8, 52, 12), w=10, color="main", glow=0),
-        shape("M124 70 C124 56 134 48 148 48 C148 62 138 70 124 70 Z", w=6, fill=0.9),
+        line(circle(*a, r)),
+        line(circle(*b, r)),
+        # the gap in ring b where ring a passes over it (around 28 degrees on ring a); ring a's redrawn arc runs a
+        # little past the gap so no seam shows
+        cut(arc(*a, r, 10, 46, 12), w=W + 6),
+        line(arc(*a, r, 0, 56, 16)),
+        shape("M124 70 C124 57 133 50 146 50 C146 63 137 70 124 70 Z", w=6, fill=0.3),
     ]
 
 
 def glyph_Vitality():
     # Vitality (Verdant charges): a sprout rising from the soil.
     return [
-        line("M100 146 C100 128 100 112 100 96", w=9, color="main"),
-        shape("M100 106 C86 106 66 98 60 74 C80 72 96 82 100 106 Z", w=7, fill=0.6),
-        shape("M100 94 C108 70 124 58 146 58 C144 80 126 96 100 96 Z", w=7, fill=0.6),
-        line("M70 148 C86 140 114 140 130 148", w=8, color="deep"),
+        line("M100 144 C100 128 100 112 100 96"),
+        shape("M100 106 C86 106 68 98 62 76 C81 74 96 84 100 106 Z", w=6.5, fill=0.24),
+        shape("M100 94 C108 72 123 60 144 60 C142 81 125 96 100 96 Z", w=6.5, fill=0.24),
+        line("M72 146 C87 139 113 139 128 146", alpha=0.7),
     ]
 
 
@@ -361,10 +313,10 @@ def glyph_Momentum():
         for i in range(30):
             t = i / 29
             a = math.radians(120 * k - 90 + 140 * t)
-            r = 12 + 34 * t
+            r = 13 + 33 * t
             pts.append((100 + r * math.cos(a), 100 + r * math.sin(a)))
-        layers.append(line(poly(pts, closed=False), w=10 - 3 * 0, color="light" if k == 0 else "main"))
-    layers.append(solid(circle(100, 100, 7), color="white", alpha=0.95))
+        layers.append(line(poly(pts, closed=False)))
+    layers.append(solid(circle(100, 100, 6)))
     return layers
 
 

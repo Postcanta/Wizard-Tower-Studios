@@ -1,7 +1,7 @@
 """Builds the Arcane Academy status icons (A batch 6) from icon_spec.py.
 
 Writes, next to this file:
-  svg/<Status>.svg      editable vector source of each icon (tile, rim, ring, glyph, gradients, glow)
+  svg/<Status>.svg      editable vector source of each icon (tile, rim, inset, circle, glyph)
   png/<Status>.png      each icon alone, 256 x 256, transparent background
   StatusIcons.png       the combined sheet the game uses: 5 x 5 cells of 200 px (1000 x 1000), slots in ORDER
 
@@ -32,10 +32,13 @@ COLUMNS = 5
 ROWS = 5
 SS = 4  # supersampling per axis
 
+# The tile, after the user's reference: a thin rim in the status color, a dark navy body, a lighter inset, a faint
+# circle. Everything sits inside the cell with 12 units of clear padding.
 TILE = (12.0, 12.0, 176.0, 176.0, 34.0)  # x, y, w, h, corner radius
-INSET = (36.0, 36.0, 128.0, 128.0, 20.0)
-INK = "#0B0E18"  # outlines that keep glyphs crisp over their glow
-GLYPH_SCALE = 1.16  # glyphs are drawn this much bigger about the centre (they must read at 17 px)
+RIM = 4.0  # rim width, inside the tile's edge
+INSET = (40.0, 40.0, 120.0, 120.0, 16.0)
+RING = 52.0  # faint circle radius
+GLYPH_TOP, GLYPH_BOTTOM = 50.0, 150.0  # the glyph's subtle gradient runs over this
 
 
 # Colors ------------------------------------------------------------------------------------------------------------
@@ -56,9 +59,9 @@ def palette(main_hex):
     main = rgb(main_hex)
     return {
         "main": main,
-        "light": mix(main, WHITE, 0.45),
-        "deep": main * 0.6,
-        "white": mix(main, WHITE, 0.85),
+        "light": mix(main, WHITE, 0.35),
+        "deep": main * 0.7,
+        "white": mix(main, WHITE, 0.8),
     }
 
 
@@ -66,14 +69,30 @@ def color_of(name, pal):
     return pal[name] if name in pal else rgb(name)
 
 
+def body_colors(main):
+    return mix(rgb("#182035"), main, 0.05), mix(rgb("#0F1320"), main, 0.04)
+
+
+def inset_colors(main):
+    return mix(rgb("#212942"), main, 0.10), mix(rgb("#1A2033"), main, 0.08)
+
+
+def rim_colors(main):
+    return mix(main, WHITE, 0.18), main * 0.9
+
+
+def ink_colors(c):
+    # outlines and fills: a hint lighter at the top
+    return mix(c, WHITE, 0.16), c
+
+
 # Paths -------------------------------------------------------------------------------------------------------------
 
 TOKEN = re.compile(r"[MmLlHhVvCcQqZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
 
-def parse(d, k=1.0):
-    """SVG path data (M L H V C Q Z, absolute or relative) to subpaths: [(points, closed)] in units, scaled by k
-    about the cell's centre."""
+def parse(d):
+    """SVG path data (M L H V C Q Z, absolute or relative) to subpaths: [(points, closed)] in units."""
     tokens = TOKEN.findall(d)
     i = 0
     subpaths = []
@@ -156,9 +175,6 @@ def parse(d, k=1.0):
         else:
             raise ValueError(f"unsupported path command {cmd}")
     flush(False)
-    if k != 1.0:
-        subpaths = [([(100 + (px - 100) * k, 100 + (py - 100) * k) for px, py in pts], closed)
-                    for pts, closed in subpaths]
     return subpaths
 
 
@@ -172,6 +188,12 @@ def rrect(x, y, w, h, r):
     )
 
 
+def rim_path():
+    x, y, w, h, r = TILE
+    half = RIM / 2
+    return rrect(x + half, y + half, w - RIM, h - RIM, r - half)
+
+
 # Raster ------------------------------------------------------------------------------------------------------------
 
 class Canvas:
@@ -181,10 +203,10 @@ class Canvas:
         self.rgba = np.zeros((self.n, self.n, 4), dtype=np.float32)  # premultiplied
         self.centers = np.arange(self.n, dtype=np.float32) + 0.5
 
-    def fill(self, d, rule="nonzero", k=1.0):
+    def fill(self, d):
         n, s = self.n, self.s
         delta = np.zeros((n, n + 1), dtype=np.int32)
-        for pts, _ in parse(d, k):
+        for pts, _ in parse(d):
             p = np.array(pts, dtype=np.float64) * s
             q = np.roll(p, -1, axis=0)
             for (x0, y0), (x1, y1) in zip(p, q):
@@ -203,19 +225,16 @@ class Canvas:
                 delta[rows, 0] += direction
                 np.add.at(delta, (rows, k), -direction)
         wind = np.cumsum(delta[:, :n], axis=1)
-        cov = (wind != 0) if rule == "nonzero" else (wind & 1).astype(bool)
-        return cov.astype(np.float32)
+        return (wind != 0).astype(np.float32)  # nonzero rule
 
-    def stroke(self, d, width, k=1.0):
+    def stroke(self, d, width):
         n, s = self.n, self.s
-        hw = width * k * s / 2
+        hw = width * s / 2
         dist = np.full((n, n), np.inf, dtype=np.float32)
-        for pts, closed in parse(d, k):
+        for pts, closed in parse(d):
             p = np.array(pts, dtype=np.float64) * s
             if closed:
                 p = np.vstack([p, p[:1]])
-            if len(p) == 1:
-                p = np.vstack([p, p])
             for (ax, ay), (bx, by) in zip(p[:-1], p[1:]):
                 x0 = max(int(min(ax, bx) - hw - 2), 0)
                 x1 = min(int(max(ax, bx) + hw + 3), n)
@@ -227,120 +246,45 @@ class Canvas:
                 py = self.centers[y0:y1][:, None]
                 vx, vy = bx - ax, by - ay
                 ll = vx * vx + vy * vy
-                if ll < 1e-9:
-                    t = 0.0
-                else:
-                    t = np.clip(((px - ax) * vx + (py - ay) * vy) / ll, 0, 1)
+                t = 0.0 if ll < 1e-9 else np.clip(((px - ax) * vx + (py - ay) * vy) / ll, 0, 1)
                 dx = px - (ax + t * vx)
                 dy = py - (ay + t * vy)
-                seg = np.sqrt(dx * dx + dy * dy)
-                np.minimum(dist[y0:y1, x0:x1], seg, out=dist[y0:y1, x0:x1])
-        return np.clip(hw - dist + 0.5, 0, 1).astype(np.float32)
+                np.minimum(dist[y0:y1, x0:x1], np.sqrt(dx * dx + dy * dy), out=dist[y0:y1, x0:x1])
+        return np.clip(hw - dist + 0.5, 0, 1).astype(np.float32)  # round caps and joins
 
-    def paint(self, paint):
-        """('solid', rgb) or ('lin', y0, y1, rgb0, rgb1): a color for every pixel (broadcastable)."""
-        if paint[0] == "solid":
-            return paint[1][None, None, :]
-        _, y0, y1, c0, c1 = paint
+    def gradient(self, top, bottom, y0, y1):
         t = np.clip((self.centers / self.s - y0) / (y1 - y0), 0, 1)[:, None, None]
-        return c0[None, None, :] + (c1 - c0)[None, None, :] * t
+        return top[None, None, :] + (bottom - top)[None, None, :] * t
 
-    def over(self, cov, paint, alpha=1.0):
+    def over(self, cov, color, alpha=1.0):
         a = (cov * alpha)[:, :, None]
-        color = self.paint(paint)
         self.rgba[:, :, :3] = self.rgba[:, :, :3] * (1 - a) + color * a
         self.rgba[:, :, 3:] = self.rgba[:, :, 3:] * (1 - a) + a
 
-    def blur(self, cov, sigma_units):
-        r = max(1, int(round(sigma_units * self.s * 0.9)))
-        out = cov.astype(np.float32)
-        for axis in (0, 1):
-            for _ in range(3):
-                pad = [(0, 0), (0, 0)]
-                pad[axis] = (r + 1, r)
-                c = np.cumsum(np.pad(out, pad), axis=axis)
-                if axis == 0:
-                    out = (c[2 * r + 1:, :] - c[:-2 * r - 1, :]) / (2 * r + 1)
-                else:
-                    out = (c[:, 2 * r + 1:] - c[:, :-2 * r - 1]) / (2 * r + 1)
-        return out
-
-
-def lin(top, bottom, y0=48.0, y1=152.0):
-    return ("lin", y0, y1, top, bottom)
-
-
-def solid_paint(c):
-    return ("solid", c)
-
-
-# The tile ----------------------------------------------------------------------------------------------------------
 
 def draw_frame(cv, pal):
     main = pal["main"]
-    tile = cv.fill(rrect(*TILE))
-    # Soft drop shadow inside the cell's padding.
-    shadow = cv.blur(np.roll(tile, int(3 * cv.s), axis=0), 3.0)
-    cv.over(shadow, solid_paint(np.zeros(3, np.float32)), 0.55)
-    # Body: deep navy, a breath of the icon's color.
-    cv.over(tile, lin(mix(rgb("#1D2338"), main, 0.07), mix(rgb("#0D101B"), main, 0.05), 12, 188))
-    # Rim light glowing in from the edge, then the rim itself (paler at the top).
-    rim = cv.stroke(rrect(TILE[0] + 3, TILE[1] + 3, TILE[2] - 6, TILE[3] - 6, TILE[4] - 3), 5.5)
-    cv.over(cv.blur(rim, 5.0) * tile, solid_paint(main), 0.35)
-    cv.over(rim, lin(mix(main, WHITE, 0.4), main * 0.8, 12, 188))
-    # Inset panel with a faint edge.
-    inset = cv.fill(rrect(*INSET))
-    cv.over(inset, lin(mix(rgb("#252C47"), main, 0.10), mix(rgb("#151A2B"), main, 0.08), 36, 164), 0.92)
-    cv.over(cv.stroke(rrect(*INSET), 1.4), solid_paint(main), 0.18)
-    # Rune ring with four studs.
-    cv.over(cv.stroke(spec.circle(100, 100, 56), 1.6), solid_paint(main), 0.3)
-    for a in range(4):
-        ang = math.radians(-90 + 90 * a)
-        cx, cy = 100 + 56 * math.cos(ang), 100 + 56 * math.sin(ang)
-        cv.over(cv.fill(spec.poly([(cx, cy - 4.5), (cx + 3.2, cy), (cx, cy + 4.5), (cx - 3.2, cy)])),
-                solid_paint(main), 0.5)
-    # A gentle sheen across the top.
-    sheen = tile * np.clip(1 - (cv.centers / cv.s - 12) / 70, 0, 1)[:, None]
-    cv.over(sheen, solid_paint(WHITE), 0.07)
-    return pal
-
-
-def ink_color():
-    return rgb(INK)
-
-
-def inset_color(pal):
-    return mix(rgb("#1E2540"), pal["main"], 0.09)
+    cv.over(cv.fill(rrect(*TILE)), cv.gradient(*body_colors(main), 12, 188))
+    cv.over(cv.fill(rrect(*INSET)), cv.gradient(*inset_colors(main), 40, 160))
+    cv.over(cv.stroke(spec.circle(100, 100, RING), 1.4), main[None, None, :], 0.24)
+    cv.over(cv.stroke(rim_path(), RIM), cv.gradient(*rim_colors(main), 12, 188))
 
 
 def draw_layer(cv, layer, pal):
     kind = layer["kind"]
     main = pal["main"]
-    k = GLYPH_SCALE
-    y0, y1 = 100 - 52 * k, 100 + 52 * k  # glyph gradients run over its box
     if kind == "shape":
-        body = cv.fill(layer["d"], k=k)
-        edge = cv.stroke(layer["d"], layer["w"], k=k)
-        if layer["glow"] > 0:
-            cv.over(cv.blur(np.maximum(body, edge), 5.0), solid_paint(main), 0.55 * layer["glow"])
-        cv.over(cv.stroke(layer["d"], layer["w"] + 5, k=k), solid_paint(ink_color()), 0.55)
-        cv.over(body, lin(mix(main, WHITE, 0.15), main * 0.45, y0, y1), layer["fill"])
-        cv.over(edge, lin(mix(main, WHITE, 0.5), main, y0, y1))
+        cv.over(cv.fill(layer["d"]), cv.gradient(*ink_colors(main), GLYPH_TOP, GLYPH_BOTTOM), layer["fill"])
+        cv.over(cv.stroke(layer["d"], layer["w"]), cv.gradient(*ink_colors(main), GLYPH_TOP, GLYPH_BOTTOM))
     elif kind == "line":
-        edge = cv.stroke(layer["d"], layer["w"], k=k)
         c = color_of(layer["color"], pal)
-        if layer["glow"] > 0:
-            cv.over(cv.blur(edge, 4.5), solid_paint(main), 0.5 * layer["glow"] * layer["alpha"])
-        cv.over(cv.stroke(layer["d"], layer["w"] + 5, k=k), solid_paint(ink_color()), 0.5 * layer["alpha"])
-        cv.over(edge, lin(mix(c, WHITE, 0.3), c, y0, y1), layer["alpha"])
+        cv.over(cv.stroke(layer["d"], layer["w"]), cv.gradient(*ink_colors(c), GLYPH_TOP, GLYPH_BOTTOM),
+                layer["alpha"])
     elif kind == "solid":
-        body = cv.fill(layer["d"], k=k)
         c = color_of(layer["color"], pal)
-        if layer["glow"] > 0:
-            cv.over(cv.blur(body, 4.0), solid_paint(main), 0.6 * layer["glow"] * layer["alpha"])
-        cv.over(body, lin(mix(c, WHITE, 0.25), c, y0, y1), layer["alpha"])
+        cv.over(cv.fill(layer["d"]), cv.gradient(*ink_colors(c), GLYPH_TOP, GLYPH_BOTTOM), layer["alpha"])
     elif kind == "cut":
-        cv.over(cv.stroke(layer["d"], layer["w"], k=k), solid_paint(inset_color(pal)))
+        cv.over(cv.stroke(layer["d"], layer["w"]), cv.gradient(*inset_colors(main), 40, 160))
     else:
         raise ValueError(kind)
 
@@ -390,7 +334,8 @@ def write_svg(path, name):
     body = []
     gid = [0]
 
-    def grad(top, bottom, y0=48, y1=152):
+    def grad(colors, y0, y1):
+        top, bottom = colors
         gid[0] += 1
         g = f"g{gid[0]}"
         defs.append(f'<linearGradient id="{g}" gradientUnits="userSpaceOnUse" x1="0" y1="{y0}" x2="0" y2="{y1}">'
@@ -398,103 +343,79 @@ def write_svg(path, name):
                     f"</linearGradient>")
         return f"url(#{g})"
 
-    defs.append('<filter id="glow" x="-30%" y="-30%" width="160%" height="160%">'
-                '<feGaussianBlur stdDeviation="5"/></filter>')
-    defs.append('<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">'
-                '<feGaussianBlur stdDeviation="3"/></filter>')
-    tile = rrect(*TILE)
-    body.append(f'<g id="tile"><path d="{tile}" transform="translate(0 3)" fill="#000" opacity="0.55" filter="url(#shadow)"/>')
-    body.append(f'<path d="{tile}" fill="{grad(mix(rgb("#1D2338"), main, 0.07), mix(rgb("#0D101B"), main, 0.05), 12, 188)}"/>')
-    rim = rrect(TILE[0] + 3, TILE[1] + 3, TILE[2] - 6, TILE[3] - 6, TILE[4] - 3)
-    body.append(f'<path d="{rim}" fill="none" stroke="{grad(mix(main, WHITE, 0.4), main * 0.8, 12, 188)}" stroke-width="5.5"/>')
-    body.append(f'<path d="{rrect(*INSET)}" fill="{grad(mix(rgb("#252C47"), main, 0.1), mix(rgb("#151A2B"), main, 0.08), 36, 164)}" '
-                f'fill-opacity="0.92" stroke="{hexof(main)}" stroke-opacity="0.18" stroke-width="1.4"/>')
-    body.append(f'<path d="{spec.circle(100, 100, 56)}" fill="none" stroke="{hexof(main)}" stroke-opacity="0.3" stroke-width="1.6"/>')
+    def ink(c):
+        return grad(ink_colors(c), GLYPH_TOP, GLYPH_BOTTOM)
+
+    inset_fill = grad(inset_colors(main), 40, 160)
+    body.append('<g id="tile">')
+    body.append(f'<path d="{rrect(*TILE)}" fill="{grad(body_colors(main), 12, 188)}"/>')
+    body.append(f'<path d="{rrect(*INSET)}" fill="{inset_fill}"/>')
+    body.append(f'<path d="{spec.circle(100, 100, RING)}" fill="none" stroke="{hexof(main)}" '
+                f'stroke-opacity="0.24" stroke-width="1.4"/>')
+    body.append(f'<path d="{rim_path()}" fill="none" stroke="{grad(rim_colors(main), 12, 188)}" stroke-width="{RIM}"/>')
     body.append("</g>")
-    body.append(f'<g id="glyph" stroke-linecap="round" stroke-linejoin="round" '
-                f'transform="translate(100 100) scale({GLYPH_SCALE}) translate(-100 -100)">')
-    ink = INK
+    body.append('<g id="glyph" stroke-linecap="round" stroke-linejoin="round">')
     for layer in spec.GLYPHS[name]():
         k = layer["kind"]
         d = layer["d"]
         if k == "shape":
-            w = layer["w"]
-            if layer["glow"] > 0:
-                body.append(f'<path d="{d}" fill="{hexof(main)}" stroke="{hexof(main)}" stroke-width="{w}" '
-                            f'opacity="{0.55 * layer["glow"]:.2f}" filter="url(#glow)"/>')
-            body.append(f'<path d="{d}" fill="none" stroke="{ink}" stroke-opacity="0.55" stroke-width="{w + 5}"/>')
-            body.append(f'<path d="{d}" fill="{grad(mix(main, WHITE, 0.15), main * 0.45)}" fill-opacity="{layer["fill"]}" '
-                        f'stroke="{grad(mix(main, WHITE, 0.5), main)}" stroke-width="{w}"/>')
+            paint = ink(main)
+            body.append(f'<path d="{d}" fill="{paint}" fill-opacity="{layer["fill"]}" stroke="{paint}" '
+                        f'stroke-width="{layer["w"]}"/>')
         elif k == "line":
-            c = color_of(layer["color"], pal)
-            w = layer["w"]
-            if layer["glow"] > 0:
-                body.append(f'<path d="{d}" fill="none" stroke="{hexof(main)}" stroke-width="{w}" '
-                            f'opacity="{0.5 * layer["glow"] * layer["alpha"]:.2f}" filter="url(#glow)"/>')
-            body.append(f'<path d="{d}" fill="none" stroke="{ink}" stroke-opacity="{0.5 * layer["alpha"]:.2f}" stroke-width="{w + 5}"/>')
-            body.append(f'<path d="{d}" fill="none" stroke="{grad(mix(c, WHITE, 0.3), c)}" stroke-opacity="{layer["alpha"]}" stroke-width="{w}"/>')
+            body.append(f'<path d="{d}" fill="none" stroke="{ink(color_of(layer["color"], pal))}" '
+                        f'stroke-opacity="{layer["alpha"]}" stroke-width="{layer["w"]}"/>')
         elif k == "solid":
-            c = color_of(layer["color"], pal)
-            if layer["glow"] > 0:
-                body.append(f'<path d="{d}" fill="{hexof(main)}" opacity="{0.6 * layer["glow"] * layer["alpha"]:.2f}" filter="url(#glow)"/>')
-            body.append(f'<path d="{d}" fill="{grad(mix(c, WHITE, 0.25), c)}" fill-opacity="{layer["alpha"]}"/>')
+            body.append(f'<path d="{d}" fill="{ink(color_of(layer["color"], pal))}" fill-opacity="{layer["alpha"]}"/>')
         elif k == "cut":
-            body.append(f'<path d="{d}" fill="none" stroke="{hexof(inset_color(pal))}" stroke-width="{layer["w"]}"/>')
+            body.append(f'<path d="{d}" fill="none" stroke="{inset_fill}" stroke-width="{layer["w"]}"/>')
     body.append("</g>")
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{CELL}" height="{CELL}" viewBox="0 0 {CELL} {CELL}">\n'
            f'<title>{name}</title>\n<defs>{"".join(defs)}</defs>\n' + "\n".join(body) + "\n</svg>\n")
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(svg)
+
+
+def flatten(rgba, panel):
+    a = rgba[:, :, 3:4]
+    return np.concatenate([rgba[:, :, :3] + panel * (1 - a), np.ones(rgba.shape[:2] + (1,), np.float32)], axis=2)
 
 
 def preview(sheet_px, folder):
     """The sheet at HUD sizes (20, 32 and 48 px a cell), each blown up 4x on a panel color, for checking by eye."""
     panel = rgb("#1A1E2E")
     for size in (20, 32, 48):
-        # area-average the 200 px cells down to `size`
-        n = sheet_px.shape[0]
-        cells = n // CELL
+        cells = sheet_px.shape[0] // CELL
         out = np.zeros((cells * size, cells * size, 4), np.float32)
+        idx = (np.arange(size + 1) * CELL / size).astype(int)
+        counts = np.outer(np.diff(idx), np.diff(idx))[:, :, None]
         for r in range(cells):
             for c in range(cells):
                 cell = sheet_px[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL]
-                idx = (np.arange(size + 1) * CELL / size).astype(int)
                 small = np.add.reduceat(np.add.reduceat(cell, idx[:-1], axis=0), idx[:-1], axis=1)
-                counts = np.outer(np.diff(idx), np.diff(idx))[:, :, None]
                 out[r * size:(r + 1) * size, c * size:(c + 1) * size] = small / counts
-        a = out[:, :, 3:4]
-        flat = out[:, :, :3] + panel * (1 - a)
-        big = np.repeat(np.repeat(flat, 4, axis=0), 4, axis=1)
-        full = np.concatenate([big, np.ones(big.shape[:2] + (1,), np.float32)], axis=2)
-        write_png(os.path.join(folder, f"sheet_{size}px.png"), full)
+        big = np.repeat(np.repeat(out, 4, axis=0), 4, axis=1)
+        write_png(os.path.join(folder, f"sheet_{size}px.png"), flatten(big, panel))
+    write_png(os.path.join(folder, "sheet_full.png"), flatten(sheet_px, panel))
 
 
-def main(names=None, preview_dir=None):
+def main(preview_dir=None):
     os.makedirs(os.path.join(HERE, "svg"), exist_ok=True)
     os.makedirs(os.path.join(HERE, "png"), exist_ok=True)
-    names = names or spec.ORDER
     sheet = np.zeros((ROWS * CELL, COLUMNS * CELL, 4), np.float32)
-    sheet_path = os.path.join(HERE, "StatusIcons.png")
-    for name in names:
-        big = downsample(render(name, 256 * SS / CELL), SS)
-        write_png(os.path.join(HERE, "png", f"{name}.png"), big)
-        cell = downsample(render(name, SS), SS)
-        slot = spec.ORDER.index(name)
+    for slot, name in enumerate(spec.ORDER):
+        write_png(os.path.join(HERE, "png", f"{name}.png"), downsample(render(name, 256 * SS / CELL), SS))
         r, c = divmod(slot, COLUMNS)
-        sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = cell
+        sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = downsample(render(name, SS), SS)
         write_svg(os.path.join(HERE, "svg", f"{name}.svg"), name)
         print("built", name, flush=True)
-    if names == spec.ORDER:
-        write_png(sheet_path, sheet)
-        print("sheet", sheet_path)
-        if preview_dir:
-            os.makedirs(preview_dir, exist_ok=True)
-            preview(sheet, preview_dir)
-            write_png(os.path.join(preview_dir, "sheet_full.png"),
-                      np.concatenate([sheet[:, :, :3] + rgb("#1A1E2E") * (1 - sheet[:, :, 3:4]),
-                                      np.ones(sheet.shape[:2] + (1,), np.float32)], axis=2))
+    write_png(os.path.join(HERE, "StatusIcons.png"), sheet)
+    print("sheet", os.path.join(HERE, "StatusIcons.png"))
+    if preview_dir:
+        os.makedirs(preview_dir, exist_ok=True)
+        preview(sheet, preview_dir)
 
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    main(preview_dir=argv[0] if argv else None)
+    main(argv[0] if argv else None)
