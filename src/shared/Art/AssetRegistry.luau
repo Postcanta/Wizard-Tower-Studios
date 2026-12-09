@@ -332,6 +332,16 @@ local ENTRIES: { Entry } = {
 	{ key = "CardArtEmber", kind = "Image", status = "Needed", note = "School emblem for Ember cards" },
 	{ key = "CardArtGlacier", kind = "Image", status = "Needed", note = "School emblem for Glacier cards" },
 	{ key = "CardArtTempest", kind = "Image", status = "Needed", note = "School emblem for Tempest cards" },
+
+	-- Status icons (A batch 6): one sheet, cells listed in StatusIcons. Approved by the user and uploaded 2026-12-09.
+	{
+		key = "StatusIconSheet",
+		kind = "Image",
+		assetId = 115767245784102,
+		status = "Final",
+		source = "Original, drawn in code by art/vfx/status-icons/build_icons.py (sources in icon_spec.py and svg/)",
+		note = "The 20 status icons on one 1000 x 1000 sheet, 5 x 5 cells of 200 px (StatusIcons)",
+	},
 }
 
 -- World art for Hollowmere Wood and the Sunken Ruins (A24 stage 3): same rules as the World entries above.

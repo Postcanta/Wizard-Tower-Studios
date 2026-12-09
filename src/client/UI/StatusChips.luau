@@ -13,6 +13,10 @@ export type Chip = {
 	short: string, -- P8b: shorter still, for narrow rows (phones): "Mom 2"
 	color: string, -- Palette name for the chip's color bar
 	detail: string, -- one sentence for the details panel
+	icon: string?, -- A batch 6: the status's icon (a StatusKind, the key of its icon); nil = words only
+	-- A batch 6: badges on the icon, only for what the words don't already say ("Burn 2" says its rounds):
+	count: number?, -- stacks (2 or more burns)
+	rounds: number?, -- rounds it still holds
 }
 
 -- Same shape as SpellDetails.Details (the HUD draws both in one panel), plus a title color.
@@ -56,16 +60,22 @@ local SHORT: { [string]: (row: Row) -> string } = {
 		return "Guard"
 	end,
 	Charm = function(row)
-		return `+{row.charm}%`
+		return `Pow +{row.charm}%`
+	end,
+	Haste = function(row)
+		return `Hst +{row.haste}`
+	end,
+	Slow = function(row)
+		return `Slow -{row.delay}`
+	end,
+	Stunned = function()
+		return "Stun"
 	end,
 	Momentum = function(row)
 		return `Mom {row.momentum}`
 	end,
 	Vitality = function(row)
 		return `Vit {row.vitality}`
-	end,
-	Tempo = function()
-		return "Tempo"
 	end,
 	WeakTo = function(row)
 		local parts = {}
@@ -80,12 +90,20 @@ local SHORT: { [string]: (row: Row) -> string } = {
 -- player's energy is on the row's name line, P8b.)
 function StatusChips.forRow(row: Row): { Chip }
 	local chips: { Chip } = {}
-	local function add(key: string, text: string, color: string, detail: string)
+	type Extra = { icon: string?, count: number?, rounds: number? }
+	local function add(key: string, text: string, color: string, detail: string, extra: Extra?)
 		local short = SHORT[key]
-		table.insert(
-			chips,
-			{ key = key, text = text, short = if short then short(row) else text, color = color, detail = detail }
-		)
+		local more: Extra = extra or {}
+		table.insert(chips, {
+			key = key,
+			text = text,
+			short = if short then short(row) else text,
+			color = color,
+			detail = detail,
+			icon = more.icon,
+			count = more.count,
+			rounds = if more.rounds and more.rounds > 0 then more.rounds else nil,
+		})
 	end
 	if row.intent then
 		-- The telegraph is the most important thing on an enemy row: its own text, first (cut short if too long).
@@ -98,33 +116,54 @@ function StatusChips.forRow(row: Row): { Chip }
 		)
 	end
 	if row.burnTurns > 0 then
+		local stacks = row.burnStacks or 1
 		add(
 			"Burn",
 			`Burn {row.burnTurns}`,
 			"Burn",
-			`Burning: takes {row.burnDamage or 0} damage at the end of each round, for up to {turns(row.burnTurns)}.`
+			(if stacks > 1 then `Burning ({stacks} burns)` else "Burning")
+				.. `: takes {row.burnDamage or 0} damage at the end of each round, for up to {turns(row.burnTurns)}.`,
+			{ icon = "Burn", count = if stacks > 1 then stacks else nil }
 		)
 	end
 	if row.frozen then
-		add("Frozen", "Frozen", "Glacier", "Frozen: loses its next turn.")
+		local n = row.frozenTurns or 1
+		add(
+			"Frozen",
+			"Frozen",
+			"Glacier",
+			if n > 1 then `Frozen: loses its next {n} turns.` else "Frozen: loses its next turn.",
+			{ icon = "Freeze", rounds = n }
+		)
+	end
+	if row.stunned then
+		add("Stunned", "Stunned", "Tempest", "Stunned: its spell this round fizzles.", { icon = "Interrupt" })
 	end
 	if (row.weakness or 0) > 0 then
 		add(
 			"Weakness",
 			`Weak -{row.weakness}%`,
 			"HealthLow",
-			`Weakened: its next damaging spell deals {row.weakness}% less.`
+			`Weakened: its next damaging spell deals {row.weakness}% less damage.`,
+			{ icon = "Weakness" }
 		)
 	end
 	if (row.mark or 0) > 0 then
-		add("Mark", `Mark +{row.mark}%`, "Burn", `Marked: the next spell damage it takes is {row.mark}% bigger.`)
+		add(
+			"Mark",
+			`Mark +{row.mark}%`,
+			"Burn",
+			`Marked: the next spell damage it takes is {row.mark}% bigger.`,
+			{ icon = "Mark" }
+		)
 	end
 	if (row.vulnerable or 0) > 0 then
 		add(
 			"Vulnerable",
 			`Vulnerable +{row.vulnerable}%`,
 			"HealthLow",
-			`Vulnerable: takes {row.vulnerable}% more damage and can't act.`
+			`Vulnerable: takes {row.vulnerable}% more damage and can't act.`,
+			{ icon = "Vulnerable", rounds = row.vulnerableTurns }
 		)
 	end
 	if row.shield > 0 then
@@ -132,7 +171,8 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Shield",
 			`Shield {row.shield}`,
 			"Shield",
-			`Shield: absorbs the next {row.shield} damage before health (shields stack up to {BattleRules.ShieldCap}).`
+			`Shield: absorbs the next {row.shield} damage before health (shields stack up to {BattleRules.ShieldCap}).`,
+			{ icon = "Shield" }
 		)
 	end
 	if row.ward then
@@ -143,7 +183,8 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Zephyr",
 			if veiled
 				then "Veiled: the next single-target enemy spell at it misses (not charged attacks)."
-				else "Deflecting: the next single-target enemy spell at it hits another enemy instead."
+				else "Deflecting: the next single-target enemy spell at it hits another enemy instead.",
+			{ icon = if veiled then "Evade" else "Deflect" }
 		)
 	end
 	if (row.reflect or 0) > 0 then
@@ -151,24 +192,45 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Reflect",
 			`Reflect {row.reflect}`,
 			"Glacier",
-			`Reflecting: {BattleRules.ReflectPercent}% of each spell hit goes back to the attacker, {row.reflect} left.`
+			`Reflecting: {BattleRules.ReflectPercent}% of each spell hit goes back to the attacker, {row.reflect} left.`,
+			{ icon = "Reflect" }
 		)
 	end
 	if row.taunting then
-		add("Taunt", "Taunting", "Glacier", "Taunting: enemies' single-target spells must aim at it.")
+		add(
+			"Taunt",
+			"Taunting",
+			"Glacier",
+			"Taunting: enemies' single-target spells must aim at it.",
+			{ icon = "Taunt", rounds = row.tauntTurns }
+		)
 	end
 	if (row.guard or 0) > 0 then
-		add("Guard", `Guard -{row.guard}%`, "Storm", `Guarding: takes {row.guard}% less damage this round.`)
+		add(
+			"Guard",
+			`Guard -{row.guard}%`,
+			"Storm",
+			`Guarding: takes {row.guard}% less damage this round.`,
+			{ icon = "Guarded" }
+		)
 	end
 	if (row.charm or 0) > 0 then
-		add("Charm", `Boost +{row.charm}%`, "Gold", `Boosted: its next damaging spell deals {row.charm}% more.`)
+		-- A batch 6: a damage boost, worded apart from Haste (turn order).
+		add(
+			"Charm",
+			`Power +{row.charm}%`,
+			"Gold",
+			`Empowered: its next damaging spell deals {row.charm}% more damage (damage only; it doesn't act sooner).`,
+			{ icon = "Charm" }
+		)
 	end
 	if (row.regenTurns or 0) > 0 then
 		add(
 			"Regen",
 			`Regen {row.regenTurns}`,
 			"Health",
-			`Regenerating: heals at the end of each round, for {turns(row.regenTurns)}.`
+			`Regenerating: heals at the end of each round, for {turns(row.regenTurns)}.`,
+			{ icon = "Regen" }
 		)
 	end
 	if (row.bondTurns or 0) > 0 then
@@ -176,11 +238,28 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Bond",
 			`Bond {row.bondTurns}`,
 			"Verdant",
-			`Life Bond: part of each enemy spell hit on it goes to the ally who cast it, for {turns(row.bondTurns)}.`
+			`Life Bond: part of each enemy spell hit on it goes to the ally who cast it, for {turns(row.bondTurns)}.`,
+			{ icon = "Bond" }
 		)
 	end
-	if row.tempo then
-		add("Tempo", row.tempo, "Zephyr", `{row.tempo}: acts sooner or later only when initiative is on.`)
+	-- G42 (A batch 6): turn order, worded apart from damage boosts.
+	if (row.haste or 0) > 0 then
+		add(
+			"Haste",
+			`Haste +{row.haste}`,
+			"Zephyr",
+			`Hasted: acts {row.haste} initiative sooner, for {turns(row.hasteTurns or 1)} (turn order only, not damage; when initiative is on).`,
+			{ icon = "Hasted", rounds = row.hasteTurns }
+		)
+	end
+	if (row.delay or 0) > 0 then
+		add(
+			"Slow",
+			`Slowed -{row.delay}`,
+			"Mist",
+			`Slowed: acts {row.delay} initiative later, for {turns(row.delayTurns or 1)} (turn order only, not damage; when initiative is on).`,
+			{ icon = "Delayed", rounds = row.delayTurns }
+		)
 	end
 	if (row.momentum or 0) > 0 then
 		local m = BattleRules.Momentum
@@ -188,7 +267,8 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Momentum",
 			`Momentum {row.momentum}`,
 			"Zephyr",
-			`Momentum {row.momentum}/{m.Max}: enemy spells deal {row.momentum * m.Guard}% less to it; empowered Zephyr spells spend it all.`
+			`Momentum {row.momentum}/{m.Max}: enemy spells deal {row.momentum * m.Guard}% less to it; empowered Zephyr spells spend it all.`,
+			{ icon = "Momentum" }
 		)
 	end
 	if (row.vitality or 0) > 0 then
@@ -196,11 +276,18 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Vitality",
 			`Vitality {row.vitality}`,
 			"Verdant",
-			`Vitality {row.vitality}/{BattleRules.Vitality.Max}: empowered Verdant spells spend it all for more damage and healing.`
+			`Vitality {row.vitality}/{BattleRules.Vitality.Max}: empowered Verdant spells spend it all for more damage and healing.`,
+			{ icon = "Vitality" }
 		)
 	end
 	if row.storm then
-		add("Storm", `Storm {row.storm}`, "Tempest", `Storm {row.storm}: when full it winds up Stormbreak on everyone.`)
+		add(
+			"Storm",
+			`Storm {row.storm}`,
+			"Tempest",
+			`Storm {row.storm}: when full it winds up Stormbreak on everyone.`,
+			{ icon = "Storm" }
+		)
 	end
 	if row.weakTo then
 		add("WeakTo", `Weak to {row.weakTo}`, "Mist", `Takes extra damage from {row.weakTo} spells.`)
@@ -241,12 +328,7 @@ local function teamUps(row: Row): { string }
 				and row.isEnemy
 				and reaction.setup == "Ember"
 			then "Burning"
-			elseif
-				row.isEnemy
-				and row.tempo
-				and string.find(row.tempo, "Delayed", 1, true)
-				and reaction.id == "Thunderstorm"
-			then "Slowed"
+			elseif row.isEnemy and (row.delay or 0) > 0 and reaction.id == "Thunderstorm" then "Slowed"
 			elseif not row.isEnemy and (row.momentum or 0) > 0 and reaction.id == "SecondWind" then "Momentum"
 			else nil
 		if needs then

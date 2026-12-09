@@ -3,6 +3,7 @@
 local BattleState = require("../src/client/UI/BattleState")
 local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local HudLayout = require("../src/client/UI/HudLayout")
+local StatusArt = require("../src/shared/Art/StatusArt")
 local StatusChips = require("../src/client/UI/StatusChips")
 
 local NOW = (CombatFixtures.planningSnapshot().phaseDeadline :: number) - 24
@@ -40,7 +41,10 @@ local function everything(): any
 		intentDanger = true,
 		burnTurns = 2,
 		burnDamage = 110,
+		burnStacks = 2,
 		frozen = true,
+		frozenTurns = 1,
+		stunned = true,
 		weakness = 20,
 		mark = 50,
 		vulnerable = 30,
@@ -48,11 +52,15 @@ local function everything(): any
 		ward = "Veiled (1)",
 		reflect = 80,
 		taunting = true,
+		tauntTurns = 1,
 		guard = 40,
 		charm = 20,
 		regenTurns = 3,
 		bondTurns = 2,
-		tempo = "Delayed -2 (2)",
+		haste = 1,
+		hasteTurns = 2,
+		delay = 2,
+		delayTurns = 2,
 		momentum = 2,
 		vitality = 1,
 		storm = "4/6",
@@ -77,7 +85,7 @@ return function(T)
 		local chips = StatusChips.forRow(everything())
 		T.equal(
 			keys(chips),
-			"Intent,Burn,Frozen,Weakness,Mark,Vulnerable,Shield,Ward,Reflect,Taunt,Guard,Charm,Regen,Bond,Tempo,Momentum,Vitality,Storm,WeakTo"
+			"Intent,Burn,Frozen,Stunned,Weakness,Mark,Vulnerable,Shield,Ward,Reflect,Taunt,Guard,Charm,Regen,Bond,Haste,Slow,Momentum,Vitality,Storm,WeakTo"
 		)
 		T.equal(chips[1].text, "⚠ Hollow Slam lands on you this round!")
 		for _, chip in chips do
@@ -92,6 +100,38 @@ return function(T)
 		T.equal(short.Momentum, "Mom 2")
 		T.equal(short.Ward, "Veil 1")
 		T.equal(short.WeakTo, "Weak: Gla")
+	end)
+
+	T.test("A6: chips carry an icon, stack counts and rounds left; damage and turn-order boosts read apart", function()
+		local chips = StatusChips.forRow(everything())
+		local by = {}
+		for _, chip in chips do
+			by[chip.key] = chip
+			if chip.key ~= "Intent" and chip.key ~= "WeakTo" then
+				T.truthy(chip.icon ~= nil and StatusArt.Statuses[chip.icon] ~= nil, `{chip.key} has a status icon`)
+			end
+		end
+		T.equal(by.Burn.count, 2, "two burns")
+		T.equal(by.Burn.rounds, nil, "its words already say its rounds (Burn 2)")
+		T.truthy(string.find(by.Burn.detail, "2 burns", 1, true) ~= nil, by.Burn.detail)
+		T.equal(by.Momentum.count, nil, "its words already say its charges (Momentum 2)")
+		T.equal(by.Haste.rounds, 2, "Haste +1 says how much, the badge how long")
+		T.equal(by.Taunt.rounds, 1)
+		T.equal(by.Frozen.rounds, 1)
+		T.equal(by.Stunned.icon, "Interrupt")
+		T.truthy(by.Charm.icon ~= by.Haste.icon, "a damage boost and a haste never share an icon")
+		T.truthy(string.find(by.Charm.text, "Power", 1, true) ~= nil, by.Charm.text)
+		T.truthy(string.find(by.Charm.detail, "damage", 1, true) ~= nil, by.Charm.detail)
+		T.truthy(string.find(by.Haste.detail, "turn order only, not damage", 1, true) ~= nil, by.Haste.detail)
+		T.truthy(string.find(by.Slow.detail, "turn order only, not damage", 1, true) ~= nil, by.Slow.detail)
+		T.equal(by.Shield.rounds, nil, "a shield lasts until it breaks: no rounds badge")
+		local icons = {}
+		for _, chip in chips do
+			if chip.icon then
+				T.truthy(icons[chip.icon] == nil, `{chip.icon} is on one chip only`)
+				icons[chip.icon] = true
+			end
+		end
 	end)
 
 	T.test("P8b: chips fit the row; the rest fold into +N; a long first chip always shows", function()

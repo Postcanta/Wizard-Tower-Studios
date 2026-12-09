@@ -16,6 +16,7 @@ local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionCo
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SpellDetails = require("@game/ReplicatedStorage/Shared/Spells/SpellDetails")
 local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
+local StatusArt = require("@game/ReplicatedStorage/Shared/Art/StatusArt")
 local StatusChips = require("./StatusChips")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
@@ -80,22 +81,31 @@ export type RowView = {
 	shield: number,
 	burnTurns: number, -- most turns left on any burn, 0 = not burning
 	burnDamage: number, -- P8b: damage all its burns deal each round
+	burnStacks: number, -- A batch 6: how many burns are on it
 	isEnemy: boolean, -- P8b
 	frozen: boolean, -- G29: loses (or will lose) its turn to a freeze
+	frozenTurns: number, -- A batch 6: turns the freeze still takes
+	stunned: boolean, -- G43 (A batch 6): its spell this round will fizzle (shown while the round plays)
 	charm: number, -- G29: percent more on its next damaging spell, 0 = none
 	weakness: number, -- G29: percent less on its next damaging spell, 0 = none
 	mark: number, -- G36: percent more on the next spell damage it takes, 0 = none
 	taunting: boolean, -- G37: enemies must aim single-target spells at it
+	tauntTurns: number, -- A batch 6: rounds the taunt holds
 	reflect: number, -- G38: damage it can still send back, 0 = none
 	regenTurns: number, -- G41: rounds of healing left, 0 = none
 	bondTurns: number, -- P5: rounds a Life Bond holds on it, 0 = none
 	vitality: number, -- P5: Verdant charges, 0 = none
 	momentum: number, -- P6: Zephyr charges, 0 = none
 	ward: string?, -- P6: "Veiled" or "Deflecting" (and rounds), e.g. "Veiled (2)"
+	wardTurns: number, -- A batch 6: rounds the ward holds
 	guard: number, -- P9: a Colossus guarding: percent less damage this round, 0 = not guarding
 	storm: string?, -- P9: its storm, e.g. "4/6"
 	vulnerable: number, -- P9: percent more damage it takes (and it can't act), 0 = none
-	tempo: string?, -- G42: Haste / Delay on it, e.g. "Hasted +1 (2)"
+	vulnerableTurns: number, -- A batch 6: rounds it stays open
+	haste: number, -- G42: initiative it acts sooner by, 0 = none (A batch 6: its own chip, apart from damage boosts)
+	hasteTurns: number,
+	delay: number, -- G42: initiative it acts later by, 0 = none
+	delayTurns: number,
 	weakTo: string?, -- G29: enemies: the schools it takes extra damage from, e.g. "Glacier, Tempest"
 	-- P9: enemies: what it will do this round (telegraphs) or a charge winding up, e.g. "Next: Frost Lance at you"
 	intent: string?,
@@ -688,7 +698,17 @@ local function statusAmount(p: ParticipantPublic, kind: string): number
 end
 
 local function landEvent(p: ParticipantPublic, event: PresentationEvent)
-	if event.kind == "Damage" and event.targetId == p.id then
+	if event.kind == "SpellCast" and event.casterId == p.id then
+		-- G29: a damaging spell uses up its caster's charm and weakness as it goes (A batch 6: the auras go with it).
+		local spell = SpellConfig.ById[event.spellId]
+		if spell and StatusArt.dealsDamage(spell) then
+			for _, kind in { "Charm", "Weakness" } :: { CombatTypes.StatusKind } do
+				if statusAmount(p, kind) > 0 then
+					setStatus(p, kind, 0)
+				end
+			end
+		end
+	elseif event.kind == "Damage" and event.targetId == p.id then
 		p.health = math.max(0, p.health - event.amount)
 		if event.absorbed > 0 then
 			setStatus(p, "Shield", math.max(0, statusAmount(p, "Shield") - event.absorbed))
@@ -716,9 +736,9 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			setStatus(p, "Vulnerable", event.amount, event.turns) -- P9
 		elseif event.status == "Taunt" then
 			setStatus(p, "Taunt", 0, event.turns) -- G37
-		elseif event.status == "Freeze" then
+		elseif event.status == "Freeze" or event.status == "Interrupt" then
 			if (event.turns or 0) > 0 then
-				setStatus(p, "Freeze", 0, event.turns)
+				setStatus(p, event.status, 0, event.turns) -- G43 (A batch 6): a stun shows until its spell fizzles
 			end
 		elseif
 			event.status == "Charm"
@@ -754,6 +774,12 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 	then
 		for i = #p.statuses, 1, -1 do -- P6: used up
 			if p.statuses[i].kind == event.status then
+				table.remove(p.statuses, i)
+			end
+		end
+	elseif event.kind == "StatusTick" and event.status == "Interrupt" and event.targetId == p.id then
+		for i = #p.statuses, 1, -1 do -- G43: the stunned spell fizzled
+			if p.statuses[i].kind == "Interrupt" then
 				table.remove(p.statuses, i)
 			end
 		end
@@ -992,31 +1018,37 @@ end
 -- View --------------------------------------------------------------------------------------------------------------
 
 local function rowView(state: State, p: ParticipantPublic, targets: { [string]: boolean }): RowView
-	local shield, burnTurns, burnDamage = 0, 0, 0
-	local frozen, charm, weakness, mark = false, 0, 0, 0
-	local taunting = false
+	local shield, burnTurns, burnDamage, burnStacks = 0, 0, 0, 0
+	local frozen, frozenTurns, charm, weakness, mark = false, 0, 0, 0, 0
+	local taunting, tauntTurns = false, 0
+	local stunned = false
 	local reflect = 0
 	local regenTurns = 0
 	local bondTurns, vitality = 0, 0
-	local momentum, ward = 0, nil :: string? -- P6
-	local guard, storm, vulnerable = 0, nil :: string?, 0
-	local tempo = {} -- G42
+	local momentum, ward, wardTurns = 0, nil :: string?, 0 -- P6
+	local guard, storm, vulnerable, vulnerableTurns = 0, nil :: string?, 0, 0
+	local haste, hasteTurns, delay, delayTurns = 0, 0, 0, 0 -- G42
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
 		elseif status.kind == "Burn" then
 			burnTurns = math.max(burnTurns, status.turnsLeft or 1)
 			burnDamage += status.amount -- P8b
+			burnStacks += 1
 		elseif status.kind == "Freeze" then
 			frozen = true
+			frozenTurns = math.max(frozenTurns, status.turnsLeft or 1)
 		elseif status.kind == "Charm" then
 			charm = math.max(charm, status.amount)
 		elseif status.kind == "Weakness" then
 			weakness = math.max(weakness, status.amount)
 		elseif status.kind == "Mark" then
 			mark = math.max(mark, status.amount)
+		elseif status.kind == "Interrupt" then
+			stunned = true
 		elseif status.kind == "Taunt" then
 			taunting = true
+			tauntTurns = math.max(tauntTurns, status.turnsLeft or 1)
 		elseif status.kind == "Reflect" then
 			reflect = math.max(reflect, status.amount)
 		elseif status.kind == "Regen" then
@@ -1029,18 +1061,21 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			momentum = status.amount -- P6
 		elseif status.kind == "Evade" then
 			ward = `Veiled ({status.turnsLeft or 1})` -- P6
+			wardTurns = status.turnsLeft or 1
 		elseif status.kind == "Deflect" then
 			ward = `Deflecting ({status.turnsLeft or 1})` -- P6
+			wardTurns = status.turnsLeft or 1
 		elseif status.kind == "Guarded" then
 			guard = status.amount -- P9
 		elseif status.kind == "Storm" then
 			storm = `{status.amount}/{status.turnsLeft or status.amount}` -- P9: turnsLeft carries the max
 		elseif status.kind == "Vulnerable" then
 			vulnerable = status.amount -- P9
+			vulnerableTurns = status.turnsLeft or 0
 		elseif status.kind == "Hasted" then
-			table.insert(tempo, `Hasted +{status.amount} ({status.turnsLeft or 1})`) -- G42
+			haste, hasteTurns = status.amount, status.turnsLeft or 1 -- G42
 		elseif status.kind == "Delayed" then
-			table.insert(tempo, `Delayed -{status.amount} ({status.turnsLeft or 1})`) -- G42
+			delay, delayTurns = status.amount, status.turnsLeft or 1 -- G42
 		end
 	end
 	-- G29: an enemy's school strengths, so players can pick the right spells.
@@ -1090,23 +1125,32 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		shield = shield,
 		burnTurns = burnTurns,
 		burnDamage = burnDamage,
+		burnStacks = burnStacks,
 		isEnemy = p.team ~= "Players",
 		frozen = frozen,
+		frozenTurns = frozenTurns,
+		stunned = stunned,
 		charm = charm,
 		weakness = weakness,
 		mark = mark,
 		taunting = taunting,
+		tauntTurns = tauntTurns,
 		reflect = reflect,
 		regenTurns = regenTurns,
 		bondTurns = bondTurns,
 		vitality = vitality,
 		momentum = momentum,
 		ward = ward,
+		wardTurns = wardTurns,
 		weakTo = if #weakTo > 0 then table.concat(weakTo, ", ") else nil,
 		guard = guard,
 		storm = storm,
 		vulnerable = vulnerable,
-		tempo = if #tempo > 0 then table.concat(tempo, ", ") else nil,
+		vulnerableTurns = vulnerableTurns,
+		haste = haste,
+		hasteTurns = hasteTurns,
+		delay = delay,
+		delayTurns = delayTurns,
 		intent = intent,
 		intentDanger = danger,
 		energy = p.energy,

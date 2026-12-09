@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+<title>Evade</title>
+<defs><linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="160"><stop offset="0" stop-color="#343C55"/><stop offset="1" stop-color="#2A3043"/></linearGradient><linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="188"><stop offset="0" stop-color="#222A3F"/><stop offset="1" stop-color="#171C29"/></linearGradient><linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="188"><stop offset="0" stop-color="#E3ECFF"/><stop offset="1" stop-color="#C7D1E6"/></linearGradient><linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="0" y1="50.0" x2="0" y2="150.0"><stop offset="0" stop-color="#E2ECFF"/><stop offset="1" stop-color="#DDE8FF"/></linearGradient><linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="0" y1="50.0" x2="0" y2="150.0"><stop offset="0" stop-color="#E2ECFF"/><stop offset="1" stop-color="#DDE8FF"/></linearGradient><linearGradient id="g6" gradientUnits="userSpaceOnUse" x1="0" y1="50.0" x2="0" y2="150.0"><stop offset="0" stop-color="#E2ECFF"/><stop offset="1" stop-color="#DDE8FF"/></linearGradient></defs>
+<g id="tile">
+<path d="M46.0 12.0 H154.0 C172.7782 12.0 188.0 27.221799999999998 188.0 46.0 V154.0 C188.0 172.7782 172.7782 188.0 154.0 188.0 H46.0 C27.221799999999998 188.0 12.0 172.7782 12.0 154.0 V46.0 C12.0 27.221799999999998 27.221799999999998 12.0 46.0 12.0 Z" fill="url(#g2)"/>
+<path d="M56.0 40.0 H144.0 C152.8368 40.0 160.0 47.1632 160.0 56.0 V144.0 C160.0 152.8368 152.8368 160.0 144.0 160.0 H56.0 C47.1632 160.0 40.0 152.8368 40.0 144.0 V56.0 C40.0 47.1632 47.1632 40.0 56.0 40.0 Z" fill="url(#g1)"/>
+<path d="M100 48 C128.72 48 152 71.28 152 100 C152 128.72 128.72 152 100 152 C71.28 152 48 128.72 48 100 C48 71.28 71.28 48 100 48 Z" fill="none" stroke="#DDE8FF" stroke-opacity="0.24" stroke-width="1.4"/>
+<path d="M46.0 14.0 H154.0 C171.6736 14.0 186.0 28.3264 186.0 46.0 V154.0 C186.0 171.6736 171.6736 186.0 154.0 186.0 H46.0 C28.3264 186.0 14.0 171.6736 14.0 154.0 V46.0 C14.0 28.3264 28.3264 14.0 46.0 14.0 Z" fill="none" stroke="url(#g3)" stroke-width="4.0"/>
+</g>
+<g id="glyph" stroke-linecap="round" stroke-linejoin="round">
+<path d="M138 52 C142 82 128 110 102 126 C93 131 83 134 72 140 C78 122 86 106 97 92 C108 77 121 63 138 52 Z" fill="url(#g4)" fill-opacity="0.2" stroke="url(#g4)" stroke-width="7"/>
+<path d="M60 150 C84 124 110 90 138 52" fill="none" stroke="url(#g5)" stroke-opacity="1.0" stroke-width="7"/>
+<path d="M118 82 L131 86 M106 100 L122 105 M94 116 L108 121" fill="none" stroke="url(#g6)" stroke-opacity="0.7" stroke-width="4.5"/>
+</g>
+</svg>

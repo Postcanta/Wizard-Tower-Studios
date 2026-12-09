@@ -13,8 +13,6 @@ local ArenaLayout = require("@game/ReplicatedStorage/Shared/Art/ArenaLayout")
 local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
-local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
-local StatusVisuals = require("./StatusVisuals")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
 type ParticipantPublic = CombatTypes.ParticipantPublic
@@ -23,7 +21,6 @@ export type ArenaView = {
 	folder: Folder?, -- local-only parts for this battle (enemy figures, auras, effects)
 	battleId: string?,
 	enemies: { [string]: Model },
-	auras: { [string]: Instance }, -- "<participantId>:<StatusKind>"
 	snapshot: BattleSnapshot?,
 	-- Before the battle: movement settings, and where the character stood (put back after the battle, so a fight
 	-- started from the Sentinel Stone in the wood returns the player to the wood; A20).
@@ -58,7 +55,7 @@ function ArenaView.findAsset(key: string): Instance?
 end
 
 function ArenaView.new(): ArenaView
-	return { folder = nil, battleId = nil, enemies = {}, auras = {}, snapshot = nil, saved = nil, touchControls = nil }
+	return { folder = nil, battleId = nil, enemies = {}, snapshot = nil, saved = nil, touchControls = nil }
 end
 
 local function arena(): Instance?
@@ -264,7 +261,6 @@ local function leave(view: ArenaView)
 	view.folder = nil
 	view.battleId = nil
 	view.enemies = {}
-	view.auras = {}
 	setHidden(false)
 	local char, humanoid = character()
 	if humanoid and view.saved then
@@ -287,54 +283,6 @@ local function leave(view: ArenaView)
 	end
 end
 
--- Shield bubbles, burn flames and the G29 status looks (A31), lasting as long as the status does.
-local function syncAuras(view: ArenaView, snapshot: BattleSnapshot)
-	local wanted: { [string]: { id: string, key: string } } = {}
-	for _, p in snapshot.participants do
-		if p.health > 0 then
-			for _, status in p.statuses do
-				local key = EffectPlan.auraKey(status)
-				if key then
-					wanted[`{p.id}:{status.kind}`] = { id = p.id, key = key }
-				end
-			end
-		end
-	end
-	for name, aura in view.auras do
-		if not wanted[name] then
-			aura:Destroy()
-			view.auras[name] = nil
-		end
-	end
-	for name, want in wanted do
-		if view.auras[name] or not view.folder then
-			continue
-		end
-		local aura: Instance? = nil
-		if string.sub(want.key, 1, 3) == "Vfx" then
-			local template = ArenaView.findAsset(want.key)
-			local at = ArenaView.aimPoint(view, want.id)
-			if template and template:IsA("BasePart") and at then
-				local part = template:Clone()
-				part.CFrame = CFrame.new(at)
-				for _, d in part:GetDescendants() do
-					if d:IsA("ParticleEmitter") then
-						d.Enabled = true
-					end
-				end
-				aura = part
-			end
-		else
-			local ground, height = ArenaView.groundPoint(view, want.id)
-			aura = if ground then StatusVisuals.aura(want.key, ground, height) else nil
-		end
-		if aura then
-			aura.Parent = view.folder
-			view.auras[name] = aura
-		end
-	end
-end
-
 -- Call with every snapshot (and when the hand arrives). `closed` = the battle was cleaned up.
 function ArenaView.sync(view: ArenaView, snapshot: BattleSnapshot?, myId: string?, closed: boolean)
 	local active = snapshot ~= nil and not closed and snapshot.phase ~= "Cleanup"
@@ -352,17 +300,13 @@ function ArenaView.sync(view: ArenaView, snapshot: BattleSnapshot?, myId: string
 	if not view.battleId and myId then
 		enter(view, current, myId)
 	end
-	if view.battleId then
-		syncAuras(view, current)
-	end
 end
 
--- Call every frame with the snapshot as the screen shows it (U23: BattleState.shownSnapshot), so a shield, burn or
--- freeze appears when its spell lands, not when the round's result arrives.
+-- Call every frame with the snapshot as the screen shows it (U23: BattleState.shownSnapshot), so a summon appears
+-- when it lands. The statuses on everyone are drawn by StatusFx (A batch 6) from the same snapshot.
 function ArenaView.showStatuses(view: ArenaView, shown: BattleSnapshot?)
 	if view.battleId and view.folder and shown and shown.battleId == view.battleId then
 		spawnEnemies(view, shown) -- P9: summons
-		syncAuras(view, shown)
 	end
 end
 
