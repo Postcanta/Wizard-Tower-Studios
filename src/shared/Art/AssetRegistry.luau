@@ -333,11 +333,12 @@ local ENTRIES: { Entry } = {
 	{ key = "CardArtGlacier", kind = "Image", status = "Needed", note = "School emblem for Glacier cards" },
 	{ key = "CardArtTempest", kind = "Image", status = "Needed", note = "School emblem for Tempest cards" },
 
-	-- Status icons (A batch 6): one sheet, cells listed in StatusIcons. Uploaded once the sheet is approved.
+	-- Status icons (A batch 6): one sheet, cells listed in StatusIcons. Approved by the user and uploaded 2026-12-09.
 	{
 		key = "StatusIconSheet",
 		kind = "Image",
-		status = "Needed",
+		assetId = 115767245784102,
+		status = "Final",
 		source = "Original, drawn in code by art/vfx/status-icons/build_icons.py (sources in icon_spec.py and svg/)",
 		note = "The 20 status icons on one 1000 x 1000 sheet, 5 x 5 cells of 200 px (StatusIcons)",
 	},

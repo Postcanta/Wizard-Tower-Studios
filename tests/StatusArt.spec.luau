@@ -245,7 +245,15 @@ return function(T)
 				index += 1
 			end
 			T.equal(index, #KINDS)
-			T.equal(StatusIcons.get("Burn"), nil, "no icon until the sheet is uploaded (words only)")
+			local burn = StatusIcons.get("Burn")
+			T.truthy(burn ~= nil, "the sheet is uploaded")
+			if burn then
+				T.equal(burn.image, "rbxassetid://115767245784102")
+				T.equal(burn.x, 200)
+				T.equal(burn.y, 0)
+				T.equal(burn.size, 200)
+			end
+			T.equal(StatusIcons.get("Nothing"), nil, "a status without an icon gets words only")
 		end
 	)
 end

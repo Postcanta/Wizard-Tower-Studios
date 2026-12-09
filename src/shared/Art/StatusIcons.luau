@@ -52,7 +52,7 @@ function StatusIcons.cell(kind: string): (number?, number?)
 	return (slot % StatusIcons.Columns) * StatusIcons.Cell, (slot // StatusIcons.Columns) * StatusIcons.Cell
 end
 
--- The icon to draw for a status: nil until the sheet is uploaded (the HUD then shows words only).
+-- The icon to draw for a status: nil for a status without a cell, or if the sheet has no asset id (words only).
 function StatusIcons.get(kind: string): Icon?
 	local image = AssetRegistry.contentId(StatusIcons.Sheet)
 	local x, y = StatusIcons.cell(kind)
