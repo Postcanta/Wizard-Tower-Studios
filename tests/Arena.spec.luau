@@ -527,6 +527,17 @@ return function(T)
 			{ spell = "glacier_hailstorm", look = "Hailstorm", power = 3 },
 			{ spell = "glacier_rime_shackle", look = "RimeShackle", power = 3 },
 			{ spell = "enemy_frost_lance", look = "FrostLance", power = 2 },
+			-- A batch 3: Tempest's damage spells (Thunder Drake dives on each enemy; Ball Lightning now drifts over as an
+			-- orb). The enemy copies keep their looks; the Colossus's storm breaks in its own.
+			{ spell = "tempest_thunder_drake", look = "ThunderDrake", power = 4 },
+			{ spell = "tempest_ball_lightning", look = "BallLightning", power = 1 },
+			{ spell = "tempest_spellbreaker", look = "Spellbreaker", power = 2 },
+			{ spell = "tempest_thunderclap", look = "Thunderclap", power = 3 },
+			{ spell = "tempest_chain_surge", look = "ChainSurge", power = 2 },
+			{ spell = "enemy_static_strike", look = "StaticStrike", power = 2 },
+			{ spell = "enemy_hollow_slam", look = "ThunderDrake", power = 3 },
+			{ spell = "enemy_hollow_curse", look = "StaticHex", power = 1 },
+			{ spell = "enemy_stormbreak", look = "Stormbreak", power = 1 },
 		}
 		for _, case in cases do
 			local visual = EffectPlan.visualOf(case.spell) :: EffectPlan.Visual
@@ -555,16 +566,17 @@ return function(T)
 		T.equal(bloom[#bloom].look, nil, "a regen tick has no Bloom flower")
 		T.equal(bloom[#bloom - 1].look, "Bloom", "Bloom's heal is the flower")
 		local plain = EffectPlan.plan({
-			{ kind = "SpellCast", casterId = "P1", spellId = "tempest_ball_lightning", targetId = "E1" },
+			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_natures_touch", targetId = "P2" },
 		})
 		for _, cue in plain do
 			T.equal(cue.look, nil, "spells without a signature look keep the plain effect")
 		end
-		-- A batches 1-2: every Ember and Glacier spell has a look and a real launch sound. Support spells carry it on the
+		-- A batches 1-3: every Ember, Glacier and Tempest spell has a look and a real launch sound. Support spells carry it on the
 		-- cast and the flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does
 		-- a burn tick.
 		for _, spell in SpellConfig.All do
-			if (spell.school == "Ember" or spell.school == "Glacier") and not spell.id:match("^enemy_") then
+			local done = spell.school == "Ember" or spell.school == "Glacier" or spell.school == "Tempest"
+			if done and not spell.id:match("^enemy_") then
 				local visual = EffectPlan.visualOf(spell.id) :: EffectPlan.Visual
 				T.truthy(visual.look, `{spell.id} has a signature look`)
 				T.truthy(AssetRegistry.contentId(visual.sound) ~= nil, `{spell.id}'s launch sound has a real asset id`)
@@ -691,6 +703,94 @@ return function(T)
 		})
 		for _, cue in veil do
 			T.equal(cue.look, nil, "a shield spell without a signature look stays plain")
+		end
+		-- A batch 3: Storm Charge's charge leaps from its caster in its look (the motes after keep theirs); Spellbreaker's
+		-- lance cracks the ward it dispels; Conductive Mark deals no damage, so it strikes each enemy it marks, and a
+		-- status from a damage spell (Thunderclap's stun) or from a dart (Wildfire Mark) adds no strike of its own.
+		for _, target in { "P2", "P1" } do
+			local charged = EffectPlan.plan({
+				{ kind = "SpellCast", casterId = "P1", spellId = "tempest_storm_charge", targetId = target },
+				{ kind = "EnergyGained", targetId = target, amount = 3 },
+			})
+			T.equal(charged[2].effect, "Strike", `the charge strikes {target}`)
+			T.equal(charged[2].look, "StormCharge", "in Storm Charge's look")
+			T.equal(charged[2].fromId, "P1", "from its caster")
+			T.truthy(AssetRegistry.contentId(charged[2].sound :: string) ~= nil, "with a real sound")
+			T.equal(charged[3].status, "Energy", "the motes spiral in after")
+			T.equal(charged[3].look, nil, "the motes keep their own look")
+		end
+		local broken = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "tempest_spellbreaker", targetId = "E1" },
+			{ kind = "Dispelled", targetId = "E1", shield = 120, charm = 0 },
+			{
+				kind = "Damage",
+				sourceId = "P1",
+				targetId = "E1",
+				amount = 90,
+				absorbed = 0,
+				spellId = "tempest_spellbreaker",
+			},
+		})
+		local order = {}
+		for _, cue in broken do
+			table.insert(order, cue.effect)
+			T.equal(cue.look, "Spellbreaker", `Spellbreaker's {cue.effect} has its look`)
+		end
+		T.equal(table.concat(order, " "), "Rune Status Strike Impact", "the ward breaks, then the lance strikes")
+		T.equal(broken[2].fromId, "P1", "the ward is cracked from the caster")
+		local marked = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "tempest_conductive_mark", targetId = "E1" },
+			{ kind = "StatusApplied", targetId = "E1", status = "Mark", amount = 40 },
+			{ kind = "StatusApplied", targetId = "E2", status = "Mark", amount = 40 },
+			{ kind = "StatusApplied", targetId = "E3", status = "Mark", amount = 40 },
+		})
+		local struck, marks = {}, {}
+		for _, cue in marked do
+			if cue.effect == "Strike" then
+				T.equal(cue.look, "ConductiveMark", "each enemy is struck in the mark's look")
+				T.equal(cue.fromId, "P1", "from its caster")
+				T.equal(cue.power, 2, "with its cost")
+				struck[cue.toId :: string] = cue.at
+			elseif cue.effect == "Status" then
+				T.equal(cue.look, nil, "the mark's brackets keep their own look")
+				marks[cue.toId :: string] = cue.at
+			end
+		end
+		for _, id in { "E1", "E2", "E3" } do
+			T.truthy(struck[id] and marks[id] and marks[id] > struck[id], `{id} is struck, then marked`)
+		end
+		local clapped = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "tempest_thunderclap", targetId = "E1" },
+			{
+				kind = "Damage",
+				sourceId = "P1",
+				targetId = "E1",
+				amount = 45,
+				absorbed = 0,
+				spellId = "tempest_thunderclap",
+			},
+			{ kind = "StatusApplied", targetId = "E1", status = "Interrupt", amount = 1, turns = 1 },
+		})
+		local branded = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "ember_wildfire_mark", targetId = "E1" },
+			{
+				kind = "Damage",
+				sourceId = "P1",
+				targetId = "E1",
+				amount = 35,
+				absorbed = 0,
+				spellId = "ember_wildfire_mark",
+			},
+			{ kind = "StatusApplied", targetId = "E1", status = "Mark", amount = 50 },
+		})
+		for name, cues in { Thunderclap = clapped, ["Wildfire Mark"] = branded } do
+			local strikes = 0
+			for _, cue in cues do
+				if cue.effect == "Strike" then
+					strikes += 1
+				end
+			end
+			T.equal(strikes, if name == "Thunderclap" then 1 else 0, `{name}'s status adds no strike`)
 		end
 		for key, size in { "Ring", "Slash", "Shard", "Lance", "Petal", "Flame" } do
 			T.truthy(AssetRegistry.get("VfxMesh" .. size) ~= nil, `mesh {key} is registered`)

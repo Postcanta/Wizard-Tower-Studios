@@ -14,6 +14,7 @@ local EmberLooks = require("./EmberLooks")
 local GlacierLooks = require("./GlacierLooks")
 local LookKit = require("./LookKit")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+local TempestLooks = require("./TempestLooks")
 local VfxKit = require("./VfxKit")
 
 type Cue = EffectPlan.Cue
@@ -27,130 +28,14 @@ local T = VfxKit.Textures
 local STAGE = LookKit.STAGE
 local burst, hand, fly = LookKit.burst, LookKit.hand, LookKit.fly
 
--- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier); the rest are still here.
+-- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier, batch 3: Tempest); the rest are
+-- still here.
 local looks: { [string]: Look } = table.clone(EmberLooks)
-for name, look in GlacierLooks do
-	looks[name] = look
+for _, school in { GlacierLooks, TempestLooks } do
+	for name, look in school do
+		looks[name] = look
+	end
 end
-
--- Tempest: Static Strike. A storm sigil gathers over the target, then branching lightning and a shockwave.
-local SIGIL_HEIGHT = 15
-
-looks.StaticStrike = {
-	school = "Tempest",
-	life = 2.2,
-	beats = {
-		Rune = function(ctx)
-			local at = hand(ctx)
-			local draw = math.max(ctx.cue.drawSeconds or 0, 0.2)
-			local rng = Random.new()
-			local sparks = if ctx.reduce then 1 else 4
-			for i = 0, sparks - 1 do
-				task.delay(draw * i / sparks, function()
-					local a = at + rng:NextUnitVector() * 1.6 * ctx.scale
-					VfxKit.bolt(ctx.root, a, at + rng:NextUnitVector() * 0.3 * ctx.scale, ctx.glow, {
-						width = 0.08 * ctx.scale,
-						jag = 0.4 * ctx.scale,
-						forks = 0,
-						seconds = 0.2,
-						reduce = ctx.reduce,
-						rng = rng,
-					})
-				end)
-			end
-			task.delay(draw, function()
-				VfxKit.flash(ctx.root, at, ctx.glow, 1.3 * ctx.scale, 0.25, ctx.reduce)
-			end)
-			burst(ctx, CFrame.new(at), ctx.glow:Lerp(WHITE, 0.4), {
-				count = ctx.count(12),
-				speed = NumberRange.new(4, 9),
-				size = 0.2,
-				life = 0.4,
-				drag = 6,
-			})
-		end,
-		Strike = function(ctx)
-			local sky = ctx.to + UP * SIGIL_HEIGHT
-			local outer = VfxKit.ring(
-				ctx.root,
-				CFrame.new(sky),
-				ctx.color,
-				5.5 * ctx.scale,
-				3.5 * ctx.scale,
-				ctx.cue.duration + 0.4
-			)
-			local inner = VfxKit.ring(ctx.root, CFrame.new(sky), ctx.glow, 1, 2.2 * ctx.scale, ctx.cue.duration + 0.4)
-			VfxKit.animate(ctx.root, ctx.cue.duration + 0.3, function(alpha)
-				local spin = if ctx.reduce then 0 else alpha * 6
-				outer.CFrame = CFrame.new(sky) * CFrame.Angles(0, spin, 0)
-				inner.CFrame = CFrame.new(sky) * CFrame.Angles(0, -spin * 1.5, 0)
-			end)
-			local cloud = burst(ctx, CFrame.new(sky), ctx.color:Lerp(Color3.new(), 0.4), {
-				count = ctx.count(10),
-				speed = NumberRange.new(1, 3),
-				size = 4,
-				life = 1,
-				texture = T.Smoke,
-				glow = 0.2,
-				spread = 180,
-			})
-			cloud.Transparency = NumberSequence.new(0.3, 1)
-			VfxKit.flash(ctx.root, sky, ctx.glow, 1.6 * ctx.scale, ctx.cue.duration + 0.2, ctx.reduce)
-		end,
-		Impact = function(ctx)
-			local s = ctx.scale * ctx.cue.scale
-			local sky = ctx.to + UP * SIGIL_HEIGHT
-			local rng = Random.new()
-			VfxKit.sound(ctx.root, "SfxStaticCrack", ctx.to)
-			VfxKit.bolt(ctx.root, sky, ctx.ground + UP * 0.3, ctx.glow, {
-				width = 0.28 * s,
-				jag = 1.6 * ctx.stage,
-				forks = 2 + math.floor(ctx.power),
-				seconds = 0.45,
-				reduce = ctx.reduce,
-				rng = rng,
-			})
-			if not ctx.reduce then
-				task.delay(0.06, function()
-					VfxKit.bolt(ctx.root, sky + rng:NextUnitVector() * 1.5 * s, ctx.to, ctx.color:Lerp(WHITE, 0.3), {
-						width = 0.14 * s,
-						jag = 1.2 * ctx.stage,
-						forks = 1,
-						seconds = 0.3,
-						reduce = false,
-						rng = rng,
-					})
-				end)
-			end
-			VfxKit.flash(ctx.root, ctx.to, ctx.glow:Lerp(WHITE, 0.5), 2.8 * s, 0.3, ctx.reduce)
-			local floor = CFrame.new(ctx.ground + UP * 0.25)
-			VfxKit.ring(ctx.root, floor, ctx.glow, 1, 8 * s, 0.3)
-			task.delay(0.08, function()
-				VfxKit.ring(ctx.root, floor, ctx.color, 0.8, 5.5 * s, 0.35)
-			end)
-			for i = 1, if ctx.reduce then 2 else 4 do
-				local angle = i * math.pi / 2 + rng:NextNumber(-0.4, 0.4)
-				local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-				VfxKit.bolt(ctx.root, ctx.ground + UP * 0.3, ctx.ground + out * 5 * s + UP * 0.2, ctx.glow, {
-					width = 0.1 * s,
-					jag = 0.6 * s,
-					forks = 0,
-					seconds = 0.3,
-					reduce = ctx.reduce,
-					rng = rng,
-				})
-			end
-			burst(ctx, CFrame.new(ctx.to), ctx.glow:Lerp(WHITE, 0.5), {
-				count = ctx.count(math.floor(28 * ctx.power)),
-				speed = NumberRange.new(12, 22),
-				size = 0.25,
-				life = 0.35,
-				drag = 4,
-			})
-			VfxKit.shake(0.3 * ctx.power, 0.35, ctx.reduce)
-		end,
-	},
-}
 
 -- Verdant: Bloom. A glowing bud drifts to the ally and opens into a great flower that rains light upward.
 local function petals(

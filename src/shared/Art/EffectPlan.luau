@@ -103,14 +103,15 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxStaticCast",
 	}),
 	tempest_thunder_drake = table.freeze({
+		look = "ThunderDrake",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 1.8,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
-	-- G27 spells (placeholder looks from the same templates; A batches 1-2 gave the Ember and Glacier ones signature
-	-- looks).
+	-- G27 spells (placeholder looks from the same templates; A batches 1-3 gave the Ember, Glacier and Tempest ones
+	-- signature looks).
 	ember_kindle = table.freeze({
 		look = "Kindle",
 		effect = "Projectile",
@@ -143,12 +144,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxFrostLance",
 	}),
+	-- A batch 3: an orb that drifts over (it was a strike from above).
 	tempest_ball_lightning = table.freeze({
-		effect = "Strike",
-		template = "VfxTempestStrike",
+		look = "BallLightning",
+		effect = "Projectile",
+		template = "VfxEmberProjectile", -- tinted Tempest purple when played
 		scale = 0.7,
-		travel = 0,
-		sound = "SfxCastTempest",
+		travel = 0.55,
+		sound = "SfxStaticCast",
 	}),
 	-- G29 spells (A31 looks). A small spark flies to the target; then the Heal or Status cue plays on it (see plan:
 	-- Healed, StatusApplied), and the status's aura stays on it (EffectPlan.auraKey).
@@ -177,19 +180,21 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxFrostLance",
 	}),
 	tempest_static_hex = table.freeze({
+		look = "StaticHex",
 		effect = "Projectile",
 		template = "VfxEmberProjectile", -- tinted Tempest purple when played
 		scale = 0.8,
 		travel = 0.4,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
 	-- G35: lightning from above after the shield shatters (Dispelled plays first).
 	tempest_spellbreaker = table.freeze({
+		look = "Spellbreaker",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 1.1,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
 	-- G36: a small ember bolt; the mark's brackets close in after it lands.
 	ember_wildfire_mark = table.freeze({
@@ -218,13 +223,14 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxFrostLance",
 	}),
-	-- G39: its strike and charge play on the EnergyGained event (plan); this entry gives its school color and sound.
+	-- G39: its strike and charge play on the EnergyGained event (plan); this entry gives its look, color and sound.
 	tempest_storm_charge = table.freeze({
+		look = "StormCharge",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 0.6,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
 	-- G41: a warm ember drifts to the ally like Hearthfire; the glow settles in after it.
 	ember_kindled_heart = table.freeze({
@@ -237,11 +243,12 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- G43: lightning cracks down on the enemy; the stun crackles round its head after the hit.
 	tempest_thunderclap = table.freeze({
+		look = "Thunderclap",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 0.9,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
 	-- G44: an ember arcs to the fallen ally; the rebirth plays on the Revived event.
 	ember_phoenix_rite = table.freeze({
@@ -254,19 +261,21 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- P3: a heavy strike; it hits as one Damage event, doubled or not.
 	tempest_chain_surge = table.freeze({
+		look = "ChainSurge",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 1.3,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
-	-- P3: a spark at each enemy; the mark's brackets close in after it lands (the G36 Mark look).
+	-- P3: a spark at each enemy (the strike plays on each Mark it places, plan); the mark's brackets close in after it.
 	tempest_conductive_mark = table.freeze({
+		look = "ConductiveMark",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 0.5,
 		travel = 0,
-		sound = "SfxCastTempest",
+		sound = "SfxStaticCast",
 	}),
 	-- P5 Verdant: the Ember bolt template, tinted emerald, for its spells; heals use the usual green column.
 	verdant_natures_touch = table.freeze({
@@ -401,6 +410,15 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.6,
 		sound = "SfxCastZephyr",
 	}),
+	-- A batch 3: the Stormbound Colossus's storm breaks in its own look (it borrowed Thunder Drake's).
+	enemy_stormbreak = table.freeze({
+		look = "Stormbreak",
+		effect = "Strike",
+		template = "VfxTempestStrike",
+		scale = 1.8,
+		travel = 0,
+		sound = "SfxStaticCast",
+	}),
 } :: { [string]: Visual })
 
 -- Pauses between beats, in seconds.
@@ -524,6 +542,16 @@ local function schoolColor(spellId: string?): string
 	return if spell then spell.school else "Burn"
 end
 
+-- Whether a spell hits for damage (A batch 3: a strike spell that doesn't strikes on the statuses it places instead).
+local function dealsDamage(spell: SpellConfig.Spell): boolean
+	for _, effect in spell.effects do
+		if effect.kind == "Damage" then
+			return true
+		end
+	end
+	return false
+end
+
 -- Returns the cues, when the last one ends, and (U23) for each event, the second its effect lands: a hit when the
 -- impact flashes, a heal or status when its look plays, a cast once the spell has flown. The battle screen changes
 -- health, statuses and the log at those moments, not when the batch arrives.
@@ -541,16 +569,17 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 
 	local lastSpellId: string? = nil -- P9: the spell whose effects are playing (for its school color)
 	local lastCasterId: string? = nil
-	local ownShields = false -- A batch 2: shields gained now are the cast spell's own (not a reaction's)
+	-- A batches 2-3: shields, energy, dispels and marks gained now are the cast spell's own (not a reaction's).
+	local ownEffects = false
 	for index, event in events do
 		local landed: number? = nil
 		if event.kind == "Reaction" then
-			ownShields = false -- a shield after a reaction (Living Bastion) is the reaction's, not the spell's
+			ownEffects = false -- a shield after a reaction (Living Bastion) is the reaction's, not the spell's
 		end
 		if event.kind == "SpellCast" then
 			lastSpellId = event.spellId
 			lastCasterId = event.casterId
-			ownShields = true
+			ownEffects = true
 			local spell = SpellConfig.ById[event.spellId]
 			local look, power = lookOf(event.spellId)
 			if spell then
@@ -625,7 +654,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		elseif event.kind == "ShieldGained" then
 			-- A batch 2: a shield spell's own shield forms in its signature look, sent from its caster with its sound.
 			local look, power = nil, nil
-			if ownShields then
+			if ownEffects then
 				look, power = lookOf(lastSpellId)
 			end
 			local visual = if look then EffectPlan.visualOf(lastSpellId :: string) else nil
@@ -748,6 +777,27 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		elseif event.kind == "StatusApplied" and EffectPlan.StatusColors[event.status] then
 			-- G29: freeze, charm or weakness lands (A31 looks); a resisted freeze cracks and falls apart in grey.
 			local resisted = (event.status == "Freeze" or event.status == "Interrupt") and event.turns == 0 -- G43
+			-- A batch 3: a strike spell that only places a status (Conductive Mark) strikes each target first, in its
+			-- look; with no damage there is no Damage event for its strike to play on.
+			local caster = SpellConfig.ById[lastSpellId or ""]
+			local look, power = lookOf(lastSpellId)
+			local visual = if look then EffectPlan.visualOf(lastSpellId :: string) else nil
+			if ownEffects and caster and visual and visual.effect == "Strike" and not dealsDamage(caster) then
+				add({
+					at = t,
+					effect = "Strike",
+					template = visual.template,
+					fromId = lastCasterId,
+					toId = event.targetId,
+					color = caster.school,
+					scale = visual.scale,
+					duration = T.StrikeSeconds,
+					sound = visual.sound,
+					look = look,
+					power = power,
+				})
+				t += T.StrikeSeconds
+			end
 			add({
 				at = t,
 				effect = "Status",
@@ -802,16 +852,25 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.ShatterSeconds
 		elseif event.kind == "EnergyGained" and event.amount > 0 then
-			-- G39: a small bolt strikes the charged ally, then lightning motes spiral into them.
+			-- G39: a small bolt strikes the charged ally, then lightning motes spiral into them. A batch 3: the spell's own
+			-- charge leaps from its caster in its look.
+			local look, power = nil, nil
+			if ownEffects then
+				look, power = lookOf(lastSpellId)
+			end
+			local visual = if look then EffectPlan.visualOf(lastSpellId :: string) else nil
 			add({
 				at = t,
 				effect = "Strike",
 				template = "VfxTempestStrike",
+				fromId = if look then lastCasterId else nil,
 				toId = event.targetId,
 				color = "Tempest",
 				scale = 0.6,
 				duration = T.StrikeSeconds,
-				sound = "SfxCastTempest",
+				sound = if visual then visual.sound else "SfxCastTempest",
+				look = look,
+				power = power,
 			})
 			t += T.StrikeSeconds
 			add({
@@ -872,15 +931,22 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.AfterStatus
 		elseif event.kind == "Dispelled" and (event.shield > 0 or event.charm > 0) then
-			-- G35: the shield and boost shatter into violet shards.
+			-- G35: the shield and boost shatter into violet shards; A batch 3: Spellbreaker's own lance cracks them.
+			local look, power = nil, nil
+			if ownEffects then
+				look, power = lookOf(lastSpellId)
+			end
 			add({
 				at = t,
 				effect = "Status",
+				fromId = if look then lastCasterId else nil,
 				toId = event.targetId,
 				color = "Tempest",
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = "Dispel",
+				look = look,
+				power = power,
 			})
 			landed = t
 			t += T.AfterStatus
