@@ -15,6 +15,7 @@ local GlacierLooks = require("./GlacierLooks")
 local LookKit = require("./LookKit")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local TempestLooks = require("./TempestLooks")
+local VerdantLooks = require("./VerdantLooks")
 local VfxKit = require("./VfxKit")
 
 type Cue = EffectPlan.Cue
@@ -26,155 +27,16 @@ local SpellLooks = {}
 local WHITE, UP = LookKit.WHITE, LookKit.UP
 local T = VfxKit.Textures
 local STAGE = LookKit.STAGE
-local burst, hand, fly = LookKit.burst, LookKit.hand, LookKit.fly
+local burst, fly = LookKit.burst, LookKit.fly
 
--- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier, batch 3: Tempest); the rest are
--- still here.
+-- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier, batch 3: Tempest, batch 4: Verdant);
+-- the rest are still here.
 local looks: { [string]: Look } = table.clone(EmberLooks)
-for _, school in { GlacierLooks, TempestLooks } do
+for _, school in { GlacierLooks, TempestLooks, VerdantLooks } do
 	for name, look in school do
 		looks[name] = look
 	end
 end
-
--- Verdant: Bloom. A glowing bud drifts to the ally and opens into a great flower that rains light upward.
-local function petals(
-	ctx: Context,
-	center: CFrame,
-	count: number,
-	scale: number,
-	color: Color3,
-	offset: number
-): { BasePart }
-	local list = {}
-	for i = 1, count do
-		local hinge = center * CFrame.Angles(0, i * math.pi * 2 / count + offset, 0)
-		local petal = VfxKit.mesh(ctx.root, "Petal", scale, color, hinge)
-		petal:SetAttribute("Yaw", i * math.pi * 2 / count + offset)
-		table.insert(list, petal)
-	end
-	return list
-end
-
-local function hingePetals(list: { BasePart }, center: CFrame, scale: number, pitch: number)
-	local half = VfxKit.MeshSizes.Petal.Z * scale / 2
-	for _, petal in list do
-		local yaw = petal:GetAttribute("Yaw") :: number
-		petal.CFrame = center * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.new(0, 0, -half)
-	end
-end
-
-looks.Bloom = {
-	school = "Verdant",
-	life = 3,
-	beats = {
-		Rune = function(ctx)
-			local at = hand(ctx)
-			local draw = math.max(ctx.cue.drawSeconds or 0, 0.2)
-			local leaves = petals(ctx, CFrame.new(ctx.ground), 3, 0.55 * ctx.scale, ctx.color, 0)
-			VfxKit.animate(ctx.root, draw + 0.2, function(alpha)
-				local spin = if ctx.reduce then 0 else alpha * 8
-				for i, leaf in leaves do
-					local angle = spin + i * math.pi * 2 / 3
-					local height = (0.5 + alpha * 3.5) * ctx.scale
-					local reach = 1.6 * ctx.scale
-					local position = ctx.ground + Vector3.new(math.cos(angle) * reach, height, math.sin(angle) * reach)
-					leaf.CFrame =
-						CFrame.lookAt(position, position + Vector3.new(-math.sin(angle), 0.4, math.cos(angle)))
-					leaf.Transparency = alpha ^ 3
-				end
-			end)
-			task.delay(draw, function()
-				VfxKit.flash(ctx.root, at, ctx.glow, 1.2 * ctx.scale, 0.3, ctx.reduce)
-			end)
-			burst(ctx, CFrame.new(ctx.ground), ctx.glow, {
-				count = ctx.count(12),
-				speed = NumberRange.new(1, 3),
-				size = 0.3,
-				life = 1.2,
-				accel = UP * 3,
-				spread = 40,
-			})
-		end,
-		Projectile = function(ctx)
-			local seed = VfxKit.part(
-				ctx.root,
-				ctx.glow:Lerp(WHITE, 0.4),
-				Vector3.one * 0.7 * ctx.scale,
-				CFrame.new(ctx.from),
-				Enum.PartType.Ball
-			)
-			VfxKit.trail(seed, ctx.glow, 0.7 * ctx.scale, 0.4, ctx.color)
-			local bud = petals(ctx, CFrame.new(ctx.from), 4, 0.6 * ctx.scale, ctx.color, 0)
-			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness = ctx.glow, 8 * ctx.scale, 1.5
-			light.Parent = seed
-			fly(ctx, 2.2, function(frame, alpha)
-				seed.CFrame = frame
-				hingePetals(
-					bud,
-					CFrame.new(frame.Position - UP * 0.3 * ctx.scale) * CFrame.Angles(0, alpha * 10, 0),
-					0.6 * ctx.scale,
-					math.rad(70)
-				)
-			end)
-			task.delay(ctx.cue.duration, function()
-				seed.Transparency = 1
-				for _, petal in bud do
-					petal.Transparency = 1
-				end
-			end)
-		end,
-		Heal = function(ctx)
-			local s = ctx.scale
-			local center = CFrame.new(ctx.ground + UP * 0.2)
-			VfxKit.sound(ctx.root, "SfxBloom", ctx.to)
-			local outer = petals(ctx, center, 8, 1.7 * s, ctx.color, 0)
-			local inner = petals(ctx, center, 6, 1.15 * s, ctx.glow, math.pi / 6)
-			local pistil =
-				VfxKit.part(ctx.root, Color3.fromRGB(255, 226, 120), Vector3.one * 0.4, center, Enum.PartType.Ball)
-			VfxKit.tween(pistil, 0.5, { Size = Vector3.one * 1.3 * s }, Enum.EasingStyle.Back)
-			local opening = if ctx.reduce then 0.2 else 0.55
-			VfxKit.animate(ctx.root, opening, function(alpha)
-				local ease = 1 - (1 - alpha) ^ 3
-				hingePetals(outer, center, 1.7 * s, math.rad(80 - 62 * ease))
-				hingePetals(inner, center, 1.15 * s, math.rad(85 - 45 * ease))
-			end)
-			VfxKit.ring(ctx.root, center, ctx.glow, 1, 5.5 * s, 0.8)
-			task.delay(opening, function()
-				burst(ctx, center, ctx.glow:Lerp(Color3.fromRGB(255, 230, 140), 0.4), {
-					count = ctx.count(math.floor(30 * ctx.power)),
-					speed = NumberRange.new(3, 7),
-					size = 0.35,
-					life = 1.3,
-					accel = UP * 5,
-					spread = 35,
-					drag = 1,
-				})
-				local column = VfxKit.part(
-					ctx.root,
-					ctx.glow,
-					Vector3.new(0.5, 1.4 * s, 1.4 * s),
-					center * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, math.rad(90)),
-					Enum.PartType.Cylinder
-				)
-				column.Transparency = 0.65
-				VfxKit.tween(column, 0.9, {
-					Size = Vector3.new(9 * s, 1.2 * s, 1.2 * s),
-					CFrame = center * CFrame.new(0, 4.5 * s, 0) * CFrame.Angles(0, 0, math.rad(90)),
-					Transparency = 1,
-				})
-				for _, petal in outer do
-					VfxKit.tween(petal, 0.8, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				end
-				for _, petal in inner do
-					VfxKit.tween(petal, 0.7, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				end
-				VfxKit.tween(pistil, 0.7, { Transparency = 1 })
-			end)
-		end,
-	},
-}
 
 -- Zephyr: Wind Blade. Three layered crescents of wind, then a compressed-air blast and an X-cut.
 looks.WindBlade = {

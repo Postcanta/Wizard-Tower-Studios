@@ -538,6 +538,9 @@ return function(T)
 			{ spell = "enemy_hollow_slam", look = "ThunderDrake", power = 3 },
 			{ spell = "enemy_hollow_curse", look = "StaticHex", power = 1 },
 			{ spell = "enemy_stormbreak", look = "Stormbreak", power = 1 },
+			-- A batch 4: Verdant's blows (the Ancient Guardian's fist comes down as a strike).
+			{ spell = "verdant_natures_touch", look = "NaturesTouch", power = 2 },
+			{ spell = "verdant_ancient_guardian", look = "AncientGuardian", power = 4 },
 		}
 		for _, case in cases do
 			local visual = EffectPlan.visualOf(case.spell) :: EffectPlan.Visual
@@ -566,16 +569,19 @@ return function(T)
 		T.equal(bloom[#bloom].look, nil, "a regen tick has no Bloom flower")
 		T.equal(bloom[#bloom - 1].look, "Bloom", "Bloom's heal is the flower")
 		local plain = EffectPlan.plan({
-			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_natures_touch", targetId = "P2" },
+			{ kind = "SpellCast", casterId = "P1", spellId = "zephyr_gale_force", targetId = "E1" },
 		})
 		for _, cue in plain do
 			T.equal(cue.look, nil, "spells without a signature look keep the plain effect")
 		end
-		-- A batches 1-3: every Ember, Glacier and Tempest spell has a look and a real launch sound. Support spells carry it on the
+		-- A batches 1-4: every Ember, Glacier, Tempest and Verdant spell has a look and a real launch sound. Support spells carry it on the
 		-- cast and the flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does
 		-- a burn tick.
 		for _, spell in SpellConfig.All do
-			local done = spell.school == "Ember" or spell.school == "Glacier" or spell.school == "Tempest"
+			local done = spell.school == "Ember"
+				or spell.school == "Glacier"
+				or spell.school == "Tempest"
+				or spell.school == "Verdant"
 			if done and not spell.id:match("^enemy_") then
 				local visual = EffectPlan.visualOf(spell.id) :: EffectPlan.Visual
 				T.truthy(visual.look, `{spell.id} has a signature look`)
@@ -704,6 +710,89 @@ return function(T)
 		for _, cue in veil do
 			T.equal(cue.look, nil, "a shield spell without a signature look stays plain")
 		end
+		-- A batch 4: Renewal's regrowth, Life Bond's bond and Rebirth's revive land in the spell's look, grown from the
+		-- caster (Kindled Heart's regrowth and Phoenix Rite's rebirth keep their own looks: see the support cases); a
+		-- status a reaction adds keeps its own.
+		local owned = {
+			{
+				spell = "verdant_renewal",
+				look = "Renewal",
+				power = 2,
+				landing = { kind = "StatusApplied", targetId = "P2", status = "Regen", turns = 3 },
+			},
+			{
+				spell = "verdant_life_bond",
+				look = "LifeBond",
+				power = 2,
+				shield = true,
+				landing = { kind = "StatusApplied", targetId = "P2", status = "Bond", turns = 2 },
+			},
+			{
+				spell = "verdant_rebirth",
+				look = "Rebirth",
+				power = 4,
+				landing = { kind = "Revived", sourceId = "P1", targetId = "P2", health = 280 },
+			},
+		}
+		for _, case in owned do
+			local events: { any } = {
+				{ kind = "SpellCast", casterId = "P1", spellId = case.spell, targetId = "P2" },
+			}
+			if case.shield then
+				table.insert(events, { kind = "ShieldGained", targetId = "P2", amount = 140 })
+			end
+			table.insert(events, case.landing)
+			local cues, _, landsAt = EffectPlan.plan(events)
+			for _, cue in cues do
+				T.equal(cue.look, case.look, `{case.spell} {cue.effect} beat has its look`)
+				T.equal(cue.power, case.power, `{case.spell} {cue.effect} beat has its cost`)
+			end
+			local landing = cues[#cues]
+			T.equal(landing.effect, "Status", `{case.spell} lands its status last`)
+			T.equal(landing.fromId, "P1", `{case.spell}'s {landing.status} grows from its caster`)
+			T.truthy(
+				math.abs(landsAt[#events] - landing.at) < 1e-6,
+				`{case.spell}'s {landing.status} lands in its look`
+			)
+		end
+		local reacted = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_renewal", targetId = "P2" },
+			{ kind = "Reaction", reaction = "LivingBastion", sourceId = "P1", targetId = "P2" },
+			{ kind = "StatusApplied", targetId = "P2", status = "Regen", turns = 3 },
+		})
+		T.equal(reacted[#reacted].status, "Regen", "a reaction's regrowth still lands")
+		T.equal(reacted[#reacted].look, nil, "a status a reaction adds keeps its own look")
+		T.equal(reacted[#reacted].fromId, nil, "a reaction's status is not sent from anyone")
+		-- A batch 4: Sanctuary flies nothing: its light falls on each ally in its look as the rune ends. Purify washes the
+		-- ally clean in its look, then heals them in it.
+		local sanctuary = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_sanctuary", targetId = "P1" },
+			{ kind = "Healed", sourceId = "P1", targetId = "P1", amount = 110, spellId = "verdant_sanctuary" },
+			{ kind = "Healed", sourceId = "P1", targetId = "P2", amount = 110, spellId = "verdant_sanctuary" },
+		})
+		local beats = {}
+		for _, cue in sanctuary do
+			table.insert(beats, cue.effect)
+			T.equal(cue.look, "Sanctuary", `Sanctuary's {cue.effect} has its look`)
+			T.equal(cue.power, 3, `Sanctuary's {cue.effect} has its cost`)
+		end
+		T.equal(table.concat(beats, " "), "Rune Heal Heal", "Sanctuary heals each ally with nothing in flight")
+		T.truthy(
+			math.abs(sanctuary[2].at - EffectPlan.Timing.RuneDrawSeconds) < 1e-6,
+			"Sanctuary's first heal lands as its rune ends"
+		)
+		local purified = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_purify", targetId = "P2" },
+			{ kind = "Cleansed", sourceId = "P1", targetId = "P2", burns = 2, weakness = 1, freeze = false },
+			{ kind = "Healed", sourceId = "P1", targetId = "P2", amount = 60, spellId = "verdant_purify" },
+		})
+		table.clear(beats)
+		for _, cue in purified do
+			table.insert(beats, cue.effect)
+			T.equal(cue.look, "Purify", `Purify's {cue.effect} has its look`)
+			T.equal(cue.power, 1, `Purify's {cue.effect} has its cost`)
+		end
+		T.equal(table.concat(beats, " "), "Rune Projectile Status Heal", "Purify flies, washes, then heals")
 		-- A batch 3: Storm Charge's charge leaps from its caster in its look (the motes after keep theirs); Spellbreaker's
 		-- lance cracks the ward it dispels; Conductive Mark deals no damage, so it strikes each enemy it marks, and a
 		-- status from a damage spell (Thunderclap's stun) or from a dart (Wildfire Mark) adds no strike of its own.
