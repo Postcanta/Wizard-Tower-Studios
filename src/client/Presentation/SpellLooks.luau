@@ -10,222 +10,25 @@
 
 local ArenaView = require("./ArenaView")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
+local EmberLooks = require("./EmberLooks")
+local LookKit = require("./LookKit")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local VfxKit = require("./VfxKit")
 
 type Cue = EffectPlan.Cue
-
-export type Context = {
-	view: ArenaView.ArenaView,
-	root: Model,
-	cue: Cue,
-	from: Vector3, -- the caster's aim point (the target's when there is no caster)
-	to: Vector3, -- the target's aim point
-	ground: Vector3, -- the top of the target's dais (the caster's for Rune beats)
-	color: Color3, -- the school's color
-	glow: Color3, -- the school's glow
-	power: number, -- spectacle: 1 for a 1-energy spell, +0.2 per extra energy; sets counts and shake
-	scale: number, -- power * STAGE: multiplies every size and reach
-	stage: number, -- STAGE alone, for reaches that should not grow with power
-	reduce: boolean,
-	count: (n: number) -> number, -- a particle count trimmed for reduce motion and small screens
-}
-
-type Beat = (Context) -> ()
-type Look = { school: string, life: number, beats: { [string]: Beat } }
+export type Context = LookKit.Context
+type Look = LookKit.Look
 
 local SpellLooks = {}
 
-local WHITE = Color3.new(1, 1, 1)
-local UP = Vector3.yAxis
+local WHITE, UP = LookKit.WHITE, LookKit.UP
 local T = VfxKit.Textures
-local STAGE = 1.8
+local STAGE = LookKit.STAGE
+local burst, particles, hand, fly, scatter =
+	LookKit.burst, LookKit.particles, LookKit.hand, LookKit.fly, LookKit.scatter
 
--- Particles grow with the look: size, speed and pull are authored like every other size, at scale 1.
-local function staged(ctx: Context, o: VfxKit.BurstOptions): VfxKit.BurstOptions
-	local k = ctx.scale
-	o.size *= k
-	o.speed = NumberRange.new(o.speed.Min * k, o.speed.Max * k)
-	if o.accel then
-		o.accel *= k
-	end
-	return o
-end
-
-local function burst(ctx: Context, at: CFrame, color: Color3, o: VfxKit.BurstOptions): ParticleEmitter
-	return VfxKit.burst(ctx.root, at, color, staged(ctx, o))
-end
-
-local function particles(ctx: Context, holder: BasePart, color: Color3, o: VfxKit.BurstOptions): ParticleEmitter
-	return VfxKit.particles(holder, color, staged(ctx, o))
-end
-
-local function hand(ctx: Context): (Vector3, CFrame)
-	local frame = ctx.cue.fromId and ArenaView.castFrame(ctx.view, ctx.cue.fromId)
-	if frame then
-		return frame.Position + frame.LookVector * 1.4, frame
-	end
-	return ctx.from, CFrame.lookAt(ctx.from, ctx.to)
-end
-
--- The flight from caster to target over the beat, along a shallow arc; `place(cframe, alpha)` moves the pieces.
-local function fly(ctx: Context, arc: number, place: (CFrame, number) -> (), style: string?)
-	local from, to = ctx.from, ctx.to
-	VfxKit.animate(ctx.root, ctx.cue.duration, function(alpha)
-		local a = if style == "accelerate" then alpha * alpha else alpha
-		local at = from:Lerp(to, a) + UP * math.sin(math.pi * a) * arc
-		local ahead = from:Lerp(to, math.min(a + 0.05, 1)) + UP * math.sin(math.pi * math.min(a + 0.05, 1)) * arc
-		local look = if (ahead - at).Magnitude > 1e-3 then ahead else at + (to - from).Unit
-		place(CFrame.lookAt(at, look), alpha)
-	end)
-end
-
--- Pieces that fly outward from `at`, tumbling, and fade: debris for shatters and bursts.
-local function scatter(at: Vector3, pieces: { BasePart }, reach: number, seconds: number)
-	local rng = Random.new()
-	for _, piece in pieces do
-		local direction = rng:NextUnitVector()
-		direction = Vector3.new(direction.X, math.abs(direction.Y) * 0.8 + 0.2, direction.Z).Unit
-		local goal = CFrame.lookAt(at + direction * reach * rng:NextNumber(0.6, 1), at + direction * reach * 2)
-			* CFrame.Angles(rng:NextNumber(-3, 3), rng:NextNumber(-3, 3), 0)
-		VfxKit.tween(piece, seconds, { CFrame = goal, Transparency = 1 }, Enum.EasingStyle.Quart)
-	end
-end
-
-local looks: { [string]: Look } = {}
-
--- Ember: Cinder Bolt. A comet of flame that bursts into a crown of fire.
-looks.CinderBolt = {
-	school = "Ember",
-	life = 2.4,
-	beats = {
-		Rune = function(ctx)
-			local at = hand(ctx)
-			local draw = ctx.cue.drawSeconds or 0
-			local flames: { BasePart } = {}
-			for i = 1, 3 do
-				local flame = VfxKit.mesh(ctx.root, "Flame", 0.45 * ctx.scale, ctx.glow, CFrame.new(at))
-				flame.Transparency = 0.15
-				flames[i] = flame
-			end
-			VfxKit.animate(ctx.root, math.max(draw, 0.2), function(alpha)
-				local spin = if ctx.reduce then 0 else alpha * 7
-				for i, flame in flames do
-					local angle = spin + i * math.pi * 2 / 3
-					local radius = 1.3 * ctx.scale * (1 - alpha * 0.7)
-					local offset =
-						Vector3.new(math.cos(angle) * radius, (alpha * 0.8 - 0.4) * ctx.scale, math.sin(angle) * radius)
-					flame.CFrame = CFrame.new(at + offset) * CFrame.Angles(0, -angle, 0)
-				end
-			end)
-			task.delay(draw, function()
-				for _, flame in flames do
-					VfxKit.tween(flame, 0.15, { Transparency = 1, Size = flame.Size * 0.3 })
-				end
-				VfxKit.flash(ctx.root, at, ctx.glow, 1.4 * ctx.scale, 0.3, ctx.reduce)
-			end)
-			burst(ctx, CFrame.new(at), ctx.color, {
-				count = ctx.count(14),
-				speed = NumberRange.new(1, 3),
-				size = 0.35,
-				life = 0.9,
-				texture = T.Fire,
-				accel = UP * 4,
-				fade = ctx.glow,
-			})
-		end,
-		Projectile = function(ctx)
-			local size = ctx.scale
-			local core = VfxKit.part(
-				ctx.root,
-				ctx.glow:Lerp(WHITE, 0.5),
-				Vector3.one * 0.9 * size,
-				CFrame.new(ctx.from),
-				Enum.PartType.Ball
-			)
-			local shell =
-				VfxKit.part(ctx.root, ctx.color, Vector3.one * 1.7 * size, CFrame.new(ctx.from), Enum.PartType.Ball)
-			shell.Transparency = 0.45
-			local tail = VfxKit.mesh(ctx.root, "Flame", 0.9 * size, ctx.color, CFrame.new(ctx.from))
-			tail.Transparency = 0.2
-			VfxKit.trail(core, ctx.glow, 1.2 * size, 0.22, ctx.color)
-			local stream = particles(ctx, core, ctx.color, {
-				count = 0,
-				speed = NumberRange.new(0.5, 1.5),
-				size = 0.8,
-				life = 0.35,
-				texture = T.Fire,
-				fade = Color3.fromRGB(120, 30, 10),
-			})
-			stream.Rate = ctx.count(70)
-			stream.Enabled = true
-			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness = ctx.glow, 10 * size, 2
-			light.Parent = core
-			fly(ctx, 1.2, function(frame, alpha)
-				core.CFrame = frame
-				shell.CFrame = frame * CFrame.Angles(0, 0, alpha * 12)
-				tail.CFrame = frame * CFrame.new(0, 0, 1.1 * size) * CFrame.Angles(math.rad(90), 0, 0)
-			end)
-			task.delay(ctx.cue.duration, function()
-				stream.Enabled = false
-				for _, piece in { core, shell, tail } do
-					piece.Transparency = 1
-				end
-			end)
-		end,
-		Impact = function(ctx)
-			local s = ctx.scale * ctx.cue.scale
-			VfxKit.sound(ctx.root, "SfxEmberBlast", ctx.to, 1.3)
-			VfxKit.flash(ctx.root, ctx.to, ctx.glow, 2.6 * s, 0.35, ctx.reduce)
-			local tongues = 5 + math.floor(2 * ctx.power)
-			for i = 1, tongues do
-				local angle = i * math.pi * 2 / tongues
-				local tilt = CFrame.Angles(0, angle, 0) * CFrame.Angles(0, 0, math.rad(35))
-				local flame = VfxKit.mesh(
-					ctx.root,
-					"Flame",
-					0.6 * s,
-					if i % 2 == 0 then ctx.glow else ctx.color,
-					CFrame.new(ctx.to) * tilt
-				)
-				VfxKit.tween(flame, 0.45, {
-					Size = VfxKit.MeshSizes.Flame * 1.5 * s,
-					CFrame = CFrame.new(ctx.to + Vector3.new(math.cos(angle), 0.8, math.sin(angle)) * 2.2 * s) * tilt,
-					Transparency = 1,
-				})
-			end
-			burst(ctx, CFrame.new(ctx.to), ctx.glow, {
-				count = ctx.count(math.floor(26 * ctx.power)),
-				speed = NumberRange.new(8, 16),
-				size = 0.9,
-				life = 0.5,
-				texture = T.Fire,
-				drag = 5,
-				fade = ctx.color,
-			})
-			burst(ctx, CFrame.new(ctx.to), ctx.glow:Lerp(WHITE, 0.4), {
-				count = ctx.count(20),
-				speed = NumberRange.new(14, 24),
-				size = 0.25,
-				life = 0.7,
-				accel = -UP * 25,
-				fade = ctx.color,
-			})
-			burst(ctx, CFrame.new(ctx.to), Color3.fromRGB(60, 40, 35), {
-				count = ctx.count(6),
-				speed = NumberRange.new(2, 4),
-				size = 2.2,
-				life = 1.3,
-				texture = T.Smoke,
-				glow = 0,
-				accel = UP * 2,
-			})
-			VfxKit.ring(ctx.root, CFrame.new(ctx.ground + UP * 0.2), ctx.color, 1, 6 * s, 0.45)
-			VfxKit.shake(0.18 * ctx.power, 0.3, ctx.reduce)
-		end,
-	},
-}
+-- Each school's looks live in their own module (batch 1: Ember); the rest are still here.
+local looks: { [string]: Look } = table.clone(EmberLooks)
 
 -- Glacier: Frost Lance. A crystal spear that impales, then shatters into a crown of ice.
 looks.FrostLance = {

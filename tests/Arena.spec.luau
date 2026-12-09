@@ -518,6 +518,11 @@ return function(T)
 			{ spell = "tempest_static_strike", look = "StaticStrike", power = 2 },
 			{ spell = "zephyr_wind_blade", look = "WindBlade", power = 2 },
 			{ spell = "enemy_cinder_bolt", look = "CinderBolt", power = 1 },
+			-- A batch 1: Ember's damage spells (Inferno Wyrm strikes each enemy; Smoldering Thorns is Kindle's enemy copy).
+			{ spell = "ember_flame_serpent", look = "FlameSerpent", power = 3 },
+			{ spell = "ember_inferno_wyrm", look = "InfernoWyrm", power = 4 },
+			{ spell = "ember_wildfire_mark", look = "WildfireMark", power = 1 },
+			{ spell = "enemy_smoldering_thorns", look = "Kindle", power = 2 },
 		}
 		for _, case in cases do
 			local visual = EffectPlan.visualOf(case.spell) :: EffectPlan.Visual
@@ -546,10 +551,66 @@ return function(T)
 		T.equal(bloom[#bloom].look, nil, "a regen tick has no Bloom flower")
 		T.equal(bloom[#bloom - 1].look, "Bloom", "Bloom's heal is the flower")
 		local plain = EffectPlan.plan({
-			{ kind = "SpellCast", casterId = "P1", spellId = "ember_flame_serpent", targetId = "E1" },
+			{ kind = "SpellCast", casterId = "P1", spellId = "glacier_hailstorm", targetId = "E1" },
 		})
 		for _, cue in plain do
 			T.equal(cue.look, nil, "spells without a signature look keep the plain effect")
+		end
+		-- A batch 1: every Ember spell has a look and a real launch sound. Support spells carry it on the cast and the
+		-- flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does a burn tick.
+		for _, spell in SpellConfig.All do
+			if spell.school == "Ember" and not spell.id:match("^enemy_") then
+				local visual = EffectPlan.visualOf(spell.id) :: EffectPlan.Visual
+				T.truthy(visual.look, `{spell.id} has a signature look`)
+				T.truthy(AssetRegistry.contentId(visual.sound) ~= nil, `{spell.id}'s launch sound has a real asset id`)
+			end
+		end
+		local support = {
+			{
+				spell = "ember_stoke",
+				look = "Stoke",
+				landing = { kind = "StatusApplied", targetId = "P2", status = "Charm", turns = 1 },
+			},
+			{
+				spell = "ember_kindled_heart",
+				look = "KindledHeart",
+				landing = { kind = "StatusApplied", targetId = "P2", status = "Regen", turns = 3 },
+			},
+			{
+				spell = "ember_phoenix_rite",
+				look = "PhoenixRite",
+				landing = { kind = "Revived", targetId = "P2", health = 210 },
+			},
+			{
+				spell = "ember_kindle",
+				look = "Kindle",
+				target = "E1",
+				landing = { kind = "StatusApplied", targetId = "E1", status = "Burn", turns = 3 },
+			},
+			{
+				spell = "ember_hearthfire",
+				look = "Hearthfire",
+				landing = {
+					kind = "Healed",
+					sourceId = "P1",
+					targetId = "P2",
+					amount = 160,
+					spellId = "ember_hearthfire",
+				},
+			},
+		}
+		for _, case in support do
+			local cues = EffectPlan.plan({
+				{ kind = "SpellCast", casterId = "P1", spellId = case.spell, targetId = case.target or "P2" },
+				case.landing :: any,
+				{ kind = "Healed", targetId = "P2", amount = 30 },
+			})
+			for _, cue in cues do
+				local signed = cue.effect == "Rune"
+					or cue.effect == "Projectile"
+					or (cue.effect == "Heal" and cue.fromId ~= nil)
+				T.equal(cue.look, if signed then case.look else nil, `{case.spell} {cue.effect}`)
+			end
 		end
 		for key, size in { "Ring", "Slash", "Shard", "Lance", "Petal", "Flame" } do
 			T.truthy(AssetRegistry.get("VfxMesh" .. size) ~= nil, `mesh {key} is registered`)

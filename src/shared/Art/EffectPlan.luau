@@ -71,11 +71,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxEmberBolt",
 	}),
 	ember_flame_serpent = table.freeze({
+		look = "FlameSerpent",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 2,
 		travel = 0.7,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	glacier_frost_lance = table.freeze({
 		look = "FrostLance",
@@ -107,20 +108,22 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
-	-- G27 spells (placeholder looks from the same templates).
+	-- G27 spells (placeholder looks from the same templates; A batch 1 gave the Ember ones signature looks).
 	ember_kindle = table.freeze({
+		look = "Kindle",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.7,
 		travel = 0.4,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	ember_inferno_wyrm = table.freeze({
+		look = "InfernoWyrm",
 		effect = "Strike", -- falls on every enemy, like Thunder Drake
 		template = "VfxEmberProjectile",
 		scale = 2.2,
 		travel = 0,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	glacier_hailstorm = table.freeze({
 		effect = "Strike",
@@ -146,18 +149,20 @@ EffectPlan.Visuals = table.freeze({
 	-- G29 spells (A31 looks). A small spark flies to the target; then the Heal or Status cue plays on it (see plan:
 	-- Healed, StatusApplied), and the status's aura stays on it (EffectPlan.auraKey).
 	ember_stoke = table.freeze({
+		look = "Stoke",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.55,
 		travel = 0.4,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	ember_hearthfire = table.freeze({
+		look = "Hearthfire",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.55,
 		travel = 0.4,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	glacier_rime_shackle = table.freeze({
 		effect = "Projectile",
@@ -183,11 +188,12 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- G36: a small ember bolt; the mark's brackets close in after it lands.
 	ember_wildfire_mark = table.freeze({
+		look = "WildfireMark",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.7,
 		travel = 0.4,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	-- G37: a shield like Glacial Bastion; the taunt's shockwave plays after it.
 	glacier_frozen_guard = table.freeze({
@@ -215,11 +221,12 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- G41: a warm ember drifts to the ally like Hearthfire; the glow settles in after it.
 	ember_kindled_heart = table.freeze({
+		look = "KindledHeart",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.5,
 		travel = 0.5,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	-- G43: lightning cracks down on the enemy; the stun crackles round its head after the hit.
 	tempest_thunderclap = table.freeze({
@@ -231,11 +238,12 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- G44: an ember arcs to the fallen ally; the rebirth plays on the Revived event.
 	ember_phoenix_rite = table.freeze({
+		look = "PhoenixRite",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.8,
 		travel = 0.5,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	-- P3: a heavy strike; it hits as one Damage event, doubled or not.
 	tempest_chain_surge = table.freeze({
@@ -270,11 +278,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxCastVerdant",
 	}),
 	ember_purifying_flame = table.freeze({
+		look = "PurifyingFlame",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.55,
 		travel = 0.4,
-		sound = "SfxCastEmber",
+		sound = "SfxEmberBolt",
 	}),
 	glacier_winters_grace = table.freeze({
 		effect = "Shield",
