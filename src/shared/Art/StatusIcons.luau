@@ -1,8 +1,8 @@
 --!strict
 -- A batch 6: the status icon registry. Owner: A. Every status's icon is a cell of one sheet (AssetRegistry
 -- "StatusIconSheet", drawn by art/vfx/status-icons/build_icons.py from icon_spec.py): 5 columns of 200 px cells, 5
--- rows, room for 5 more. A slot never moves once used (icon_spec.ORDER lists the same order); a new status takes the
--- next free slot here and there.
+-- rows. A slot never moves once used (icon_spec.ORDER lists the same order). A batch 7 filled the last row with the
+-- enemy intents (telegraph chips) and Charging; the next icons need a second sheet.
 
 local AssetRegistry = require("./AssetRegistry")
 
@@ -34,6 +34,11 @@ StatusIcons.Slots = table.freeze({
 	Bond = 17,
 	Vitality = 18,
 	Momentum = 19,
+	IntentAttack = 20, -- A batch 7: an enemy's plan (TelegraphArt.Icons)
+	IntentWard = 21,
+	IntentHeal = 22,
+	IntentHex = 23,
+	Charging = 24, -- also the charge wind-up's chip
 } :: { [string]: number })
 
 export type Icon = {

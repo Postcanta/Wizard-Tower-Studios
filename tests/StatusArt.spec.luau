@@ -8,6 +8,7 @@ local Palette = require("../src/shared/Art/Palette")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local StatusArt = require("../src/shared/Art/StatusArt")
 local StatusIcons = require("../src/shared/Art/StatusIcons")
+local TelegraphArt = require("../src/shared/Art/TelegraphArt")
 local fs = require("@lune/fs")
 
 -- Every StatusKind in CombatTypes (keep in step with it).
@@ -69,8 +70,12 @@ return function(T)
 		for _ in StatusArt.Statuses do
 			count += 1
 		end
-		T.equal(count, #KINDS, "no entry for a status that doesn't exist")
-		T.equal(#StatusArt.Order, #KINDS)
+		-- A batch 7: plus Charging, a boss charge's wind-up, drawn like a status but not one in the rules.
+		local charging = StatusArt.Statuses.Charging
+		T.truthy(charging ~= nil and charging.always == true, "Charging always shows")
+		T.truthy(charging ~= nil and ranks[charging.rank] == nil, "Charging's rank is its own")
+		T.equal(count, #KINDS + 1, "no entry for a status that doesn't exist")
+		T.equal(#StatusArt.Order, #KINDS + 1)
 		for i = 2, #StatusArt.Order do
 			local a, b = StatusArt.Statuses[StatusArt.Order[i - 1]], StatusArt.Statuses[StatusArt.Order[i]]
 			T.truthy(a.rank < b.rank, "Order runs most important first")
@@ -244,11 +249,14 @@ return function(T)
 				T.equal(StatusIcons.Slots[name], index, `{name} sits in the same slot in icon_spec.py`)
 				index += 1
 			end
-			T.equal(index, #KINDS)
+			T.equal(index, #KINDS + 5, "A batch 7: the four intents and Charging fill the last row")
+			for intent, icon in TelegraphArt.Icons do
+				T.truthy(StatusIcons.Slots[icon] ~= nil, `{intent}'s icon {icon} has a cell`)
+			end
 			local burn = StatusIcons.get("Burn")
 			T.truthy(burn ~= nil, "the sheet is uploaded")
 			if burn then
-				T.equal(burn.image, "rbxassetid://115767245784102")
+				T.equal(burn.image, "rbxassetid://116060024763564") -- A batch 7: the v2 sheet
 				T.equal(burn.x, 200)
 				T.equal(burn.y, 0)
 				T.equal(burn.size, 200)

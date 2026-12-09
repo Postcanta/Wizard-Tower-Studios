@@ -17,13 +17,14 @@
 
 import math
 
-# Slot order on the sheet (5 per row, room for 5 more statuses). Never reorder: the registry (StatusIcons.luau)
-# stores each icon's slot.
+# Slot order on the sheet (5 per row). Never reorder: the registry (StatusIcons.luau) stores each icon's slot. A batch 7
+# added the enemy intents (telegraph chips) and Charging, which fill the sheet; the next icons start a second sheet.
 ORDER = [
     "Shield", "Burn", "Freeze", "Regen", "Charm",
     "Weakness", "Hasted", "Delayed", "Mark", "Reflect",
     "Guarded", "Storm", "Vulnerable", "Interrupt", "Taunt",
     "Evade", "Deflect", "Bond", "Vitality", "Momentum",
+    "IntentAttack", "IntentWard", "IntentHeal", "IntentHex", "Charging",
 ]
 
 COLORS = {
@@ -47,6 +48,11 @@ COLORS = {
     "Bond": "#3FD69A",
     "Vitality": "#C6F26B",
     "Momentum": "#5CC8FF",
+    "IntentAttack": "#FF6B4A",
+    "IntentWard": "#5EC8F0",
+    "IntentHeal": "#7BE38F",
+    "IntentHex": "#C77DFF",
+    "Charging": "#FFB547",
 }
 
 W = 7  # outline width (units): a touch bolder than the reference so it holds up at 17 px
@@ -317,6 +323,57 @@ def glyph_Momentum():
             pts.append((100 + r * math.cos(a), 100 + r * math.sin(a)))
         layers.append(line(poly(pts, closed=False)))
     layers.append(solid(circle(100, 100, 6)))
+    return layers
+
+
+# Enemy intents (A batch 7): what an enemy will do this round, on its telegraph chip.
+
+def glyph_IntentAttack():
+    # Attack: a sword driving down, sparks where it strikes.
+    return sword((100, 44), (100, 130)) + [line("M84 138 L75 148 M100 141 V153 M116 138 L125 148", w=6)]
+
+
+def glyph_IntentWard():
+    # Ward (a shield or other help for its side): a barrier dome over the ground, a glint on it.
+    dome = arc(100, 126, 44, 180, 360, 40) + " Z"
+    return [
+        shape(dome, fill=0.18),
+        line(arc(100, 126, 27, 200, 340, 24), alpha=0.6),
+        line("M50 130 H150"),
+        solid(star4(124, 86, 10, 3)),
+    ]
+
+
+def glyph_IntentHeal():
+    # Heal: a plus cross, a sparkle beside it.
+    cross = [(88, 58), (112, 58), (112, 88), (142, 88), (142, 112), (112, 112), (112, 142), (88, 142), (88, 112),
+             (58, 112), (58, 88), (88, 88)]
+    return [shape(poly(cross), fill=0.24), solid(star4(136, 62, 11, 3.5))]
+
+
+def glyph_IntentHex():
+    # Hex (hurts and curses): a downturned rune triangle with an eye.
+    return [
+        shape(poly([(56, 60), (144, 60), (100, 144)]), fill=0.16),
+        line("M78 88 Q100 72 122 88 Q100 104 78 88 Z", w=6),
+        solid(circle(100, 88, 6)),
+    ]
+
+
+def glyph_Charging():
+    # Charging (a charged attack winding up): power drawn in from all round into a bright core.
+    layers = [solid(circle(100, 100, 10)), line(circle(100, 100, 19), w=5, alpha=0.7)]
+    arrows = []
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        ux, uy = math.cos(a), math.sin(a)
+        start = (100 + 50 * ux, 100 + 50 * uy)
+        end = (100 + 29 * ux, 100 + 29 * uy)
+        arrows.append(seg(start, end))
+        for side in (-1, 1):
+            b = a + side * math.radians(40)
+            arrows.append(seg(end, (end[0] + 11 * math.cos(b), end[1] + 11 * math.sin(b))))
+    layers.append(line(" ".join(arrows)))
     return layers
 
 

@@ -6,6 +6,7 @@
 
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
+local TelegraphArt = require("@game/ReplicatedStorage/Shared/Art/TelegraphArt")
 
 export type Chip = {
 	key: string, -- stable id (tests, and the HUD reuses chip objects by position)
@@ -112,7 +113,8 @@ function StatusChips.forRow(row: Row): { Chip }
 			"Intent",
 			(if row.intentDanger then "⚠ " else "") .. plan,
 			if row.intentDanger then "HealthLow" else "Mist",
-			row.intent
+			row.intent,
+			{ icon = if row.intentKind then (TelegraphArt.Icons :: any)[row.intentKind] else nil } -- A batch 7
 		)
 	end
 	if row.burnTurns > 0 then

@@ -15,6 +15,7 @@ local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local SpellEffects = require("./Presentation/SpellEffects")
 local StatusFx = require("./Presentation/StatusFx")
 local TapTargeting = require("./UI/TapTargeting")
+local TelegraphFx = require("./Presentation/TelegraphFx")
 
 local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 local function remote(name: string): RemoteEvent
@@ -120,6 +121,7 @@ RunService.RenderStepped:Connect(function()
 	local shown = BattleState.shownSnapshot(state, t)
 	ArenaView.showStatuses(arena, shown)
 	StatusFx.sync(arena, shown, state.reduceMotion)
+	TelegraphFx.sync(arena, shown, state.reduceMotion) -- A batch 7: enemy plans on the targets' daises
 	BattleHud.render(hud, BattleState.view(state, t))
 end)
 

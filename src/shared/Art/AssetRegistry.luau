@@ -337,10 +337,10 @@ local ENTRIES: { Entry } = {
 	{
 		key = "StatusIconSheet",
 		kind = "Image",
-		assetId = 115767245784102,
+		assetId = 116060024763564, -- A batch 7: v2 adds the enemy intents and Charging (v1: 115767245784102)
 		status = "Final",
 		source = "Original, drawn in code by art/vfx/status-icons/build_icons.py (sources in icon_spec.py and svg/)",
-		note = "The 20 status icons on one 1000 x 1000 sheet, 5 x 5 cells of 200 px (StatusIcons)",
+		note = "The 20 status icons, 4 enemy intents and Charging on one 1000 x 1000 sheet, 5 x 5 cells of 200 px (StatusIcons)",
 	},
 }
 

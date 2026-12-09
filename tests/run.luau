@@ -23,6 +23,7 @@ require("./RoundFlow.spec")(TestKit)
 require("./TapTargeting.spec")(TestKit)
 require("./Arena.spec")(TestKit)
 require("./StatusArt.spec")(TestKit) -- A batch 6
+require("./TelegraphArt.spec")(TestKit) -- A batch 7
 require("./Profile.spec")(TestKit)
 require("./ProfileStore.spec")(TestKit)
 require("./Inventory.spec")(TestKit)
