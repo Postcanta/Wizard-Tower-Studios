@@ -256,7 +256,7 @@ return function(T)
 			local burn = StatusIcons.get("Burn")
 			T.truthy(burn ~= nil, "the sheet is uploaded")
 			if burn then
-				T.equal(burn.image, "rbxassetid://115767245784102")
+				T.equal(burn.image, "rbxassetid://116060024763564") -- A batch 7: the v2 sheet
 				T.equal(burn.x, 200)
 				T.equal(burn.y, 0)
 				T.equal(burn.size, 200)
