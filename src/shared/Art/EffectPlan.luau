@@ -50,12 +50,13 @@ export type Cue = {
 }
 
 export type Visual = {
-	effect: "Projectile" | "Strike" | "Shield",
+	effect: "Projectile" | "Strike" | "Shield" | "Heal", -- A batch 4: a Heal visual lands on its allies with no flight
 	template: string,
 	scale: number,
 	travel: number, -- seconds from cast to impact (0 for strikes and shields)
 	sound: string,
 	look: string?, -- A (VFX overhaul): signature look played by SpellLooks for its cast, flight and impact
+	ownStatus: boolean?, -- A batch 4: the look also plays the status the spell places (or its revive), from the caster
 }
 
 local EffectPlan = {}
@@ -277,21 +278,24 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxStaticCast",
 	}),
-	-- P5 Verdant: the Ember bolt template, tinted emerald, for its spells; heals use the usual green column.
+	-- P5 Verdant: the Ember bolt template, tinted emerald, for its spells; heals use the usual green column. A batch 4:
+	-- every Verdant spell has its own look; its blows whip (Wind Blade) and its gifts chime (Bloom).
 	verdant_natures_touch = table.freeze({
+		look = "NaturesTouch",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.8,
 		travel = 0.45,
-		sound = "SfxCastVerdant",
+		sound = "SfxWindBlade",
 	}),
 	-- P9: cleanses.
 	verdant_purify = table.freeze({
+		look = "Purify",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.45,
 		travel = 0.5,
-		sound = "SfxCastVerdant",
+		sound = "SfxBloom",
 	}),
 	ember_purifying_flame = table.freeze({
 		look = "PurifyingFlame",
@@ -315,42 +319,52 @@ EffectPlan.Visuals = table.freeze({
 		template = "VfxEmberProjectile",
 		scale = 0.5,
 		travel = 0.5,
-		sound = "SfxCastVerdant",
+		sound = "SfxBloom",
 	}),
 	verdant_renewal = table.freeze({
+		look = "Renewal",
+		ownStatus = true, -- the saplings are the regrowth landing
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.45,
 		travel = 0.5,
-		sound = "SfxCastVerdant",
+		sound = "SfxBloom",
 	}),
 	verdant_life_bond = table.freeze({
+		look = "LifeBond",
+		ownStatus = true, -- the vine between them is the bond
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 0.9,
 		travel = 0,
-		sound = "SfxCastVerdant",
+		sound = "SfxBloom",
 	}),
+	-- A batch 4: the canopy spreads over the allies while the rune is drawn and its light falls on each, so nothing flies.
 	verdant_sanctuary = table.freeze({
-		effect = "Projectile",
+		look = "Sanctuary",
+		effect = "Heal",
 		template = "VfxEmberProjectile",
 		scale = 0.6,
-		travel = 0.5,
-		sound = "SfxCastVerdant",
+		travel = 0,
+		sound = "SfxBloom",
 	}),
+	-- A batch 4: the treant rises behind the enemy while the rune is drawn and its fist comes down (a strike).
 	verdant_ancient_guardian = table.freeze({
-		effect = "Projectile",
-		template = "VfxEmberProjectile",
+		look = "AncientGuardian",
+		effect = "Strike",
+		template = "VfxTempestStrike",
 		scale = 2,
-		travel = 0.6,
-		sound = "SfxCastVerdant",
+		travel = 0,
+		sound = "SfxWindBlade",
 	}),
 	verdant_rebirth = table.freeze({
+		look = "Rebirth",
+		ownStatus = true, -- the lotus is the revive
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.8,
 		travel = 0.5,
-		sound = "SfxCastVerdant",
+		sound = "SfxBloom",
 	}),
 	-- P6 Zephyr: borrowed templates (tinted turquoise by school) until its own art (an A item); wards use the shield.
 	zephyr_wind_blade = table.freeze({
@@ -571,6 +585,18 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 	local lastCasterId: string? = nil
 	-- A batches 2-3: shields, energy, dispels and marks gained now are the cast spell's own (not a reaction's).
 	local ownEffects = false
+	-- A batch 4: the look a status (or revive) landing now plays in, when the cast spell's look owns it.
+	local function ownStatusLook(): (string?, number?)
+		if not ownEffects then
+			return nil, nil
+		end
+		local look, power = lookOf(lastSpellId)
+		local visual = if look then EffectPlan.visualOf(lastSpellId :: string) else nil
+		if visual and visual.ownStatus then
+			return look, power
+		end
+		return nil, nil
+	end
 	for index, event in events do
 		local landed: number? = nil
 		if event.kind == "Reaction" then
@@ -798,15 +824,20 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				})
 				t += T.StrikeSeconds
 			end
+			-- A batch 4: a regrowth or bond the spell's look owns grows in it, from the caster.
+			local own, ownPower = ownStatusLook()
 			add({
 				at = t,
 				effect = "Status",
+				fromId = if own then lastCasterId else nil,
 				toId = event.targetId,
 				color = if resisted then "Mist" else EffectPlan.StatusColors[event.status],
 				scale = 1,
 				duration = if resisted then T.ResistedSeconds else T.StatusSeconds,
 				status = event.status,
 				resisted = resisted,
+				look = own,
+				power = ownPower,
 			})
 			landed = t
 			t += T.AfterStatus
@@ -825,15 +856,20 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				t += T.AfterBurnFlare
 			end
 		elseif event.kind == "Revived" then
-			-- G44: a pillar of fire rises from the ally's dais and they stand back up in it.
+			-- G44: a pillar of fire rises from the ally's dais and they stand back up in it; A batch 4: a revive the
+			-- spell's look owns (Rebirth's lotus) plays in it instead.
+			local own, ownPower = ownStatusLook()
 			add({
 				at = t,
 				effect = "Status",
+				fromId = if own then lastCasterId else nil,
 				toId = event.targetId,
 				color = "Ember",
 				scale = 1,
 				duration = T.ReviveSeconds,
 				status = "Revive",
+				look = own,
+				power = ownPower,
 			})
 			landed = t
 			t += T.ReviveSeconds
