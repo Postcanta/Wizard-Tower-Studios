@@ -153,16 +153,16 @@ return function(T)
 		T.equal(calm.teamUps[1], "Momentum: an ally's Verdant spell can set off Second Wind")
 	end)
 
-	T.test("P8b: hovering or holding a row shows that fighter; held cards and rows come first", function()
+	T.test("P8b: hovering or holding a row shows that fighter; a held row comes first", function()
 		local state = ready()
 		BattleState.hoverRow(state, "E1")
 		local view = BattleState.view(state, NOW)
 		T.equal((view.inspect :: any).title, "Hollow Sentinel")
 		T.equal(view.inspectHeld, false)
-		-- A hovered card beats a hovered row; a held row beats a hovered card.
+		-- A hovered card grows with its own details instead (P8a2): the panel keeps the row; a held row beats it.
 		local bolt = CombatFixtures.privateHand().cards[1].cardId
 		BattleState.hoverCard(state, bolt)
-		T.equal((BattleState.view(state, NOW).inspect :: any).title, "Cinder Bolt")
+		T.equal((BattleState.view(state, NOW).inspect :: any).title, "Hollow Sentinel")
 		BattleState.holdRow(state, "P1")
 		view = BattleState.view(state, NOW)
 		T.equal((view.inspect :: any).title, "Player One (you)")

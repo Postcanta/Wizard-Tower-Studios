@@ -72,7 +72,7 @@ return function(T)
 			end
 		end)
 
-		T.test(`{tag}: the card details panel has room and leaves the cards free`, function()
+		T.test(`{tag}: the fighter details panel has room and leaves the cards free`, function()
 			local inspect = layout.inspect
 			T.truthy(inside(inspect, safe), "inside")
 			T.truthy(inspect.w >= rules.MinPanelWidth, `wide enough ({inspect.w})`)
@@ -82,22 +82,52 @@ return function(T)
 					T.truthy(not overlaps(inspect, r), name)
 				end
 			end
-			-- Every player spell's details fit (estimated: Gotham 14 px is about 7.2 px a character, 15 px a line;
-			-- bigger text takes the layout's text room more).
+		end)
+
+		T.test(`{tag}: a picked card grows in its own shape, with room for its words, clear of the panels`, function()
+			-- Every player spell's card words (header, lines, team-ups; each wraps on its own) at 14 px, the size the
+			-- grown card shrinks to at most (estimated: Gotham 14 px is about 7.2 px a character, 16 px a line), from
+			-- where the small card's words start (phones: right below the name), or below its name if lower (bold
+			-- 24 px, phones 20: about 0.55 of that a character, 1.2 a line; bigger text takes the text room more).
 			local ts = layout.textScale
-			local perLine = math.floor((inspect.w - 20) / (7.2 * ts))
-			local capacity = math.floor((inspect.h - 12 - math.floor(40 * ts)) / (15 * ts))
+			local w, h = layout.zoomWidth, layout.zoomHeight
+			local badge = math.floor(32 * ts)
+			local nameW = w - badge - 26
+			local perLine = math.floor((w - 20) / 7.2)
+			local worst, tallest = 0, ""
 			for _, spell in SpellConfig.All do
 				if not spell.id:match("^enemy_") then
-					local details = SpellDetails.describe(spell, { initiative = true })
-					local needed = 0
-					for _, list in { details.lines, details.teamUps } do
+					local face = SpellDetails.face(spell, { initiative = true })
+					local nameSize = if layout.compact then 20 else 24
+					local nameLines = math.ceil(utf8.len(spell.displayName) :: number * nameSize * 0.55 * ts / nameW)
+					local nameH = math.max(badge, nameLines * nameSize * 1.2 * ts)
+					local lines = 0
+					for _, list in { { face.header }, face.lines, face.teamUps } do
 						for _, line in list do
-							needed += math.ceil(utf8.len(line) :: number / perLine)
+							lines += math.ceil(utf8.len(line) :: number / perLine)
 						end
 					end
-					T.truthy(needed <= capacity, `{spell.id}: {needed} of {capacity} lines`)
+					local below = 14 + nameH + 8
+					local top = if layout.compact then below else math.max(math.floor(h * 0.42), below)
+					local need = top + lines * 16 + 10
+					if need > worst then
+						worst, tallest = need, spell.id
+					end
 				end
+			end
+			T.truthy(worst <= h, `{tallest}: {worst} of {h} px`)
+			for i, card in layout.cards do
+				local zoom = HudLayout.zoomRect(layout, i)
+				T.truthy(inside(zoom, safe), `card {i} inside`)
+				T.truthy(zoom.w > card.w and zoom.h > card.h, `card {i} grows ({zoom.w}x{zoom.h})`)
+				T.truthy(math.abs(zoom.w / zoom.h - card.w / card.h) < 0.02, `card {i} keeps its shape`)
+				T.equal(zoom.y + zoom.h, card.y + card.h, `card {i} stands on the hand`)
+				-- Over its own slot, unless that would cover a side panel (then it slides toward the middle).
+				T.truthy(overlaps(zoom, layout.hand), `card {i} grows over the hand`)
+				for _, name in { "topBar", "party", "enemy", "pass" } do
+					T.truthy(not overlaps(zoom, regions[name]), `card {i} / {name}`)
+				end
+				T.truthy(not overlaps(zoom, layout.logToggle), `card {i} / log toggle`)
 			end
 		end)
 

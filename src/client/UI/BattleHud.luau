@@ -5,6 +5,7 @@
 
 local GuiService = game:GetService("GuiService")
 local TextService = game:GetService("TextService")
+local UserInputService = game:GetService("UserInputService")
 
 local HudLayout = require("./HudLayout")
 local StatusChips = require("./StatusChips")
@@ -15,7 +16,6 @@ type View = any -- BattleState.View (kept loose to avoid a require cycle through
 export type Handlers = {
 	onCard: (cardId: string) -> (),
 	onHover: ((cardId: string?) -> ())?, -- P8a: desktop: the mouse entered (id) or left (nil) a card
-	onHold: ((cardId: string?) -> ())?, -- P8a: a card was held down (id) or let go (nil)
 	onHoverRow: ((participantId: string?) -> ())?, -- P8b: desktop: the mouse entered (id) or left (nil) a row
 	onHoldRow: ((participantId: string?) -> ())?, -- P8b: a row was held down (id) or let go (nil)
 	onTarget: (participantId: string) -> (),
@@ -47,8 +47,6 @@ type CardUi = {
 	text: TextLabel,
 	stripe: Frame,
 	stroke: UIStroke,
-	press: {}?, -- P8a: the current press, until it ends
-	held: boolean, -- P8a: that press became a hold: its tap doesn't select
 }
 
 export type Hud = {
@@ -65,7 +63,7 @@ export type Hud = {
 	logClose: TextButton,
 	logCount: number, -- P8c: lines shown in logText (scrolls to the end when it grows)
 	summary: TextLabel, -- P8c: the banner's numbers
-	inspect: Frame, -- P8a: card details panel
+	inspect: Frame, -- P8b: fighter details panel (P8a2: card details are on the enlarged card)
 	inspectTitle: TextLabel,
 	inspectHeader: TextLabel,
 	inspectBody: TextLabel,
@@ -78,6 +76,7 @@ export type Hud = {
 	enemies: { RowUi },
 	cards: { CardUi },
 	cardIds: { string },
+	hoverIndex: number?, -- P8a2: the card the mouse last entered
 	rowIds: { [TextButton]: string },
 	layoutKey: string,
 	layout: HudLayout.Layout?,
@@ -89,7 +88,8 @@ export type Hud = {
 
 local BattleHud = {}
 
-BattleHud.HoldSeconds = 0.35 -- P8a: a press this long inspects a card (P8b: or a row) instead of choosing it
+BattleHud.ZoomTextSize = 22 -- P8a2: the grown card's words at their largest (px at text 1)
+BattleHud.HoldSeconds = 0.35 -- P8b: a press this long on a row shows the fighter's details instead of targeting
 BattleHud.ChipHeight = 17 -- P8b
 BattleHud.ChipGap = 4
 BattleHud.ShortChipsBelow = 240 -- P8b: rows narrower than this (px of chips) use the short words
@@ -323,73 +323,52 @@ local function makeCard(hud: Hud, index: number): CardUi
 		Parent = button,
 		Position = UDim2.new(0, 6, 0.42, 0),
 		Size = UDim2.new(1, -12, 0.56, 0),
-		TextColor3 = color("Slate"),
+		TextColor3 = color("Night"),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 12, -- card detail text, shown on bigger screens only
+		TextSize = 12, -- card text, shown small on bigger screens only (phones: on the grown card)
+		RichText = true, -- P8a2: the "School · targets" line in Slate, the rest in Night
 	})
-	local ui: CardUi
+	-- P8a2: on the grown card the words shrink to fit if they must, never below 14 px (like P8b's panel).
+	hud.textSizes[make(
+		"UITextSizeConstraint",
+		{ Parent = text, MinTextSize = HudLayout.Rules.MinTextSize, MaxTextSize = BattleHud.ZoomTextSize }
+	)] =
+		BattleHud.ZoomTextSize
+	-- P8a2: a tap picks the card (it grows to show its details); tapping the grown card is tapping that card.
 	button.Activated:Connect(function()
-		if ui.held then -- P8a: a hold only inspects
-			ui.held = false
-			return
-		end
 		local id = hud.cardIds[index]
 		if id then
 			hud.handlers.onCard(id)
 		end
 	end)
-	-- P8a: touch: press and hold shows the card's details until let go (a mouse has hover).
-	button.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType ~= Enum.UserInputType.Touch then
-			return
-		end
-		local press = {}
-		ui.press, ui.held = press, false
-		task.delay(BattleHud.HoldSeconds, function()
-			local onHold, id = hud.handlers.onHold, hud.cardIds[index]
-			if ui.press == press and onHold and id then
-				ui.held = true
-				onHold(id)
-			end
-		end)
-	end)
-	button.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType ~= Enum.UserInputType.Touch then
-			return
-		end
-		ui.press = nil
-		local onHold = hud.handlers.onHold
-		if ui.held and onHold then
-			onHold(nil)
-		end
-	end)
-	-- P8a: desktop hover shows the card's details; touch uses the selection instead.
+	-- P8a: desktop hover grows the card too (P8a2), so a mouse player can read before choosing. Touch screens can
+	-- report a stray MouseEnter, so only a mouse counts. Leaving clears only this card's hover: a grown card overlaps
+	-- its neighbours, and entering the next card can arrive before leaving this one.
 	button.MouseEnter:Connect(function()
-		local onHover = hud.handlers.onHover
-		if onHover and hud.cardIds[index] then
-			onHover(hud.cardIds[index])
+		local onHover, id = hud.handlers.onHover, hud.cardIds[index]
+		if onHover and id and UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch then
+			hud.hoverIndex = index
+			onHover(id)
 		end
 	end)
 	button.MouseLeave:Connect(function()
 		local onHover = hud.handlers.onHover
-		if onHover then
+		if onHover and hud.hoverIndex == index then
+			hud.hoverIndex = nil
 			onHover(nil)
 		end
 	end)
 	button.Name = `Card{index}`
 	name.Name, cost.Name, text.Name, stripe.Name = "Name", "Cost", "Description", "Stripe"
-	ui = {
+	return {
 		button = button,
 		name = name,
 		cost = cost,
 		text = text,
 		stripe = stripe,
 		stroke = stroke,
-		press = nil,
-		held = false,
 	}
-	return ui
 end
 
 function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
@@ -477,6 +456,7 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		enemies = {},
 		cards = {},
 		cardIds = {},
+		hoverIndex = nil,
 		rowIds = {},
 		layoutKey = "",
 		layout = nil,
@@ -539,7 +519,7 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		ZIndex = 6,
 	}, { corner(10) })
 
-	-- P8a: the details panel: name, "School · cost · targets", then one line per effect and team-up.
+	-- P8b: the fighter details panel: name, a header line, then one line per status (P8a2: cards draw their own).
 	make("UIPadding", {
 		Parent = hud.inspect,
 		PaddingLeft = UDim.new(0, 10),
@@ -690,6 +670,77 @@ local function chipWidth(text: string): number
 	return width
 end
 
+-- P8a2: a text's height in px at `size` within `width` (cached per text: the HUD redraws every frame). Roblox's text
+-- measuring follows the player's Text Size setting, like the chip widths.
+local textHeights: { [string]: number } = {}
+local function textHeight(text: string, size: number, font: Enum.Font, width: number): number
+	local key = `{width}:{size}:{font.Name}:{text}`
+	local cached = textHeights[key]
+	if cached then
+		return cached
+	end
+	local height = math.ceil(TextService:GetTextSize(text, size, font, Vector2.new(width, 10000)).Y)
+	textHeights[key] = height
+	return height
+end
+
+-- P8a2: a card face as rich text: "School · targets" in Slate, the effect lines, then (grown card only) the team-ups
+-- in Slate. Made once per face and size: faces are shared per spell.
+local smallTexts: { [any]: string } = {}
+local grownTexts: { [any]: string } = {}
+local function escape(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+local function faceText(face: any, grown: boolean): string
+	local cache = if grown then grownTexts else smallTexts
+	local cached = cache[face]
+	if cached then
+		return cached
+	end
+	local slate = color("Slate"):ToHex()
+	local parts = { `<font color="#{slate}">{escape(face.header)}</font>` }
+	for _, line in face.lines do
+		table.insert(parts, escape(line))
+	end
+	if grown then
+		for _, line in face.teamUps do
+			table.insert(parts, `<font color="#{slate}">{escape(line)}</font>`)
+		end
+	end
+	local text = table.concat(parts, "\n")
+	cache[face] = text
+	return text
+end
+
+-- P8a2: the picked card, grown: the same card, bigger (HudLayout.zoomRect), its words up to ZoomTextSize and never
+-- below 14 px, team-ups included. Returns where it now stands.
+local function drawZoom(ui: CardUi, card: any, layout: HudLayout.Layout, index: number): HudLayout.Rect
+	local s = layout.textScale
+	local zoom = HudLayout.zoomRect(layout, index)
+	place(ui.button, zoom)
+	ui.button.ZIndex = 2 -- over the other cards and the hint; under the log and the fighter details
+	local badge = math.floor(32 * s)
+	ui.cost.Position = UDim2.new(1, -(badge + 8), 0, 14)
+	ui.cost.Size = UDim2.fromOffset(badge, badge)
+	ui.cost.TextSize = 20
+	local nameW = zoom.w - badge - 26
+	local nameSize = if layout.compact then 20 else 24 -- a little bigger than the words below it
+	local nameH = math.max(badge, textHeight(card.name, nameSize, Enum.Font.GothamBold, nameW))
+	ui.name.Position = UDim2.fromOffset(10, 14)
+	ui.name.Size = UDim2.fromOffset(nameW, nameH)
+	ui.name.TextSize = nameSize
+	-- Where the small card's words start, below the name if it needs two lines (phones' small cards have no words: right
+	-- below the name).
+	local below = 14 + nameH + 8
+	local top = if layout.compact then below else math.max(math.floor(zoom.h * 0.42), below)
+	ui.text.Visible = true
+	ui.text.Text = if card.face then faceText(card.face, true) else card.description
+	ui.text.Position = UDim2.fromOffset(10, top)
+	ui.text.Size = UDim2.new(1, -20, 1, -(top + 10))
+	ui.text.TextScaled = true -- full size when it fits, else smaller, never below 14 px (its UITextSizeConstraint)
+	return zoom
+end
+
 -- P8d: a row's insides, spaced for the text room `s`: name, health bar and health, then the chips at the bottom.
 local function layoutRow(row: RowUi, s: number, chipHeight: number)
 	local line = math.floor(18 * s)
@@ -719,6 +770,7 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	local s = layout.textScale
 	if s ~= hud.textScale then
 		table.clear(chipWidths)
+		table.clear(textHeights)
 	end
 	hud.textScale = s
 	hud.chipHeight = math.floor(BattleHud.ChipHeight * s)
@@ -739,17 +791,6 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	place(hud.pass, layout.pass)
 	local view = layout.battleView
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
-	for index, card in hud.cards do
-		place(card.button, layout.cards[index])
-		-- Phones: the name goes under the cost badge and gets the full card width; detail text is hidden there.
-		if layout.compact then
-			card.name.Position = UDim2.fromOffset(6, 36)
-			card.name.Size = UDim2.new(1, -12, 1, -40)
-		else
-			card.name.Position = UDim2.fromOffset(6, 12)
-			card.name.Size = UDim2.new(1, -38, 0.3, 0)
-		end
-	end
 	local function rows(list: { RowUi }, rects: { HudLayout.Rect }, prefix: string)
 		while #list < #rects do
 			table.insert(list, makeRow(hud, hud.root))
@@ -901,29 +942,63 @@ function BattleHud.render(hud: Hud, view: View)
 			ui.stripe.BackgroundColor3 = color(if school then school.main else "Mist")
 			ui.name.Text = card.name
 			ui.cost.Text = tostring(card.cost)
-			-- P8d: the school in words as well as the stripe color (bigger screens; phones: hold for details).
-			ui.text.Text = `{card.school}. {card.description}`
-			ui.text.Visible = not hud.compact -- phones: name and cost only, keeping all phone text 14 px or larger
 			ui.stroke.Enabled = card.selected
 			local dim = not card.playable or view.cardsLocked
 			ui.button.BackgroundTransparency = if dim then 0.45 else 0
 		end
 	end
-	-- Lift the selected card a little; shake a refused one (U22).
+	-- Cards in the hand: lift the selected one a little, shake a refused one (U22). P8a2: the zoomed card grows in
+	-- place, keeping its shape, and the hint moves up above it.
 	local layout = hud.layout
 	if layout then
+		local hint = layout.hint
 		for index, ui in hud.cards do
 			local card = view.cards[index]
 			local rect = layout.cards[index]
-			if rect then
-				local shakeX = if card and card.shaking and motion then math.sin(os.clock() * 60) * 6 else 0
-				ui.button.Position =
-					UDim2.fromOffset(rect.x + shakeX, rect.y - (if card and card.selected then 12 else 0))
+			if card and rect and card.zoomed then
+				local zoom = drawZoom(ui, card, layout, index)
+				if zoom.y < hint.y + hint.h and zoom.x < hint.x + hint.w and hint.x < zoom.x + zoom.w then
+					local gap = if layout.compact then 6 else 10
+					hint = {
+						x = hint.x,
+						y = math.max(layout.zoomLane.y, zoom.y - gap - hint.h),
+						w = hint.w,
+						h = hint.h,
+					}
+				end
+			elseif card and rect then
+				local shakeX = if card.shaking and motion then math.sin(os.clock() * 60) * 6 else 0
+				place(
+					ui.button,
+					{ x = rect.x + shakeX, y = rect.y - (if card.selected then 12 else 0), w = rect.w, h = rect.h }
+				)
+				ui.button.ZIndex = 1
+				ui.cost.Position = UDim2.new(1, -30, 0, 10)
+				ui.cost.Size = UDim2.fromOffset(24, 24)
+				ui.cost.TextSize = 16
+				-- Phones: the name goes under the cost badge and gets the full card width; detail text is hidden there.
+				if layout.compact then
+					ui.name.Position = UDim2.fromOffset(6, 36)
+					ui.name.Size = UDim2.new(1, -12, 1, -40)
+				else
+					ui.name.Position = UDim2.fromOffset(6, 12)
+					ui.name.Size = UDim2.new(1, -38, 0.3, 0)
+				end
+				ui.name.TextSize = 14
+				-- P8d: the school in words as well as the stripe color (bigger screens; phones: pick it to read it).
+				-- P8a2: in short: "School · targets", then a line per effect.
+				ui.text.Text = if card.face then faceText(card.face, false) else `{card.school}. {card.description}`
+				ui.text.Visible = not layout.compact -- phones: name and cost only, keeping phone text 14 px or larger
+				ui.text.Position = UDim2.new(0, 6, 0.42, 0)
+				ui.text.Size = UDim2.new(1, -12, 0.56, 0)
+				ui.text.TextSize = 12
+				ui.text.TextScaled = false
 			end
 		end
+		place(hud.hint, hint)
 	end
 
-	-- P8a: card details.
+	-- P8b: fighter details.
 	local inspect = view.inspect
 	-- Phones: only while held, since there it covers the rows and figures a selected card needs as targets.
 	hud.inspect.Visible = inspect ~= nil and view.banner == nil and (view.inspectHeld or not hud.compact)
