@@ -366,7 +366,10 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.5,
 		sound = "SfxBloom",
 	}),
-	-- P6 Zephyr: borrowed templates (tinted turquoise by school) until its own art (an A item); wards use the shield.
+	-- P6 Zephyr; A batch 5: its own looks. Its spells launch with the Wind Blade sound (SfxCastZephyr has no asset).
+	-- The boost, the hex, the stun and the wards they place land in their look, and a ward plays in it again when it
+	-- takes a hit (wardSpells); the Momentum they build keeps its own look. The wards place no shield, so "Shield" here
+	-- plays nothing of its own.
 	zephyr_wind_blade = table.freeze({
 		look = "WindBlade",
 		effect = "Projectile",
@@ -376,53 +379,65 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxWindBlade",
 	}),
 	zephyr_tailwind = table.freeze({
+		look = "Tailwind",
+		ownStatus = true, -- the wind at their back is the boost landing
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.5,
 		travel = 0.5,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_headwind = table.freeze({
+		look = "Headwind",
+		ownStatus = true, -- the gale in their face is the hex landing
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.6,
 		travel = 0.45,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_wind_veil = table.freeze({
+		look = "WindVeil",
+		ownStatus = true, -- the veil
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 0.9,
 		travel = 0,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_cyclone = table.freeze({
+		look = "Cyclone",
 		effect = "Strike",
 		template = "VfxTempestStrike",
 		scale = 1.1,
 		travel = 0,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_deflection = table.freeze({
+		look = "Deflection",
+		ownStatus = true, -- the wheel of wind
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 1,
 		travel = 0,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_gale_force = table.freeze({
+		look = "GaleForce",
+		ownStatus = true, -- the stun: their spell torn from their grasp
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 0.9,
 		travel = 0.35,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	zephyr_sky_sovereign = table.freeze({
+		look = "SkySovereign",
 		effect = "Projectile",
 		template = "VfxEmberProjectile",
 		scale = 2,
 		travel = 0.6,
-		sound = "SfxCastZephyr",
+		sound = "SfxWindBlade",
 	}),
 	-- A batch 3: the Stormbound Colossus's storm breaks in its own look (it borrowed Thunder Drake's).
 	enemy_stormbreak = table.freeze({
@@ -549,6 +564,26 @@ local function lookOf(spellId: string?): (string?, number?)
 	end
 	local spell = SpellConfig.ById[spellId :: string]
 	return visual.look, if spell then math.max(spell.cost, 1) else 1
+end
+
+-- A batch 5: a ward that takes a hit plays in the look of the spell that places it (the first spell whose effects do):
+-- Wind Veil's veil turns the spell aside, Deflection's wheel throws it onto another enemy.
+local wardSpells: { [string]: string } = {}
+for _, spell in SpellConfig.All do
+	for _, effect in spell.effects do
+		if (effect.kind == "Evade" or effect.kind == "Deflect") and not wardSpells[effect.kind] then
+			wardSpells[effect.kind] = spell.id
+		end
+	end
+end
+
+-- A batch 5: a school's charge meter (Verdant's Vitality, Zephyr's Momentum) filling as a spell lands keeps its own
+-- look, even when the spell's look owns the statuses it places.
+local resources: { [string]: boolean } = {}
+for _, school in SchoolConfig.All do
+	if school.resource then
+		resources[school.resource.id] = true
+	end
 end
 
 local function schoolColor(spellId: string?): string
@@ -760,7 +795,9 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			event.kind == "StatusTick"
 			and (event.status == "Momentum" or event.status == "Evade" or event.status == "Deflect")
 		then
-			-- P6: Momentum spent as the spell goes, or a ward takes the hit (a miss, or the throw onto another enemy).
+			-- P6: Momentum spent as the spell goes, or a ward takes the hit (a miss, or the throw onto another enemy); A batch
+			-- 5: a ward does it in its spell's look (Momentum spent stays plain).
+			local look, power = lookOf(wardSpells[event.status])
 			add({
 				at = t,
 				effect = "Status",
@@ -770,6 +807,8 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = T.StatusSeconds,
 				status = event.status,
 				pulse = true,
+				look = look,
+				power = power,
 			})
 			landed = t
 			t += T.AfterBurnFlare
@@ -824,8 +863,12 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				})
 				t += T.StrikeSeconds
 			end
-			-- A batch 4: a regrowth or bond the spell's look owns grows in it, from the caster.
+			-- A batch 4: a regrowth or bond the spell's look owns grows in it, from the caster (A batch 5: not the caster's
+			-- school charges it builds).
 			local own, ownPower = ownStatusLook()
+			if resources[event.status] then
+				own, ownPower = nil, nil
+			end
 			add({
 				at = t,
 				effect = "Status",

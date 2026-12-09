@@ -541,6 +541,10 @@ return function(T)
 			-- A batch 4: Verdant's blows (the Ancient Guardian's fist comes down as a strike).
 			{ spell = "verdant_natures_touch", look = "NaturesTouch", power = 2 },
 			{ spell = "verdant_ancient_guardian", look = "AncientGuardian", power = 4 },
+			-- A batch 5: Zephyr's blows (Cyclone strikes each enemy; the Sky Sovereign throws its spear as a flight).
+			{ spell = "zephyr_cyclone", look = "Cyclone", power = 3 },
+			{ spell = "zephyr_gale_force", look = "GaleForce", power = 2 },
+			{ spell = "zephyr_sky_sovereign", look = "SkySovereign", power = 4 },
 		}
 		for _, case in cases do
 			local visual = EffectPlan.visualOf(case.spell) :: EffectPlan.Visual
@@ -569,20 +573,14 @@ return function(T)
 		T.equal(bloom[#bloom].look, nil, "a regen tick has no Bloom flower")
 		T.equal(bloom[#bloom - 1].look, "Bloom", "Bloom's heal is the flower")
 		local plain = EffectPlan.plan({
-			{ kind = "SpellCast", casterId = "P1", spellId = "zephyr_gale_force", targetId = "E1" },
+			{ kind = "Damage", sourceId = "E1", targetId = "P1", amount = 40, absorbed = 0 },
 		})
-		for _, cue in plain do
-			T.equal(cue.look, nil, "spells without a signature look keep the plain effect")
-		end
-		-- A batches 1-4: every Ember, Glacier, Tempest and Verdant spell has a look and a real launch sound. Support spells carry it on the
-		-- cast and the flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does
-		-- a burn tick.
+		T.equal(#plain, 1, "a hit from no spell still lands")
+		T.equal(plain[1].look, nil, "a hit from no spell (a reaction's) keeps the plain effect")
+		-- A batches 1-5: every player spell has a look and a real launch sound. Support spells carry it on the cast and
+		-- the flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does a burn tick.
 		for _, spell in SpellConfig.All do
-			local done = spell.school == "Ember"
-				or spell.school == "Glacier"
-				or spell.school == "Tempest"
-				or spell.school == "Verdant"
-			if done and not spell.id:match("^enemy_") then
+			if not spell.id:match("^enemy_") then
 				local visual = EffectPlan.visualOf(spell.id) :: EffectPlan.Visual
 				T.truthy(visual.look, `{spell.id} has a signature look`)
 				T.truthy(AssetRegistry.contentId(visual.sound) ~= nil, `{spell.id}'s launch sound has a real asset id`)
@@ -703,13 +701,54 @@ return function(T)
 		T.equal(reactionShield.effect, "Shield", "Living Bastion thickens the shield")
 		T.equal(reactionShield.look, nil, "a reaction's shield is plain")
 		T.equal(reactionShield.fromId, nil, "a reaction's shield is not sent from anyone")
-		local veil = EffectPlan.plan({
-			{ kind = "SpellCast", casterId = "P1", spellId = "zephyr_wind_veil", targetId = "P2" },
-			{ kind = "ShieldGained", targetId = "P2", amount = 80 },
-		})
-		for _, cue in veil do
-			T.equal(cue.look, nil, "a shield spell without a signature look stays plain")
+		-- A batch 5: Zephyr's boost, hex, stun and wards land in the spell's look from the caster; the Momentum the spell
+		-- builds keeps its own look. A ward that takes a hit plays in its spell's look; Momentum spent stays plain.
+		local zephyr = {
+			{ spell = "zephyr_tailwind", look = "Tailwind", power = 1, target = "P2", status = "Charm" },
+			{ spell = "zephyr_headwind", look = "Headwind", power = 1, target = "E1", status = "Weakness" },
+			{ spell = "zephyr_gale_force", look = "GaleForce", power = 2, target = "E1", status = "Interrupt" },
+			{ spell = "zephyr_wind_veil", look = "WindVeil", power = 1, target = "P2", status = "Evade" },
+			{ spell = "zephyr_deflection", look = "Deflection", power = 2, target = "P2", status = "Deflect" },
+		}
+		for _, case in zephyr do
+			local cues = EffectPlan.plan({
+				{ kind = "SpellCast", casterId = "P1", spellId = case.spell, targetId = case.target },
+				{ kind = "StatusApplied", targetId = case.target, status = case.status, amount = 20, turns = 1 },
+				{ kind = "StatusApplied", targetId = "P1", status = "Momentum", amount = 1 },
+			} :: { any })
+			local landed = false
+			for _, cue in cues do
+				if cue.status == "Momentum" then
+					T.equal(cue.look, nil, `{case.spell}'s Momentum keeps its own look`)
+				else
+					T.equal(cue.look, case.look, `{case.spell} {cue.effect} beat has its look`)
+					T.equal(cue.power, case.power, `{case.spell} {cue.effect} beat has its cost`)
+				end
+				if cue.effect == "Status" and cue.status == case.status then
+					landed = true
+					T.equal(cue.fromId, "P1", `{case.spell}'s {case.status} comes from its caster`)
+				end
+			end
+			T.truthy(landed, `{case.spell} lands its {case.status}`)
 		end
+		local wards = {
+			{ status = "Evade", look = "WindVeil", power = 1 },
+			{ status = "Deflect", look = "Deflection", power = 2 },
+		}
+		for _, ward in wards do
+			local cues = EffectPlan.plan({
+				{ kind = "StatusTick", targetId = "P2", status = ward.status, amount = 0 },
+				{ kind = "SpellCast", casterId = "E1", spellId = "enemy_cinder_bolt", targetId = "E2" },
+			} :: { any })
+			T.equal(cues[1].look, ward.look, `a {ward.status} ward takes the hit in its spell's look`)
+			T.equal(cues[1].power, ward.power, `a {ward.status} ward plays at its spell's cost`)
+			T.equal(cues[1].pulse, true, `a {ward.status} ward taking a hit is a pulse`)
+			T.equal(cues[#cues].look, "CinderBolt", `the spell a {ward.status} ward turns keeps its own look`)
+		end
+		local spent = EffectPlan.plan({
+			{ kind = "StatusTick", targetId = "P1", status = "Momentum", amount = 2 },
+		} :: { any })
+		T.equal(spent[1].look, nil, "Momentum spent stays plain")
 		-- A batch 4: Renewal's regrowth, Life Bond's bond and Rebirth's revive land in the spell's look, grown from the
 		-- caster (Kindled Heart's regrowth and Phoenix Rite's rebirth keep their own looks: see the support cases); a
 		-- status a reaction adds keeps its own.

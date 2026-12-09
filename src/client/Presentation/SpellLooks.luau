@@ -16,6 +16,7 @@ local LookKit = require("./LookKit")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local TempestLooks = require("./TempestLooks")
 local VerdantLooks = require("./VerdantLooks")
+local ZephyrLooks = require("./ZephyrLooks")
 local VfxKit = require("./VfxKit")
 
 type Cue = EffectPlan.Cue
@@ -24,121 +25,17 @@ type Look = LookKit.Look
 
 local SpellLooks = {}
 
-local WHITE, UP = LookKit.WHITE, LookKit.UP
-local T = VfxKit.Textures
+local UP = LookKit.UP
 local STAGE = LookKit.STAGE
-local burst, fly = LookKit.burst, LookKit.fly
 
--- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier, batch 3: Tempest, batch 4: Verdant);
--- the rest are still here.
+-- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier, batch 3: Tempest, batch 4: Verdant,
+-- batch 5: Zephyr).
 local looks: { [string]: Look } = table.clone(EmberLooks)
-for _, school in { GlacierLooks, TempestLooks, VerdantLooks } do
+for _, school in { GlacierLooks, TempestLooks, VerdantLooks, ZephyrLooks } do
 	for name, look in school do
 		looks[name] = look
 	end
 end
-
--- Zephyr: Wind Blade. Three layered crescents of wind, then a compressed-air blast and an X-cut.
-looks.WindBlade = {
-	school = "Zephyr",
-	life = 2.2,
-	beats = {
-		Rune = function(ctx)
-			local draw = math.max(ctx.cue.drawSeconds or 0, 0.2)
-			local rings = {}
-			for i = 1, 2 do
-				rings[i] = VfxKit.ring(
-					ctx.root,
-					CFrame.new(ctx.ground),
-					ctx.glow,
-					(1.4 + i * 0.4) * ctx.scale,
-					(1.8 + i * 0.5) * ctx.scale,
-					draw + 0.25
-				)
-			end
-			VfxKit.animate(ctx.root, draw + 0.2, function(alpha)
-				local spin = if ctx.reduce then 0 else alpha * 9
-				for i, ring in rings do
-					ring.CFrame = CFrame.new(ctx.ground + UP * (0.8 + i * 1.3 + alpha) * ctx.scale)
-						* CFrame.Angles(0, spin * (if i == 1 then 1 else -1), 0)
-						* CFrame.Angles(math.rad(14) * (if i == 1 then 1 else -1), 0, 0)
-				end
-			end)
-			burst(ctx, CFrame.new(ctx.ground), ctx.glow:Lerp(WHITE, 0.5), {
-				count = ctx.count(14),
-				speed = NumberRange.new(4, 8),
-				size = 0.2,
-				life = 0.6,
-				spread = 80,
-				drag = 2,
-			})
-		end,
-		Projectile = function(ctx)
-			local layers = { { 1, 0.15, 0, 0 }, { 0.8, 0.35, math.rad(-16), 0.05 }, { 0.65, 0.5, math.rad(16), 0.1 } }
-			for _, layer in layers do
-				local scale, fade, roll, lag = layer[1] * ctx.scale, layer[2], layer[3], layer[4]
-				local blade = VfxKit.mesh(ctx.root, "Slash", scale, ctx.glow:Lerp(WHITE, 0.3), CFrame.new(ctx.from))
-				blade.Transparency = 1
-				VfxKit.trail(blade, ctx.glow, 0.5 * scale, 0.15)
-				task.delay(lag, function()
-					blade.Transparency = fade
-					fly(ctx, 0.4, function(frame, alpha)
-						blade.CFrame = frame * CFrame.Angles(0, 0, roll)
-						if alpha >= 1 then
-							VfxKit.tween(blade, 0.12, { Transparency = 1 })
-						end
-					end)
-				end)
-			end
-		end,
-		Impact = function(ctx)
-			local s = ctx.scale * ctx.cue.scale
-			local facing = CFrame.lookAt(ctx.to, ctx.from)
-			VfxKit.sound(ctx.root, "SfxWindBurst", ctx.to, 1.2)
-			local air = VfxKit.part(ctx.root, ctx.glow, Vector3.one * 1.5 * s, CFrame.new(ctx.to), Enum.PartType.Ball)
-			air.Material = Enum.Material.ForceField
-			VfxKit.tween(air, 0.4, { Size = Vector3.one * 8 * s, Transparency = 1 })
-			VfxKit.ring(ctx.root, CFrame.new(ctx.ground + UP * 0.2), ctx.glow, 1, 7 * s, 0.4)
-			VfxKit.ring(ctx.root, facing * CFrame.Angles(math.rad(90), 0, 0), WHITE, 0.8, 5 * s, 0.3)
-			-- The X-cut faces the camera so it reads from any seat.
-			local camera = workspace.CurrentCamera
-			local eye = if camera then camera.CFrame.Position else ctx.from
-			local toward = CFrame.lookAt(ctx.to, eye) * CFrame.Angles(math.rad(-90), 0, 0)
-			for _, roll in { math.rad(45), math.rad(-45) } do
-				local cut = VfxKit.mesh(ctx.root, "Slash", 0.9 * s, WHITE, toward * CFrame.Angles(0, roll, 0))
-				VfxKit.tween(cut, 0.28, { Size = VfxKit.MeshSizes.Slash * 1.4 * s, Transparency = 1 })
-			end
-			local lines: { BasePart } = {}
-			for i = 1, if ctx.reduce then 4 else 9 do
-				local line = VfxKit.part(
-					ctx.root,
-					ctx.glow:Lerp(WHITE, 0.5),
-					Vector3.new(0.08, 0.08, 2.4) * s,
-					CFrame.new(ctx.to)
-				)
-				line.Transparency = 0.2
-				table.insert(lines, line)
-				local angle = i * math.pi * 2 / 9
-				line.CFrame =
-					CFrame.lookAt(ctx.to, ctx.to + Vector3.new(math.cos(angle), math.sin(i) * 0.4, math.sin(angle)))
-			end
-			for _, line in lines do
-				VfxKit.tween(line, 0.3, { CFrame = line.CFrame * CFrame.new(0, 0, -5 * s), Transparency = 1 })
-			end
-			burst(ctx, CFrame.new(ctx.ground), ctx.glow:Lerp(WHITE, 0.7), {
-				count = ctx.count(10),
-				speed = NumberRange.new(6, 12),
-				size = 1.6,
-				life = 0.6,
-				texture = T.Smoke,
-				glow = 0.3,
-				spread = 85,
-				drag = 4,
-			})
-			VfxKit.shake(0.2 * ctx.power, 0.25, ctx.reduce)
-		end,
-	},
-}
 
 SpellLooks.Looks = looks
 
