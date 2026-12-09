@@ -60,7 +60,8 @@ local function arc(
 	local holder = Instance.new("Model")
 	holder.Name = "Arc"
 	holder.Parent = ctx.root
-	local points = VfxKit.bolt(holder, a, b, color or ctx.glow, {
+	-- Leaned toward the school color: the bolt's core whitens it anyway, and a pale halo blows out to white.
+	local points = VfxKit.bolt(holder, a, b, (color or ctx.glow):Lerp(ctx.color, 0.5), {
 		width = width,
 		jag = jag or math.min((b - a).Magnitude * 0.14, 2.4 * ctx.stage),
 		forks = forks,
@@ -1216,14 +1217,16 @@ type Drake = {
 
 local LINKS = 7
 local LINK_GAP = 0.06 -- how far (of the path) each link trails the one before
+local DRAKE_SIZE = 1.5 -- times the stage: big enough to read as a beast from the battle camera
+local DRAKE_GLOW = 0.35 -- the body's halo transparency
 
 local function drake(ctx: Context, size: number, at: Vector3): Drake
 	local core: { BasePart }, glow: { BasePart } = {}, {}
 	for i = 1, LINKS do
 		local k = 1 - (i - 1) / LINKS * 0.65
 		core[i] = VfxKit.part(ctx.root, hot(ctx, 0.6), Vector3.new(0.24, 0.24, 1) * size * k, CFrame.new(at))
-		glow[i] = VfxKit.part(ctx.root, ctx.color, Vector3.new(0.7, 0.7, 1) * size * k, CFrame.new(at))
-		glow[i].Transparency = 0.5
+		glow[i] = VfxKit.part(ctx.root, ctx.color, Vector3.new(0.8, 0.8, 1) * size * k, CFrame.new(at))
+		glow[i].Transparency = DRAKE_GLOW
 	end
 	local horns: { BasePart }, eyes: { BasePart }, wings: { BasePart } = {}, {}, {}
 	for k = 1, 2 do
@@ -1329,12 +1332,13 @@ looks.ThunderDrake = {
 			if ctx.reduce then
 				return
 			end
-			local d = drake(ctx, ctx.stage, frame.Position)
+			local d = drake(ctx, ctx.stage * DRAKE_SIZE, frame.Position)
 			local pieces = drakeParts(d)
 			for _, piece in pieces do
 				piece.Transparency = 1
 			end
-			local center = frame.Position - UP * 0.5
+			-- Under the cloud's belly, in clear air, where the smoke does not hide it.
+			local center = frame.Position - UP * 3.5
 			local radius = math.min(width * 0.3, 5 * ctx.stage)
 			local function path(u: number): Vector3
 				local angle = u * math.pi * 1.6
@@ -1349,7 +1353,7 @@ looks.ThunderDrake = {
 						piece.Transparency = 0
 					end
 					for _, piece in d.glow do
-						piece.Transparency = 0.5
+						piece.Transparency = DRAKE_GLOW
 					end
 					d.head.Transparency = 0
 					for k = 1, 2 do
@@ -1368,14 +1372,15 @@ looks.ThunderDrake = {
 		Strike = function(ctx)
 			local seconds = ctx.cue.duration
 			local side = across(ctx, ctx.to) * sideOf(ctx)
-			local p0 = ctx.to + UP * (CLOUD_HEIGHT + 2) + side * 7 * ctx.stage
-			local p1 = ctx.to + UP * (CLOUD_HEIGHT + 5) - side * 2 * ctx.stage
+			-- From under the cloud's belly (not inside the smoke), rearing up a little before the dive.
+			local p0 = ctx.to + UP * (CLOUD_HEIGHT - 3.5) + side * 6 * ctx.stage
+			local p1 = ctx.to + UP * (CLOUD_HEIGHT - 1) - side * 1 * ctx.stage
 			local p2 = ctx.to
 			local function path(u: number): Vector3
 				local v = 1 - u
 				return p0 * v * v + p1 * 2 * v * u + p2 * u * u
 			end
-			local d = drake(ctx, ctx.stage, p0)
+			local d = drake(ctx, ctx.stage * DRAKE_SIZE, p0)
 			local tail = LINKS * LINK_GAP
 			local start = os.clock()
 			VfxKit.animate(ctx.root, seconds * (1 + tail), function(alpha)
