@@ -523,6 +523,10 @@ return function(T)
 			{ spell = "ember_inferno_wyrm", look = "InfernoWyrm", power = 4 },
 			{ spell = "ember_wildfire_mark", look = "WildfireMark", power = 1 },
 			{ spell = "enemy_smoldering_thorns", look = "Kindle", power = 2 },
+			-- A batch 2: Glacier's damage spells (Hailstorm strikes each enemy; Rime Shackle's freeze keeps its own look).
+			{ spell = "glacier_hailstorm", look = "Hailstorm", power = 3 },
+			{ spell = "glacier_rime_shackle", look = "RimeShackle", power = 3 },
+			{ spell = "enemy_frost_lance", look = "FrostLance", power = 2 },
 		}
 		for _, case in cases do
 			local visual = EffectPlan.visualOf(case.spell) :: EffectPlan.Visual
@@ -551,15 +555,16 @@ return function(T)
 		T.equal(bloom[#bloom].look, nil, "a regen tick has no Bloom flower")
 		T.equal(bloom[#bloom - 1].look, "Bloom", "Bloom's heal is the flower")
 		local plain = EffectPlan.plan({
-			{ kind = "SpellCast", casterId = "P1", spellId = "glacier_hailstorm", targetId = "E1" },
+			{ kind = "SpellCast", casterId = "P1", spellId = "tempest_ball_lightning", targetId = "E1" },
 		})
 		for _, cue in plain do
 			T.equal(cue.look, nil, "spells without a signature look keep the plain effect")
 		end
-		-- A batch 1: every Ember spell has a look and a real launch sound. Support spells carry it on the cast and the
-		-- flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does a burn tick.
+		-- A batches 1-2: every Ember and Glacier spell has a look and a real launch sound. Support spells carry it on the
+		-- cast and the flight (Hearthfire on its heal too); the status that lands after keeps its own look, and so does
+		-- a burn tick.
 		for _, spell in SpellConfig.All do
-			if spell.school == "Ember" and not spell.id:match("^enemy_") then
+			if (spell.school == "Ember" or spell.school == "Glacier") and not spell.id:match("^enemy_") then
 				local visual = EffectPlan.visualOf(spell.id) :: EffectPlan.Visual
 				T.truthy(visual.look, `{spell.id} has a signature look`)
 				T.truthy(AssetRegistry.contentId(visual.sound) ~= nil, `{spell.id}'s launch sound has a real asset id`)
@@ -611,6 +616,81 @@ return function(T)
 					or (cue.effect == "Heal" and cue.fromId ~= nil)
 				T.equal(cue.look, if signed then case.look else nil, `{case.spell} {cue.effect}`)
 			end
+		end
+		-- A batch 2: Glacier's shields form in their look, sent from the caster with the spell's sound; the taunt and the
+		-- mirror that land after keep their own looks. Winter's Grace quenches burns in its own look; a shield a reaction
+		-- adds (Living Bastion) and a shield spell without a look stay plain.
+		local shields = {
+			{ spell = "glacier_crystal_barrier", look = "CrystalBarrier", power = 1 },
+			{ spell = "glacier_frozen_guard", look = "FrozenGuard", power = 2, after = "Taunt" },
+			{ spell = "glacier_mirror_ice", look = "MirrorIce", power = 2, after = "Reflect" },
+			{ spell = "glacier_glacial_bastion", look = "GlacialBastion", power = 2, everyone = true },
+			{ spell = "glacier_winters_grace", look = "WintersGrace", power = 2, cleanse = true },
+		}
+		for _, case in shields do
+			local events: { any } = {
+				{ kind = "SpellCast", casterId = "P1", spellId = case.spell, targetId = "P2" },
+			}
+			if case.cleanse then
+				table.insert(events, {
+					kind = "Cleansed",
+					sourceId = "P1",
+					targetId = "P2",
+					burns = 1,
+					weakness = 0,
+					freeze = false,
+				})
+			end
+			table.insert(events, { kind = "ShieldGained", targetId = "P2", amount = 100 })
+			if case.everyone then
+				table.insert(events, { kind = "ShieldGained", targetId = "P1", amount = 100 })
+			end
+			if case.after then
+				table.insert(
+					events,
+					{ kind = "StatusApplied", targetId = "P2", status = case.after, amount = 1, turns = 1 }
+				)
+			end
+			local cues, _, landsAt = EffectPlan.plan(events)
+			local shown = 0
+			for i, cue in cues do
+				if cue.effect == "Shield" then
+					shown += 1
+					T.equal(cue.look, case.look, `{case.spell}'s shield forms in its look`)
+					T.equal(cue.power, case.power, `{case.spell}'s shield has its cost`)
+					T.equal(cue.fromId, "P1", `{case.spell}'s shield comes from its caster`)
+					T.truthy(
+						AssetRegistry.contentId(cue.sound :: string) ~= nil,
+						`{case.spell}'s shield has a real sound`
+					)
+				elseif cue.effect == "Status" and cue.status == "Regen" then
+					T.equal(cue.look, case.look, `{case.spell}'s cleanse is in its look`)
+				elseif cue.effect == "Status" then
+					T.equal(cue.look, nil, `{case.spell}'s {cue.status} keeps its own look`)
+				else
+					T.equal(cue.effect, "Rune", `{case.spell} has a rune, then its shield ({i})`)
+					T.equal(cue.look, case.look, `{case.spell}'s rune has its look`)
+				end
+			end
+			T.equal(shown, if case.everyone then 2 else 1, `{case.spell} forms a shield on each ally`)
+			T.truthy(landsAt[#landsAt] > 0, `{case.spell} lands after its rune`)
+		end
+		local bastion = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "verdant_natures_touch", targetId = "P2" },
+			{ kind = "Healed", sourceId = "P1", targetId = "P2", amount = 100, spellId = "verdant_natures_touch" },
+			{ kind = "Reaction", reaction = "LivingBastion", sourceId = "P1", targetId = "P2" },
+			{ kind = "ShieldGained", targetId = "P2", amount = 30 },
+		})
+		local reactionShield = bastion[#bastion]
+		T.equal(reactionShield.effect, "Shield", "Living Bastion thickens the shield")
+		T.equal(reactionShield.look, nil, "a reaction's shield is plain")
+		T.equal(reactionShield.fromId, nil, "a reaction's shield is not sent from anyone")
+		local veil = EffectPlan.plan({
+			{ kind = "SpellCast", casterId = "P1", spellId = "zephyr_wind_veil", targetId = "P2" },
+			{ kind = "ShieldGained", targetId = "P2", amount = 80 },
+		})
+		for _, cue in veil do
+			T.equal(cue.look, nil, "a shield spell without a signature look stays plain")
 		end
 		for key, size in { "Ring", "Slash", "Shard", "Lance", "Petal", "Flame" } do
 			T.truthy(AssetRegistry.get("VfxMesh" .. size) ~= nil, `mesh {key} is registered`)

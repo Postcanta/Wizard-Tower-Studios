@@ -87,11 +87,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxFrostLance",
 	}),
 	glacier_crystal_barrier = table.freeze({
+		look = "CrystalBarrier",
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 1,
 		travel = 0,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	tempest_static_strike = table.freeze({
 		look = "StaticStrike",
@@ -108,7 +109,8 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0,
 		sound = "SfxCastTempest",
 	}),
-	-- G27 spells (placeholder looks from the same templates; A batch 1 gave the Ember ones signature looks).
+	-- G27 spells (placeholder looks from the same templates; A batches 1-2 gave the Ember and Glacier ones signature
+	-- looks).
 	ember_kindle = table.freeze({
 		look = "Kindle",
 		effect = "Projectile",
@@ -126,18 +128,20 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxEmberBolt",
 	}),
 	glacier_hailstorm = table.freeze({
+		look = "Hailstorm",
 		effect = "Strike",
 		template = "VfxGlacierProjectile",
 		scale = 1.5,
 		travel = 0,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	glacier_glacial_bastion = table.freeze({
+		look = "GlacialBastion",
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 1.2,
 		travel = 0,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	tempest_ball_lightning = table.freeze({
 		effect = "Strike",
@@ -165,11 +169,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxEmberBolt",
 	}),
 	glacier_rime_shackle = table.freeze({
+		look = "RimeShackle",
 		effect = "Projectile",
 		template = "VfxGlacierProjectile",
 		scale = 1.2,
 		travel = 0.45,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	tempest_static_hex = table.freeze({
 		effect = "Projectile",
@@ -197,19 +202,21 @@ EffectPlan.Visuals = table.freeze({
 	}),
 	-- G37: a shield like Glacial Bastion; the taunt's shockwave plays after it.
 	glacier_frozen_guard = table.freeze({
+		look = "FrozenGuard",
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 1.2,
 		travel = 0,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	-- G38: a shield; the mirror's look plays after it.
 	glacier_mirror_ice = table.freeze({
+		look = "MirrorIce",
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 1,
 		travel = 0,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	-- G39: its strike and charge play on the EnergyGained event (plan); this entry gives its school color and sound.
 	tempest_storm_charge = table.freeze({
@@ -286,11 +293,12 @@ EffectPlan.Visuals = table.freeze({
 		sound = "SfxEmberBolt",
 	}),
 	glacier_winters_grace = table.freeze({
+		look = "WintersGrace",
 		effect = "Shield",
 		template = "VfxGlacierShield",
 		scale = 1,
 		travel = 0,
-		sound = "SfxCastGlacier",
+		sound = "SfxFrostLance",
 	}),
 	verdant_bloom = table.freeze({
 		look = "Bloom",
@@ -532,10 +540,17 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 	end
 
 	local lastSpellId: string? = nil -- P9: the spell whose effects are playing (for its school color)
+	local lastCasterId: string? = nil
+	local ownShields = false -- A batch 2: shields gained now are the cast spell's own (not a reaction's)
 	for index, event in events do
 		local landed: number? = nil
+		if event.kind == "Reaction" then
+			ownShields = false -- a shield after a reaction (Living Bastion) is the reaction's, not the spell's
+		end
 		if event.kind == "SpellCast" then
 			lastSpellId = event.spellId
+			lastCasterId = event.casterId
+			ownShields = true
 			local spell = SpellConfig.ById[event.spellId]
 			local look, power = lookOf(event.spellId)
 			if spell then
@@ -608,15 +623,24 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.AfterImpact
 		elseif event.kind == "ShieldGained" then
+			-- A batch 2: a shield spell's own shield forms in its signature look, sent from its caster with its sound.
+			local look, power = nil, nil
+			if ownShields then
+				look, power = lookOf(lastSpellId)
+			end
+			local visual = if look then EffectPlan.visualOf(lastSpellId :: string) else nil
 			add({
 				at = t,
 				effect = "Shield",
 				template = "VfxGlacierShield",
+				fromId = if look then lastCasterId else nil,
 				toId = event.targetId,
 				color = "Glacier",
 				scale = 1,
 				duration = T.ShieldSeconds,
-				sound = "SfxCastGlacier",
+				sound = if visual then visual.sound else "SfxCastGlacier",
+				look = look,
+				power = power,
 			})
 			landed = t
 			t += T.AfterShield
@@ -829,16 +853,21 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			landed = t
 			t += T.AfterStatus
 		elseif event.kind == "Cleansed" and (event.burns > 0 or event.weakness > 0 or event.freeze) then
-			-- P9: a bright wash lifts the burns and hex off (the regrowth look, in the caster's school color for now).
+			-- P9: a bright wash lifts the burns and hex off (the regrowth look, in the caster's school color), or the spell's
+			-- own cleanse where its signature look has one (A batch 2: Winter's Grace quenches them in frost and steam).
 			local caster = SpellConfig.ById[lastSpellId or ""]
+			local look, power = lookOf(lastSpellId)
 			add({
 				at = t,
 				effect = "Status",
+				fromId = event.sourceId,
 				toId = event.targetId,
 				color = if caster then caster.school else "Verdant",
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = "Regen",
+				look = look,
+				power = power,
 			})
 			landed = t
 			t += T.AfterStatus

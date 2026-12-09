@@ -1,8 +1,8 @@
 --!strict
 -- Signature spell looks (A: VFX overhaul). Owner: A.
 -- A look gives a spell its school's identity at each beat EffectPlan times: Rune (the casting flourish while the rune
--- is drawn), Projectile (the flight), Strike (the charge before a strike lands), Impact (the hit) and Heal (the
--- manifestation). Beats start when EffectPlan says and hits land on the Impact beat, so health and the log change at
+-- is drawn), Projectile (the flight), Strike (the charge before a strike lands), Impact (the hit), Heal (the
+-- manifestation), Shield (a ward forming, A batch 2) and Status (a cleanse, where the look has one). Beats start when EffectPlan says and hits land on the Impact beat, so health and the log change at
 -- the moment of impact (U23); a look only decorates what the server decided. `power` (the spell's energy cost)
 -- scales the spectacle. Reduce motion keeps every beat readable but drops shakes, flicker, orbits and most particles.
 -- Sizes below are authored at arm's length; STAGE grows every size, reach and particle for the battle camera, which
@@ -11,6 +11,7 @@
 local ArenaView = require("./ArenaView")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local EmberLooks = require("./EmberLooks")
+local GlacierLooks = require("./GlacierLooks")
 local LookKit = require("./LookKit")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local VfxKit = require("./VfxKit")
@@ -24,120 +25,13 @@ local SpellLooks = {}
 local WHITE, UP = LookKit.WHITE, LookKit.UP
 local T = VfxKit.Textures
 local STAGE = LookKit.STAGE
-local burst, particles, hand, fly, scatter =
-	LookKit.burst, LookKit.particles, LookKit.hand, LookKit.fly, LookKit.scatter
+local burst, hand, fly = LookKit.burst, LookKit.hand, LookKit.fly
 
--- Each school's looks live in their own module (batch 1: Ember); the rest are still here.
+-- Each school's looks live in their own module (batch 1: Ember, batch 2: Glacier); the rest are still here.
 local looks: { [string]: Look } = table.clone(EmberLooks)
-
--- Glacier: Frost Lance. A crystal spear that impales, then shatters into a crown of ice.
-looks.FrostLance = {
-	school = "Glacier",
-	life = 2.6,
-	beats = {
-		Rune = function(ctx)
-			local at, frame = hand(ctx)
-			local draw = math.max(ctx.cue.drawSeconds or 0, 0.2)
-			for i = 1, 5 do
-				local angle = i * math.pi * 2 / 5
-				local offset = (frame.RightVector * math.cos(angle) + frame.UpVector * math.sin(angle))
-					* 2.4
-					* ctx.scale
-				local shard = VfxKit.mesh(ctx.root, "Shard", 0.8 * ctx.scale, ctx.glow, CFrame.lookAt(at + offset, at))
-				shard.Transparency = 0.6
-				VfxKit.tween(shard, draw, {
-					CFrame = CFrame.lookAt(at + offset * 0.25, at),
-					Transparency = 0.05,
-				}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-				task.delay(draw, function()
-					VfxKit.tween(shard, 0.15, { Transparency = 1 })
-				end)
-			end
-			task.delay(draw, function()
-				VfxKit.flash(ctx.root, at, ctx.glow, 1.3 * ctx.scale, 0.3, ctx.reduce)
-			end)
-			VfxKit.ring(ctx.root, CFrame.new(ctx.ground + UP * 0.15), ctx.color, ctx.scale, 3.5 * ctx.scale, draw + 0.3)
-			burst(ctx, CFrame.new(at), ctx.glow:Lerp(WHITE, 0.5), {
-				count = ctx.count(10),
-				speed = NumberRange.new(0.5, 1.5),
-				size = 1.2,
-				life = 1,
-				texture = T.Smoke,
-				glow = 0.4,
-			})
-		end,
-		Projectile = function(ctx)
-			local lance =
-				VfxKit.mesh(ctx.root, "Lance", 0.95 * ctx.scale, ctx.glow:Lerp(WHITE, 0.35), CFrame.new(ctx.from))
-			VfxKit.trail(lance, ctx.glow, 0.9 * ctx.scale, 0.25, ctx.color)
-			local frost = particles(ctx, lance, ctx.glow:Lerp(WHITE, 0.6), {
-				count = 0,
-				speed = NumberRange.new(0.2, 1),
-				size = 0.3,
-				life = 0.5,
-			})
-			frost.Rate = ctx.count(60)
-			frost.Enabled = true
-			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness = ctx.glow, 9 * ctx.scale, 2
-			light.Parent = lance
-			fly(ctx, 0.3, function(frame, alpha)
-				lance.CFrame = frame * CFrame.Angles(0, 0, if ctx.reduce then 0 else alpha * 9)
-			end, "accelerate")
-			task.delay(ctx.cue.duration, function()
-				frost.Enabled = false
-				VfxKit.tween(lance, 0.1, { Transparency = 1 })
-			end)
-		end,
-		Impact = function(ctx)
-			local s = ctx.scale * ctx.cue.scale
-			VfxKit.sound(ctx.root, "SfxFrostShatter", ctx.to, 1.1)
-			VfxKit.flash(ctx.root, ctx.to, ctx.glow:Lerp(WHITE, 0.4), 2.4 * s, 0.3, ctx.reduce)
-			local shards: { BasePart } = {}
-			for i = 1, 8 + math.floor(3 * ctx.power) do
-				local shard = VfxKit.mesh(
-					ctx.root,
-					"Shard",
-					(0.7 + (i % 3) * 0.3) * s,
-					ctx.glow:Lerp(WHITE, (i % 2) * 0.4),
-					CFrame.new(ctx.to)
-				)
-				table.insert(shards, shard)
-			end
-			scatter(ctx.to, shards, 5 * s, 0.7)
-			for i = 1, 5 do
-				local angle = i * math.pi * 2 / 5 + 0.3
-				local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-				local base = ctx.ground + out * 1.8 * s
-				local tip = base + (UP * 3 + out * 1.2) * s
-				local spike = VfxKit.mesh(ctx.root, "Shard", 1.8 * s, ctx.glow, CFrame.lookAt(base - UP * 1.5 * s, tip))
-				VfxKit.tween(spike, 0.12, { CFrame = CFrame.lookAt(base + UP * 0.6 * s, tip) }, Enum.EasingStyle.Back)
-				task.delay(0.55, function()
-					VfxKit.tween(spike, 0.4, { Transparency = 1, CFrame = CFrame.lookAt(base - UP * s, tip) })
-				end)
-			end
-			VfxKit.ring(ctx.root, CFrame.new(ctx.ground + UP * 0.2), ctx.glow, 1, 6.5 * s, 0.5)
-			burst(ctx, CFrame.new(ctx.to), ctx.glow:Lerp(WHITE, 0.7), {
-				count = ctx.count(math.floor(24 * ctx.power)),
-				speed = NumberRange.new(10, 18),
-				size = 0.3,
-				life = 0.6,
-				drag = 3,
-				accel = -UP * 10,
-			})
-			burst(ctx, CFrame.new(ctx.ground), ctx.glow:Lerp(WHITE, 0.6), {
-				count = ctx.count(8),
-				speed = NumberRange.new(2, 5),
-				size = 2.5,
-				life = 1.1,
-				texture = T.Smoke,
-				glow = 0.3,
-				spread = 70,
-			})
-			VfxKit.shake(0.22 * ctx.power, 0.3, ctx.reduce)
-		end,
-	},
-}
+for name, look in GlacierLooks do
+	looks[name] = look
+end
 
 -- Tempest: Static Strike. A storm sigil gathers over the target, then branching lightning and a shockwave.
 local SIGIL_HEIGHT = 15
