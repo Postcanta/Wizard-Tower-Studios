@@ -14,8 +14,9 @@ One portrait template for every spell, no per-school code:
 - Name (Merriweather) on top, the school emblem left of it on bigger cards, the cost badge over the top right corner
   (gold; grey with a red ring when you can't afford it).
 - Art window, about 45% of the card, cropped never stretched, nothing written on it.
-- Strip: target marks (diamonds = enemies, circles = your side, one or three, hollow = fallen ally) and
-  "SCHOOL · TARGETS".
+- Strip: the target icon from the card sheet (one diamond / three diamonds = enemies, one circle / three circles = your
+  side, a figure in a halo = you; a fallen ally uses the one-circle icon) and "SCHOOL · TARGETS". Without the sheet
+  the marks are drawn as shapes.
 - Effect panel: one row per effect: status-sheet icon, number, a word or two. Conditional rows (e.g. Chain Surge's
   +50% if afflicted) are marked "*" and spelled out in the inspection. Small cards drop the words (icon and number, two
   to a line); grown cards show them.
@@ -56,7 +57,9 @@ in a live fight.
   an AssetRegistry key; art at 1000 x 800 (ArtAspect 1.25).
 - School pictures and emblems: `CardArtEmber`, `CardArtGlacier`, `CardArtTempest` are still "Needed"; Verdant and
   Zephyr have no entry yet.
-- Icons with no cell on the status sheet (the sheet is full): Dispel, Revive, Cleanse (drawn as a school disc with a
-  letter), energy (drawn as a gold disc), and the five target marks (drawn as shapes). A second sheet would replace
-  these; ask before uploading it.
+- Card icon sheet (P8g, `CardIconSheet`, asset 120496360215076, uploaded 2026-12-10 at the user's request): the user's
+  art for Dispel, Revive, Cleanse, Energy and six targets (Self, 1 enemy, all enemies, 1 ally, all allies, any), cut
+  by `art/vfx/status-icons/build_card_icons.py` from `card-icons-source.png` into 5 x 2 cells of 200 px. The source's
+  bottom-row frames are about 10% wider than tall and are stretched to square. "Any combatant" has no spell yet; a
+  fallen-ally icon is not in the set. At the resting hand size the target icon is about 12-17 px.
 - Frame ornaments are drawn from Roblox shapes; painted frames would need art.

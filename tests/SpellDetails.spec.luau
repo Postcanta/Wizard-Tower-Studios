@@ -138,7 +138,10 @@ return function(T)
 			T.truthy(#SpellDetails.rows(probe) >= 1, `{effect.kind} has no card row`)
 		end
 		for _, kind in SpellDetails.RowIcons do
-			T.truthy(kind == "Energy" or StatusIcons.Slots[kind] ~= nil, `row icon {kind} is not on the sheet`)
+			T.truthy(
+				StatusIcons.Slots[kind] ~= nil or StatusIcons.CardSlots[kind] ~= nil,
+				`row icon {kind} is not on a sheet`
+			)
 		end
 	end)
 

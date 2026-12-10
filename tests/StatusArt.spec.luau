@@ -2,6 +2,7 @@
 -- A batch 6: the status framework's shared registry (StatusArt): every status has a place, a rank and a school skin,
 -- and a round's events say how each status that ends in it ends.
 local BattleState = require("../src/client/UI/BattleState")
+local CardTheme = require("../src/shared/Art/CardTheme")
 local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
 local Palette = require("../src/shared/Art/Palette")
@@ -264,4 +265,37 @@ return function(T)
 			T.equal(StatusIcons.get("Nothing"), nil, "a status without an icon gets words only")
 		end
 	)
+
+	T.test("P8g: the card icons have their own cells on a second sheet, in the cutter's order", function()
+		local used: { [number]: string } = {}
+		for kind, slot in StatusIcons.CardSlots do
+			T.truthy(used[slot] == nil, `{kind}'s slot {slot} is its own`)
+			used[slot] = kind
+			T.truthy(StatusIcons.Slots[kind] == nil, `{kind} is not also a status icon`)
+			local x, y = StatusIcons.cardCell(kind)
+			T.truthy(x ~= nil and y ~= nil, kind)
+			T.truthy((x :: number) + StatusIcons.Cell <= StatusIcons.Size, kind)
+			T.truthy((y :: number) + StatusIcons.Cell <= StatusIcons.CardSheetHeight, kind)
+		end
+		local source = fs.readFile("art/vfx/status-icons/build_card_icons.py")
+		local list = string.match(source, "ORDER = %[(.-)%]") or ""
+		local index = 0
+		for name in string.gmatch(list, '"(%a+)"') do
+			T.equal(StatusIcons.CardSlots[name], index, `{name} sits in the same slot in build_card_icons.py`)
+			index += 1
+		end
+		T.equal(index, 10, "the ten icons of the user's art")
+		for target, mark in CardTheme.Targets do
+			T.truthy(StatusIcons.CardSlots[mark.icon] ~= nil, `{target}'s icon {mark.icon} has a cell`)
+		end
+		local energy = StatusIcons.get("Energy")
+		T.truthy(energy ~= nil, "the card sheet is uploaded")
+		if energy then
+			T.equal(energy.image, "rbxassetid://120496360215076")
+			T.equal(energy.x, 600)
+			T.equal(energy.y, 0)
+		end
+		local any = StatusIcons.get("TargetAny")
+		T.equal(if any then any.y else -1, 200, "the second row")
+	end)
 end
