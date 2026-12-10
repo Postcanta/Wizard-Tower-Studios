@@ -50,12 +50,16 @@ local function prune()
 	live = kept
 end
 
-local function own(part: BasePart, parent: Instance)
+local function own(part: BasePart, parent: Instance, free: boolean?)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
+	if free then
+		part.Parent = parent -- P10a: kept to a budget of its own (TelegraphFx), never taking spell effects' room
+		return
+	end
 	if #live >= VfxKit.MaxParts then
 		prune()
 	end
@@ -96,19 +100,33 @@ function VfxKit.tween(
 end
 
 -- A glowing part. `shape` Ball keeps it round; the default is a block.
-function VfxKit.part(parent: Instance, color: Color3, size: Vector3, cframe: CFrame, shape: Enum.PartType?): BasePart
+function VfxKit.part(
+	parent: Instance,
+	color: Color3,
+	size: Vector3,
+	cframe: CFrame,
+	shape: Enum.PartType?,
+	free: boolean? -- P10a: outside this budget (a caller with its own cap)
+): BasePart
 	local part = Instance.new("Part")
 	part.Shape = shape or Enum.PartType.Block
 	part.Material = Enum.Material.Neon
 	part.Color = color
 	part.Size = size
 	part.CFrame = cframe
-	own(part, parent)
+	own(part, parent, free)
 	return part
 end
 
 -- One of the shared meshes (MeshSizes) at `scale`, glowing in `color`.
-function VfxKit.mesh(parent: Instance, name: string, scale: number, color: Color3, cframe: CFrame): BasePart
+function VfxKit.mesh(
+	parent: Instance,
+	name: string,
+	scale: number,
+	color: Color3,
+	cframe: CFrame,
+	free: boolean? -- P10a: as VfxKit.part
+): BasePart
 	local size = (VfxKit.MeshSizes :: any)[name] * scale
 	local template = ArenaView.findAsset("VfxMesh" .. name)
 	local part: BasePart
@@ -124,7 +142,7 @@ function VfxKit.mesh(parent: Instance, name: string, scale: number, color: Color
 	part.Color = color
 	part.Size = size
 	part.CFrame = cframe
-	own(part, parent)
+	own(part, parent, free)
 	return part
 end
 

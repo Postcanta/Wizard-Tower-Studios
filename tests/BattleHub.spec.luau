@@ -286,4 +286,24 @@ return function(T)
 		T.equal(#h.hub.battles, 0, "and removed")
 		T.equal(BattleHub.isBusy(h.hub, a), false)
 	end)
+
+	T.test("P10a: a Leave right after a burst of requests still counts: no ghost blocks the rematch", function()
+		local h = makeHub()
+		local a, b = player(11), player(22)
+		local battle = BattleHub.startBattle(h.hub, { a, b }) :: any
+		battle.byId.E1.health = 0
+		pass(h, a, battle)
+		pass(h, b, battle)
+		T.equal(battle.phase, "Finished")
+		BattleHub.onRequest(h.hub, b, { kind = "Rematch", battleId = battle.id })
+		-- Player a spams the battle up to its own limit (under the hub's flood limit), then leaves.
+		for _ = 1, battle.rateLimitCount do
+			BattleHub.onRequest(h.hub, a, { kind = "Pass", battleId = battle.id, round = battle.round })
+		end
+		T.equal(last(sentTo(h, 11, Remotes.Rejected)).reason, "RateLimited", "the battle's own limit is reached")
+		BattleHub.onRequest(h.hub, a, { kind = "Leave", battleId = battle.id })
+		T.equal(BattleHub.isBusy(h.hub, a), false, "the leaver is free")
+		T.equal(battle.byId.P1.connected, false, "and the battle no longer counts them")
+		T.equal(battle.phase, "Planning", "so the other player's rematch starts")
+	end)
 end

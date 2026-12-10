@@ -809,6 +809,19 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 		return "NotInBattle"
 	end
 
+	-- P10a: a Leave comes before the rate limit. BattleHub has already freed the leaver's seat, so refusing it here
+	-- would leave a player the battle still counts (blocking the others' rematch) whom nothing can reach.
+	if request.kind == "Leave" and request.battleId == battle.id then
+		-- Only once the fight is over. The leaver stops counting for the rematch (like a disconnect, so a rematch
+		-- the others already asked for starts now); BattleHub frees their seat so they can't be brought back.
+		if battle.phase ~= "Finished" then
+			return "WrongPhase"
+		end
+		p.wantsRematch = false
+		Battle.setConnected(battle, participantId, false)
+		return nil
+	end
+
 	local now = battle.clock()
 	local times = p.requestTimes
 	while #times > 0 and now - times[1] >= battle.rateLimitWindow do
@@ -835,17 +848,6 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 			end
 		end
 		restart(battle)
-		return nil
-	end
-
-	if request.kind == "Leave" then
-		-- Only once the fight is over. The leaver stops counting for the rematch (like a disconnect, so a rematch
-		-- the others already asked for starts now); BattleHub frees their seat so they can't be brought back.
-		if battle.phase ~= "Finished" then
-			return "WrongPhase"
-		end
-		p.wantsRematch = false
-		Battle.setConnected(battle, participantId, false)
 		return nil
 	end
 

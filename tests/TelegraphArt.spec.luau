@@ -197,6 +197,55 @@ return function(T)
 		T.equal(BattleState.view(state, next + BattleState.CalloutSeconds).callout, nil, "then it clears")
 	end)
 
+	T.test("P10a: plan markers hide while a round plays, though the planning snapshot is still on screen", function()
+		local state = BattleState.new()
+		local s = snapshot()
+		find(s, "E1").intents = { { spellId = "enemy_cinder_bolt", targetId = "P1" } }
+		BattleState.applySnapshot(state, s)
+		T.equal(BattleState.isPlaying(state), false, "planning: markers show")
+		BattleState.applyPresentation(state, CombatFixtures.resolveBatch(), NOW)
+		local next = snapshot()
+		next.seq += 10
+		next.round += 1
+		BattleState.applySnapshot(state, next, NOW)
+		T.equal(BattleState.isPlaying(state), true, "the round's events arrived: hide them")
+		T.equal((BattleState.shownSnapshot(state, NOW) :: any).phase, "Planning", "though the old snapshot still shows")
+		BattleState.advance(state, state.playbackEnd + 0.01)
+		T.equal(BattleState.isPlaying(state), false, "played: the next round's plans show")
+		T.equal((state.snapshot :: any).round, next.round)
+	end)
+
+	T.test("P10a: on screen a charge starts, is released or breaks as its event lands", function()
+		local state = BattleState.new()
+		local s = snapshot()
+		find(s, "E1").charging = { spellId = "enemy_hollow_slam", targetId = "P1", landsRound = s.round }
+		BattleState.applySnapshot(state, s)
+		local batch: any = {
+			protocolVersion = 1,
+			seq = 9,
+			battleId = CombatFixtures.BattleId,
+			round = s.round,
+			events = {
+				{ kind = "SpellCast", casterId = "E1", spellId = "enemy_hollow_slam", targetId = "P1" },
+				{
+					kind = "ChargeStarted",
+					casterId = "E2",
+					spellId = "enemy_hollow_slam",
+					targetId = "P2",
+					landsRound = s.round + 1,
+				},
+			},
+		}
+		BattleState.applyPresentation(state, batch, NOW)
+		local before = BattleState.shownSnapshot(state, NOW - 1) :: any
+		T.truthy(find(before, "E1").charging ~= nil, "still winding up before the release lands")
+		T.equal(find(before, "E2").charging, nil)
+		local late = state.playbackEnd - 0.001
+		local after = BattleState.shownSnapshot(state, late) :: any
+		T.equal(find(after, "E1").charging, nil, "released: its aura goes with the blast, not after the round")
+		T.equal(find(after, "E2").charging.landsRound, s.round + 1, "a new charge shows as it starts")
+	end)
+
 	T.test("A7: every team-up and boss phase plays its own look", function()
 		local looks = fs.readFile("src/client/Presentation/ReactionLooks.luau")
 		for _, reaction in ReactionConfig.All do
