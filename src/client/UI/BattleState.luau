@@ -733,6 +733,16 @@ local function statusAmount(p: ParticipantPublic, kind: string): number
 end
 
 local function landEvent(p: ParticipantPublic, event: PresentationEvent)
+	-- P10a: a charge shows from the moment it starts until it is released or broken, not until the round has played.
+	local charging = p.charging
+	if event.kind == "ChargeStarted" and event.casterId == p.id then
+		p.charging = { spellId = event.spellId, targetId = event.targetId, landsRound = event.landsRound }
+	elseif
+		(event.kind == "ChargeBroken" and event.casterId == p.id)
+		or (event.kind == "SpellCast" and event.casterId == p.id and charging and charging.spellId == event.spellId)
+	then
+		p.charging = nil
+	end
 	if event.kind == "SpellCast" and event.casterId == p.id then
 		-- G29: a damaging spell uses up its caster's charm and weakness as it goes (A batch 6: the auras go with it).
 		local spell = SpellConfig.ById[event.spellId]
@@ -876,6 +886,11 @@ local function shownParticipant(state: State, p: ParticipantPublic, now: number)
 		end
 	end
 	return copy
+end
+
+-- P10a: a round is playing on screen (its events still landing, or its snapshot still waiting to apply).
+function BattleState.isPlaying(state: State): boolean
+	return #state.playing > 0
 end
 
 -- The snapshot as the screen shows it at `now` (U23), for the arena's status looks.

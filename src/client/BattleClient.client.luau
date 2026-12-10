@@ -121,7 +121,9 @@ RunService.RenderStepped:Connect(function()
 	local shown = BattleState.shownSnapshot(state, t)
 	ArenaView.showStatuses(arena, shown)
 	StatusFx.sync(arena, shown, state.reduceMotion)
-	TelegraphFx.sync(arena, shown, state.reduceMotion) -- A batch 7: enemy plans on the targets' daises
+	-- A batch 7: enemy plans on the targets' daises. P10a: only while players plan; they fade as soon as a round
+	-- starts playing (the screen still shows the planning snapshot until it has played).
+	TelegraphFx.sync(arena, if BattleState.isPlaying(state) then nil else shown, state.reduceMotion)
 	BattleHud.render(hud, BattleState.view(state, t))
 end)
 

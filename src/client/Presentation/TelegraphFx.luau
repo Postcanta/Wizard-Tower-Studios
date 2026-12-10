@@ -22,7 +22,8 @@ local TelegraphFx = {}
 
 TelegraphFx.FormSeconds = 0.35
 TelegraphFx.FadeSeconds = 0.3
-TelegraphFx.MaxMarks = 12 -- markers shown at once (charges landing this round first); the HUD lists every plan
+TelegraphFx.MaxMarks = 12 -- markers shown at once (charges landing this round first); the HUD lists every plan.
+-- P10a: their parts are outside VfxKit's budget (this cap keeps them in check), so spell effects keep all of theirs.
 TelegraphFx.Lift = 0.08 -- above the dais top
 
 local UP = Vector3.yAxis
@@ -65,7 +66,7 @@ local function color(name: string, fallback: Color3): Color3
 end
 
 local function part(m: Mark, tint: Color3, size: Vector3, offset: CFrame, clear: number, shape: Enum.PartType?): Piece
-	local p = VfxKit.part(m.model, tint, size, CFrame.new(m.ground) * offset, shape)
+	local p = VfxKit.part(m.model, tint, size, CFrame.new(m.ground) * offset, shape, true)
 	p.Transparency = 1
 	local piece = { part = p, offset = offset, size = size, clear = clear, spin = 1 }
 	table.insert(m.pieces, piece)
@@ -74,7 +75,7 @@ end
 
 local function ringPiece(m: Mark, radius: number, tint: Color3, clear: number): Piece
 	local scale = radius / RING_UNIT
-	local p = VfxKit.mesh(m.model, "Ring", scale, tint, CFrame.new(m.ground))
+	local p = VfxKit.mesh(m.model, "Ring", scale, tint, CFrame.new(m.ground), true)
 	p.Transparency = 1
 	local piece = { part = p, offset = CFrame.identity, size = p.Size, clear = clear, spin = 1 }
 	table.insert(m.pieces, piece)
@@ -206,8 +207,8 @@ local function makeMark(fx: Fx, view: any, marker: Marker): Mark?
 		if start then
 			local from = start + UP * 0.3
 			m.from = from
-			local a = VfxKit.part(model, m.color, Vector3.one * 0.1, CFrame.new(from))
-			local b = VfxKit.part(model, m.color, Vector3.one * 0.1, CFrame.new(m.ground + UP * 0.22))
+			local a = VfxKit.part(model, m.color, Vector3.one * 0.1, CFrame.new(from), nil, true)
+			local b = VfxKit.part(model, m.color, Vector3.one * 0.1, CFrame.new(m.ground + UP * 0.22), nil, true)
 			a.Transparency, b.Transparency = 1, 1
 			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 			a0.Parent, a1.Parent = a, b
@@ -221,7 +222,7 @@ local function makeMark(fx: Fx, view: any, marker: Marker): Mark?
 			beam.Transparency = NumberSequence.new(1)
 			beam.Parent = a
 			m.beam = beam
-			local spark = VfxKit.part(model, m.glow, Vector3.one * 0.32, CFrame.new(from), Enum.PartType.Ball)
+			local spark = VfxKit.part(model, m.glow, Vector3.one * 0.32, CFrame.new(from), Enum.PartType.Ball, true)
 			spark.Transparency = 1
 			m.spark = spark
 		end
