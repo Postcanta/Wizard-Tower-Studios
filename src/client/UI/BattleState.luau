@@ -55,6 +55,7 @@ export type State = {
 	hoverCardId: string?, -- P8a: desktop: the card under the mouse (it grows to show its details: P8a2)
 	hoverRowId: string?, -- P8b: desktop: the panel row under the mouse (that fighter's details show)
 	holdRowId: string?, -- P8b: the panel row held down by touch
+	holdCardId: string?, -- P8f: the card held down by touch (shows its details)
 	submitted: boolean, -- request sent this round, waiting for the server
 	rematchRequested: boolean,
 	leaving: boolean, -- Leave sent: waiting for the server to close the battle for us
@@ -124,6 +125,7 @@ export type RowView = {
 
 export type CardView = {
 	cardId: string,
+	spellId: string, -- P8f: the card draws itself from the spell (SpellCard)
 	name: string,
 	description: string,
 	school: string,
@@ -135,6 +137,8 @@ export type CardView = {
 	-- one card, never once the battle is over.
 	zoomed: boolean,
 	face: SpellDetails.Face?, -- P8a2: what the card says, in short (nil for an unknown spell)
+	-- P8f: its full details are shown beside it: under the mouse (desktop) or held down (touch). Never selects it.
+	inspected: boolean,
 }
 
 export type View = {
@@ -147,6 +151,8 @@ export type View = {
 	enemies: { RowView },
 	cards: { CardView },
 	cardsLocked: boolean,
+	handLowered: boolean, -- P8f: spells are playing out: the hand sinks out of the battle's way until planning
+	initiative: boolean, -- P8f: the battle orders turns by initiative (card details say Fast / Slow)
 	passEnabled: boolean,
 	hint: string,
 	log: { string },
@@ -201,6 +207,7 @@ function BattleState.new(): State
 		hoverCardId = nil,
 		hoverRowId = nil,
 		holdRowId = nil,
+		holdCardId = nil,
 		submitted = false,
 		rematchRequested = false,
 		leaving = false,
@@ -1020,6 +1027,11 @@ function BattleState.hoverCard(state: State, cardId: string?)
 	state.hoverCardId = cardId
 end
 
+-- P8f: a card held down by touch (nil: let go). Details only: it does not pick the card.
+function BattleState.holdCard(state: State, cardId: string?)
+	state.holdCardId = cardId
+end
+
 -- P8b: the mouse is over a panel row (nil: over none), or a row is held down by touch. Details only.
 function BattleState.hoverRow(state: State, participantId: string?)
 	state.hoverRowId = participantId
@@ -1259,6 +1271,10 @@ function BattleState.view(state: State, now: number): View
 		enemies = {},
 		cards = {},
 		cardsLocked = not BattleState.canAct(state),
+		initiative = snapshot ~= nil and snapshot.initiative == true,
+		handLowered = snapshot ~= nil
+			and snapshot.phase ~= "Finished"
+			and (snapshot.phase ~= "Planning" or BattleState.isPlaying(state)),
 		passEnabled = BattleState.canAct(state),
 		hint = "",
 		log = table.clone(state.log),
@@ -1304,10 +1320,13 @@ function BattleState.view(state: State, now: number): View
 				end
 			end
 		end
+		local inspectId = if snapshot.phase ~= "Finished" then state.holdCardId or state.hoverCardId else nil
 		for _, card in hand.cards do
 			local spell = SpellConfig.get(card.spellId)
 			table.insert(view.cards, {
 				cardId = card.cardId,
+				spellId = card.spellId,
+				inspected = card.cardId == inspectId,
 				name = if spell then spell.displayName else card.spellId,
 				-- G42: in an initiative battle, cards say when they go off.
 				description = if spell

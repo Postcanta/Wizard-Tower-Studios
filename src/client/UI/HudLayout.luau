@@ -59,7 +59,7 @@ HudLayout.Rules = table.freeze({
 	CompactHeight = 500, -- below this screen height: phone layout
 	MinTextSize = 14,
 	InspectMaxWidth = 460, -- P8a
-	ZoomScale = 1.6, -- P8a2: a picked card grows this many times, keeping its shape...
+	ZoomScale = 1.6, -- P8a2: a picked card grows this many times, keeping its shape (P8f: phones: portrait)...
 	ZoomMinWidth = 200, -- ...to at least this wide (px at text 1: room for its words on phones' small cards)
 	MinHintWidth = 240, -- P8d: with bigger text the hint keeps this much room between the panels (ALL11 phone width)
 	InspectHeight = 190, -- P8a, P8b: title, header and up to eight 14 px lines (P8d: nine at the largest text size)
@@ -190,6 +190,12 @@ function HudLayout.compute(
 	local grow = math.max(rules.ZoomScale, rules.ZoomMinWidth * scale / cardW)
 	grow = math.min(grow, zoomLane.w / cardW, zoomLane.h / cardH)
 	local zoomWidth, zoomHeight = math.floor(cardW * grow), math.floor(cardH * grow)
+	if compact then
+		-- P8f: phones' small cards are square only for want of width; grown, a card takes the portrait shape of the
+		-- standard card (SpellCard) as tall as its width asks, within the lane.
+		zoomHeight = math.min(zoomLane.h, math.floor(zoomWidth / rules.CardAspect))
+		zoomWidth = math.floor(zoomHeight * rules.CardAspect)
+	end
 	local logPanel
 	if compact then
 		logPanel = inspect
