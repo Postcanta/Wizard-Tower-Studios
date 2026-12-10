@@ -66,6 +66,23 @@ longer. The setting is in the battle log (tap the top bar): Camera: Full, Minima
 - With Roblox's Reduced Motion on: no shake and no push-ins.
 - After the battle (won, lost, Leave, rematch), does your normal camera come back every time?
 
+## The spell cards (P8f)
+
+Every spell is now a card (docs/CARDS.md): name, cost badge, art (a school placeholder for now), target marks
+(diamonds = enemies, circles = your side), its effects as icon + number, team-ups along the bottom. Desktop: hover a
+card to grow it and see its details beside it. Touch: tap to pick (it grows); hold for its details (holding doesn't
+pick it).
+- At a glance, can you tell what each card does and what it targets? Any number or icon you misread?
+- Hover (desktop) / hold (touch): do the details show, and do they go away when you move off or let go?
+- Does a hold ever pick the card by accident, or a tap fail to pick it?
+- Cards you can't afford: grey cost badge with a red ring and dimmed. Clear enough?
+- While spells play out, the hand sinks; does it come back for planning every round?
+- Does the hand or a grown card ever cover a target you need, an enemy's plan marker or a health bar?
+- Phones: are the names, cost and the number on each card readable? Is the grown card readable?
+- Spellbook (Deck tab): cards with - / + under each, NEW and "Unlocks at Level N" tags, tap a card for its details.
+  Does adding, removing and Save deck still work as before?
+- Anything cut off, overlapping or hard to read on any card? Which spell?
+
 ## The guided first battle (P10c)
 
 A new player's first solo fight at the Battle Gate or the Sentinel Stone is the guided battle against the Training
