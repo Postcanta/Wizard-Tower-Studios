@@ -1011,7 +1011,7 @@ return function(T)
 		local spent = find(events, "StatusTick", "P1")
 		T.truthy(spent and spent.status == "Vitality" and spent.amount == 3, "all spent")
 		local hit = find(events, "Damage", "E1").amount
-		T.truthy(hit >= 224 and hit <= 256, `empowered hit {hit}`) -- 140-160, +60%
+		T.truthy(hit >= 256 and hit <= 288, `empowered hit {hit}`) -- 160-180, +60%
 		T.equal(p1.vitality, 0)
 		-- Another school's heal gives none.
 		p2.health = 100
@@ -1471,10 +1471,10 @@ return function(T)
 		T.equal(c.storm, 1, "round 1 (Offense): +1")
 		T.equal(CombatRules.stanceTaken(h.battle, c), 0)
 		pass(h, "P1")
-		-- Round 2: Guard. Takes 40% less, plans only shields, storm +2.
+		-- Round 2: Guard. Takes 30% less (P10b), plans only shields, storm +2.
 		T.equal(h.battle.round, 2)
 		T.equal(c.storm, 3)
-		T.equal(CombatRules.stanceTaken(h.battle, c), -40)
+		T.equal(CombatRules.stanceTaken(h.battle, c), -30)
 		for _, action in c.actions do
 			if action.kind == "Cast" then
 				local spellId
@@ -1488,7 +1488,7 @@ return function(T)
 		end
 		local guarded = false
 		for _, status in enemyRow(h).statuses do
-			guarded = guarded or (status.kind == "Guarded" and status.amount == 40)
+			guarded = guarded or (status.kind == "Guarded" and status.amount == 30)
 		end
 		T.truthy(guarded, "the HUD sees the guard")
 		-- Fill the storm: next round it empties into Stormbreak, winds up, and lands the round after on everyone.

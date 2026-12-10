@@ -298,7 +298,7 @@ local SENTINEL_BOSS: EnemyKind = table.freeze({
 local COLOSSUS: EnemyKind = table.freeze({
 	Id = "stormbound_colossus",
 	DisplayName = "Stormbound Colossus",
-	BaseHealth = 1250,
+	BaseHealth = 1150, -- P10b: was 1250 (fights ran into the round limit)
 	HealthPerExtraPlayer = 350,
 	HandSize = 4,
 	Deck = table.freeze({
@@ -311,7 +311,7 @@ local COLOSSUS: EnemyKind = table.freeze({
 	Power = 10, -- it attacks only every other round, so it hits harder
 	Model = "HollowSentinel", -- its own figure is an art item (AssetRegistry); the Sentinel's stands in
 	SchoolDamage = table.freeze({ Ember = -10, Glacier = 10, Tempest = 10 }), -- storm-soaked: fire gutters, frost and lightning bite
-	Stances = table.freeze({ guardPercent = 40 }),
+	Stances = table.freeze({ guardPercent = 30 }), -- P10b: was 40
 	Storm = table.freeze({
 		max = 6,
 		perRound = 1,

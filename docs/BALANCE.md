@@ -647,3 +647,146 @@ and Zephyr + Zephyr move -3 to +1. Rechecked over four other seeds (4000 battles
 +3-4 points at L1, Verdant + Zephyr +1. Boss rows are unchanged (the boss tool's pairs have no Zephyr).
 Thunderstorm rarely fires in the sims: Headwind is a level-3 card and the bot doesn't aim for reactions, so planned
 play will gain more. No pair passes the other schools' pair ranges, so nothing was retuned.
+
+## P10b: Combat alpha balance check
+
+The full matrix and both bosses re-run on the finished combat (five schools, every pair, every encounter). Two things
+stood out (400 battles a row, seed 1234):
+- **Verdant solo ran short on damage, and got weaker as it levelled**: only 7 of its 15 level-10 cards hit (its new
+  spells are heals and shields). Level 10: 78% against the Hollow Sentinel (level 1: 84%), 61% against Thornlings
+  (88%), 13% against the Sentinel boss. Not the sim's deck: Rebirth and Purify aren't in it at level 10.
+- **Stormbound Colossus fights ran into the 20-round limit**: 16-19 rounds, and at level 10 the limit ended 61% of
+  Verdant's fights, 30% of Zephyr's and 18% of Glacier's. Its Guard rounds (40% less damage) stretched them out.
+
+Tried: Nature's Touch 160-180 and 170-190 (level-10 results within a point or two of each other; pairs with Verdant
++0-6 points); for the Colossus, Guard 25% alone, 1050 health alone, and Guard 30% with 1150 health. The user chose:
+- **Nature's Touch 160-180 damage** (was 140-160).
+- **Colossus Guard 30%** (was 40%) **and 1150 health** (was 1250; +350 per extra player as before).
+
+Verdant solo at level 10 is now 89% against the Sentinel, 77% against Thornlings, 21% against the Sentinel boss.
+Level-1 Verdant against the plain Sentinel went 84% to 96%, the highest level-1 solo. Watch it in the playtest.
+
+After P10b, the matrix (1000 battles a row) and the bosses (400 battles):
+
+Seed 1234, 1000 battles per row. Win %, average rounds, damage to enemies per energy spent, party
+health left in won battles.
+
+### Level 1 (starter decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 72% | 9.0 | 62 | 16% |
+| Glacier | 65% | 9.5 | 68 | 18% |
+| Tempest | 68% | 7.5 | 73 | 20% |
+| Verdant | 96% | 10.8 | 52 | 39% |
+| Zephyr | 85% | 9.5 | 61 | 15% |
+| Ember + Ember | 83% | 6.8 | 61 | 37% |
+| Ember + Glacier | 88% | 5.4 | 70 | 47% |
+| Ember + Tempest | 90% | 5.3 | 70 | 41% |
+| Ember + Verdant | 92% | 6.6 | 54 | 54% |
+| Ember + Zephyr | 91% | 5.9 | 65 | 42% |
+| Glacier + Glacier | 88% | 6.0 | 69 | 41% |
+| Glacier + Tempest | 86% | 5.9 | 70 | 39% |
+| Glacier + Verdant | 93% | 6.6 | 58 | 55% |
+| Glacier + Zephyr | 84% | 6.8 | 64 | 39% |
+| Tempest + Tempest | 84% | 5.5 | 73 | 41% |
+| Tempest + Verdant | 91% | 6.0 | 62 | 50% |
+| Tempest + Zephyr | 80% | 6.5 | 65 | 40% |
+| Verdant + Verdant | 93% | 6.8 | 50 | 58% |
+| Verdant + Zephyr | 89% | 7.2 | 54 | 56% |
+| Zephyr + Zephyr | 87% | 6.2 | 64 | 38% |
+
+### Level 1 (starter decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 70% | 7.6 | 52 | 18% |
+| Glacier | 60% | 8.8 | 50 | 19% |
+| Tempest | 61% | 6.8 | 60 | 23% |
+| Verdant | 88% | 9.0 | 43 | 39% |
+| Zephyr | 79% | 8.1 | 56 | 17% |
+| Ember + Ember | 98% | 9.3 | 60 | 34% |
+| Ember + Glacier | 100% | 8.6 | 64 | 47% |
+| Ember + Tempest | 96% | 8.8 | 65 | 42% |
+| Ember + Verdant | 99% | 8.9 | 57 | 62% |
+| Ember + Zephyr | 89% | 10.0 | 62 | 32% |
+| Glacier + Glacier | 100% | 8.8 | 66 | 46% |
+| Glacier + Tempest | 88% | 10.3 | 61 | 35% |
+| Glacier + Verdant | 100% | 8.6 | 61 | 65% |
+| Glacier + Zephyr | 67% | 12.2 | 54 | 27% |
+| Tempest + Tempest | 83% | 9.8 | 63 | 33% |
+| Tempest + Verdant | 99% | 9.6 | 57 | 58% |
+| Tempest + Zephyr | 70% | 11.1 | 58 | 28% |
+| Verdant + Verdant | 100% | 8.8 | 57 | 70% |
+| Verdant + Zephyr | 92% | 11.5 | 49 | 55% |
+| Zephyr + Zephyr | 70% | 12.2 | 58 | 16% |
+
+### Level 10 (full school decks) vs Hollow Sentinel
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 81% | 10.3 | 54 | 24% |
+| Glacier | 88% | 11.5 | 47 | 21% |
+| Tempest | 86% | 6.6 | 76 | 25% |
+| Verdant | 89% | 13.4 | 40 | 45% |
+| Zephyr | 83% | 12.0 | 50 | 19% |
+| Ember + Ember | 92% | 7.1 | 52 | 43% |
+| Ember + Glacier | 97% | 5.8 | 57 | 57% |
+| Ember + Tempest | 98% | 4.9 | 69 | 50% |
+| Ember + Verdant | 91% | 7.6 | 45 | 53% |
+| Ember + Zephyr | 97% | 6.2 | 56 | 51% |
+| Glacier + Glacier | 97% | 6.4 | 51 | 55% |
+| Glacier + Tempest | 100% | 5.0 | 65 | 54% |
+| Glacier + Verdant | 95% | 7.0 | 46 | 60% |
+| Glacier + Zephyr | 96% | 6.9 | 50 | 52% |
+| Tempest + Tempest | 98% | 4.6 | 76 | 47% |
+| Tempest + Verdant | 90% | 6.0 | 58 | 46% |
+| Tempest + Zephyr | 96% | 5.5 | 63 | 49% |
+| Verdant + Verdant | 88% | 8.1 | 40 | 62% |
+| Verdant + Zephyr | 86% | 8.1 | 44 | 58% |
+| Zephyr + Zephyr | 93% | 7.0 | 51 | 45% |
+
+### Level 10 (full school decks) vs Thornlings
+
+| Party | Win | Rounds | Damage/energy | Health left |
+|---|---|---|---|---|
+| Ember | 95% | 6.5 | 63 | 32% |
+| Glacier | 88% | 8.0 | 49 | 28% |
+| Tempest | 93% | 5.1 | 81 | 32% |
+| Verdant | 77% | 10.3 | 34 | 48% |
+| Zephyr | 89% | 7.1 | 59 | 24% |
+| Ember + Ember | 100% | 5.6 | 96 | 57% |
+| Ember + Glacier | 100% | 6.0 | 86 | 63% |
+| Ember + Tempest | 100% | 4.6 | 116 | 62% |
+| Ember + Verdant | 99% | 7.8 | 65 | 61% |
+| Ember + Zephyr | 100% | 6.0 | 89 | 56% |
+| Glacier + Glacier | 100% | 7.2 | 70 | 57% |
+| Glacier + Tempest | 100% | 5.4 | 95 | 58% |
+| Glacier + Verdant | 99% | 9.0 | 56 | 63% |
+| Glacier + Zephyr | 99% | 7.3 | 73 | 54% |
+| Tempest + Tempest | 100% | 4.6 | 123 | 58% |
+| Tempest + Verdant | 99% | 7.0 | 76 | 56% |
+| Tempest + Zephyr | 99% | 5.7 | 99 | 53% |
+| Verdant + Verdant | 96% | 11.9 | 42 | 69% |
+| Verdant + Zephyr | 94% | 10.0 | 54 | 61% |
+| Zephyr + Zephyr | 98% | 7.1 | 80 | 48% |
+
+### Hollow Sentinel boss
+
+| Level | Ember | Glacier | Tempest | Verdant | Zephyr | Ember+Glacier | Tempest+Verdant | Glacier+Verdant |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 14% | 3% | 25% | 14% | 20% | 55% | 59% | 74% |
+| 5 | 26% | 31% | 50% | 16% | 18% | 83% | 62% | 74% |
+| 10 | 40% | 42% | 59% | 21% | 24% | 84% | 67% | 81% |
+
+### Stormbound Colossus
+
+| Level | Ember | Glacier | Tempest | Verdant | Zephyr | Ember+Glacier | Tempest+Verdant | Glacier+Verdant |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 79% | 89% | 86% | 100% | 69% | 88% | 94% | 94% |
+| 5 | 79% | 66% | 72% | 71% | 57% | 82% | 75% | 83% |
+| 10 | 82% | 65% | 73% | 69% | 65% | 85% | 81% | 80% |
+
+Still as before: neither boss scales with level, so level-1 parties beat the Colossus more often than level-10 ones
+(their decks hold fewer support cards, which the bots play whatever the stance); both bosses are meant for level 5+.
+The bots don't answer telegraphs or save burst for Vulnerable rounds, so real players should do better.

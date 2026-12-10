@@ -304,10 +304,10 @@ local SPELLS: { Spell } = {
 		id = "verdant_natures_touch",
 		school = "Verdant",
 		displayName = "Nature's Touch",
-		description = "Thorny vines lash an enemy for 140-160 damage. Vitality makes it hit harder.",
+		description = "Thorny vines lash an enemy for 160-180 damage. Vitality makes it hit harder.",
 		cost = 2,
 		targeting = "SingleEnemy",
-		effects = { { kind = "Damage", min = 140, max = 160 } },
+		effects = { { kind = "Damage", min = 160, max = 180 } }, -- P10b: was 140-160 (Verdant solo short on damage)
 		empower = 20,
 	},
 	{
