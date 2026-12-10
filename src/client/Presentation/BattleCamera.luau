@@ -45,6 +45,7 @@ export type Director = {
 	blendTime: number,
 	blendEase: "Out" | "InOut",
 	looks: { [string]: CameraFraming.Sphere }, -- live bounds of the shot's look, grown as it builds
+	runeOnly: { [string]: boolean }, -- looks whose bounds so far are only their rune's (replaced once the spell shows)
 	looksAt: number,
 	swing: { key: number, offset: number, checked: number }?, -- the way round an obstacle for this shot
 	nudge: Vec?, -- the overview's lean toward a target being picked
@@ -53,6 +54,7 @@ export type Director = {
 	school: string?,
 	lastNow: number,
 	gaveUp: string?, -- a battle the camera stopped filming after errors (the player keeps their own camera)
+	fellBack: string?, -- why the shot on now shows the overview instead (diagnostics: "crowded", "blocked by <part>")
 }
 
 -- What BattleClient knows each frame.
@@ -74,6 +76,9 @@ BattleCamera.Smoothing = 14 -- per second: how quickly a shot's pose catches up 
 BattleCamera.NudgeShare = 0.12 -- target picking: how far the overview's aim leans toward the target
 BattleCamera.LookSample = 0.08 -- seconds between reads of a look's bounds
 BattleCamera.MaxLookRadius = 30
+BattleCamera.EdgeClear = 3 -- studs inside the floor's edge a cinematic camera keeps
+BattleCamera.NearClear = 5 -- studs round the camera kept clear of solid parts (pillars, walls)
+BattleCamera.NearRays = 12 -- level rays that look for them
 BattleCamera.SwingSteps = table.freeze({ 0, 28, -28, 55, -55 }) -- degrees round an obstacle, nearest first
 BattleCamera.SwingRecheck = 0.3
 BattleCamera.MinClear = 4 -- studs: a camera closer than this to its subject after pulling in front of a wall gives up
@@ -99,6 +104,7 @@ function BattleCamera.new(): Director
 		blendEase = "InOut",
 		looks = {},
 		looksAt = 0,
+		runeOnly = {},
 		swing = nil,
 		nudge = nil,
 		nextKey = 1,
@@ -106,6 +112,7 @@ function BattleCamera.new(): Director
 		school = nil,
 		lastNow = 0,
 		gaveUp = nil,
+		fellBack = nil,
 	}
 end
 
@@ -181,6 +188,7 @@ local function sceneOf(view: ArenaView.ArenaView, shown: CombatTypes.BattleSnaps
 		forward = vec(forward),
 		stage = vec(stage),
 		floor = center.Position.Y,
+		reach = ArenaLayout.FloorRadius - BattleCamera.EdgeClear,
 	}
 	local figures: { [string]: CameraPlan.Figure } = {}
 	if shown then
@@ -225,17 +233,30 @@ end
 
 -- Live bounds of a signature look now playing (its holders are named look .. beat in the effects folder).
 local BEATS = { "Rune", "Projectile", "Strike", "Impact", "Status", "Heal", "Shield" }
-local function lookBounds(view: ArenaView.ArenaView, look: string, center: Vector3): (CameraFraming.Sphere?, Vector3?)
+local function lookBounds(
+	view: ArenaView.ArenaView,
+	look: string,
+	center: Vector3,
+	wide: boolean
+): (CameraFraming.Sphere?, Vector3?, boolean)
 	local folder = ArenaView.effectsFolder(view)
 	if not folder then
-		return nil, nil
+		return nil, nil, false
 	end
 	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
 	local found = false
 	local flight: Vector3? = nil
+	-- The rune frames only until the spell itself shows (a creature's summoning rune spans the arena), and never in a
+	-- wide shot (the caster shot showed it; a creature's spreads round its caster).
+	local later = wide
+	for _, beat in BEATS do
+		if beat ~= "Rune" and folder:FindFirstChild(look .. beat) then
+			later = true
+		end
+	end
 	for _, beat in BEATS do
 		local holder = folder:FindFirstChild(look .. beat)
-		if holder then
+		if holder and not (later and beat == "Rune") then
 			local blo, bhi = Vector3.one * math.huge, -Vector3.one * math.huge
 			for _, d in holder:GetDescendants() do
 				if d:IsA("BasePart") and d.Transparency < 0.9 and (d.Position - center).Magnitude < 70 then
@@ -253,11 +274,11 @@ local function lookBounds(view: ArenaView.ArenaView, look: string, center: Vecto
 		end
 	end
 	if not found then
-		return nil, flight
+		return nil, flight, false
 	end
 	local mid = (lo + hi) / 2
 	local radius = math.min((hi - lo).Magnitude / 2, BattleCamera.MaxLookRadius)
-	return { center = vec(mid), radius = radius }, flight
+	return { center = vec(mid), radius = radius }, flight, not later
 end
 
 -- Parts the camera looks past: the battle's own figures and effects, and anything see-through (the arena's invisible
@@ -292,6 +313,22 @@ local function occluded(view: ArenaView.ArenaView, from: Vector3, to: Vector3): 
 	return nil
 end
 
+-- Something solid right beside the camera (seen in Studio: a pillar at the floor's edge filled half a creature shot):
+-- short level rays round it, so the floor and a dais beside a low camera don't count (nor, as for any obstacle,
+-- see-through parts and the battle's own figures and effects). Rays, not part bounds: a ring's bounds (the floor's rim)
+-- cover the whole arena.
+local function crowded(view: ArenaView.ArenaView, eye: Vector3): BasePart?
+	for i = 1, BattleCamera.NearRays do
+		local turn = (i - 1) / BattleCamera.NearRays * 2 * math.pi
+		local reach = Vector3.new(math.cos(turn), 0, math.sin(turn)) * BattleCamera.NearClear
+		local hit = occluded(view, eye, eye + reach)
+		if hit and hit.Instance:IsA("BasePart") then
+			return hit.Instance :: BasePart
+		end
+	end
+	return nil
+end
+
 local function solve(
 	d: Director,
 	timedShot: Timed?,
@@ -312,9 +349,14 @@ local function solve(
 	-- pumps in and out as pieces come and go).
 	if shot.look and frame.now - d.looksAt >= BattleCamera.LookSample then
 		d.looksAt = frame.now
-		local sphere, flight = lookBounds(view, shot.look, v3(scene.axes.center))
+		local wide = shot.kind == "Manifest" or shot.kind == "Area" or shot.kind == "Reaction"
+		local sphere, flight, runeOnly = lookBounds(view, shot.look, v3(scene.axes.center), wide)
 		if sphere then
 			local old = d.looks[shot.look]
+			if d.runeOnly[shot.look] and not runeOnly then
+				old = nil -- the spell itself shows now: its own bounds, not the rune's
+			end
+			d.runeOnly[shot.look] = runeOnly
 			if old then
 				local both = { old, sphere }
 				local mid = CameraFraming.middle(both) :: Vec
@@ -335,8 +377,28 @@ local function solve(
 		return pose
 	end
 
-	-- Something solid between the subject and the camera: swing round it (on the stage side), else come in front of it,
-	-- else the overview.
+	-- Something solid between a subject and the camera: swing round it (on the stage side), else come in front of it,
+	-- else the overview. The rays start at the subjects, not the aim point: a low shot aims under the floor to put
+	-- its subjects in the middle of the battle view (seen in Studio: the floor itself counted as in the way).
+	local eyes: { Vector3 } = {}
+	for _, id in shot.subjects do
+		local f = scene.figures[id]
+		if f and #eyes < 4 then
+			table.insert(eyes, v3(f.aim))
+		end
+	end
+	if #eyes == 0 then
+		table.insert(eyes, v3(pose.lookAt))
+	end
+	local function blocked(eye: Vector3): (RaycastResult?, Vector3)
+		for _, from in eyes do
+			local hit = occluded(view, from, eye)
+			if hit then
+				return hit, from
+			end
+		end
+		return nil, eyes[1]
+	end
 	local swing = d.swing
 	if not swing or swing.key ~= timedShot.key then
 		swing = { key = timedShot.key, offset = 0, checked = -math.huge }
@@ -350,7 +412,7 @@ local function solve(
 			local tryPose = if offset == s.offset and offset == 0
 				then pose
 				else CameraPlan.pose(shot, scene, cine, progress, options)
-			if not occluded(view, v3(tryPose.lookAt), v3(tryPose.position)) then
+			if not blocked(v3(tryPose.position)) and not crowded(view, v3(tryPose.position)) then
 				s.offset = offset
 				return tryPose
 			end
@@ -359,17 +421,34 @@ local function solve(
 	end
 	options.yawOffset = s.offset
 	pose = if s.offset == 0 then pose else CameraPlan.pose(shot, scene, cine, progress, options)
-	local at, eye = v3(pose.lookAt), v3(pose.position)
-	local hit = occluded(view, at, eye)
+	local eye = v3(pose.position)
+	local beside = crowded(view, eye)
+	if beside then
+		-- Step in toward the subjects, past what stands beside the camera.
+		local toward = v3(pose.lookAt) - eye
+		local stepped = eye + toward.Unit * math.min(2 * BattleCamera.NearClear, toward.Magnitude / 2)
+		stepped = Vector3.new(stepped.X, math.max(stepped.Y, scene.axes.floor + CameraFraming.MinHeight), stepped.Z)
+		if crowded(view, stepped) then
+			d.fellBack = `crowded by {beside:GetFullName()}`
+			return planning
+		end
+		pose = table.clone(pose)
+		pose.position = vec(stepped)
+		eye = stepped
+	end
+	local hit, from = blocked(eye)
 	if hit then
-		local inFront = hit.Position + (at - eye).Unit * 0.8
-		if (inFront - at).Magnitude >= BattleCamera.MinClear then
+		local inFront = hit.Position + (from - eye).Unit * 0.8
+		inFront = Vector3.new(inFront.X, math.max(inFront.Y, scene.axes.floor + CameraFraming.MinHeight), inFront.Z)
+		if (inFront - from).Magnitude >= BattleCamera.MinClear and not blocked(inFront) then
 			pose = table.clone(pose)
 			pose.position = vec(inFront)
 		else
+			d.fellBack = `blocked by {hit.Instance:GetFullName()}`
 			return planning
 		end
 	end
+	d.fellBack = nil
 	return pose
 end
 
@@ -439,7 +518,8 @@ local function restore(d: Director)
 	local camera = Workspace.CurrentCamera
 	local saved = d.saved
 	if camera then
-		local char = Players.LocalPlayer.Character
+		local player = Players.LocalPlayer
+		local char = player and player.Character
 		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 		camera.CameraType = if saved and saved.cameraType ~= Enum.CameraType.Scriptable
 			then saved.cameraType
@@ -571,6 +651,7 @@ local function frameStep(d: Director, view: ArenaView.ArenaView, frame: Frame, c
 		d.blendEase = if active then CameraPlan.motionOf(active.shot.school).ease else "InOut"
 		d.key = key
 		d.looks = {}
+		d.runeOnly = {}
 		d.school = if active then active.shot.school else nil
 	end
 	local target = solve(d, active, scene, frame, camera, view, planning)

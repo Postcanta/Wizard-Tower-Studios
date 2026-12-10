@@ -326,10 +326,14 @@ return function(T)
 					local feetX, feetY = CameraFraming.project(pose, f.ground, w, h)
 					local top = CameraFraming.add(f.ground, vec(0, if f.team == "Players" then 5 else 9, 0))
 					local headX, headY = CameraFraming.project(pose, top, w, h)
-					T.truthy(
-						feetY ~= nil and (feetY :: number) < layout.hand.y - 6,
-						`{w}x{h}: {id}'s feet above the cards`
-					)
+					local floorLine = if layout.compact then layout.hand.y - 6 else layout.hint.y
+					T.truthy(feetY ~= nil and (feetY :: number) < floorLine, `{w}x{h}: {id}'s feet above the hint`)
+					if f.team == "Players" then
+						-- The near edge of the dais too (seen in Studio: it sat on the hint line).
+						local edge = CameraFraming.add(f.ground, vec(0, 0, -ArenaBlueprint.DaisRadius))
+						local _, edgeY = CameraFraming.project(pose, edge, w, h)
+						T.truthy(edgeY ~= nil and (edgeY :: number) < floorLine, `{w}x{h}: {id}'s dais above the hint`)
+					end
 					T.truthy(
 						headY ~= nil and (headY :: number) > layout.topBar.y + layout.topBar.h + 0.08 * h,
 						`{w}x{h}: {id}'s head under the top bar and log`
@@ -514,6 +518,96 @@ return function(T)
 			end
 		end
 	)
+
+	T.test("P8e: cinematic shots stay over the arena floor and widen the lens instead (seen in Studio)", function()
+		local sc = scene()
+		sc.axes = table.clone(AXES)
+		sc.axes.reach = ArenaLayout.FloorRadius - 3
+		local reach = sc.axes.reach :: number
+		-- A creature as wide as the Inferno Wyrm's (about 24 studs across) rising over the enemy row.
+		sc.looks = { Wyrm = { center = vec(2, 14, 14), radius = 12 } }
+		local held = 0
+		for _, screen in SCREENS do
+			local w, h = screen[1], screen[2]
+			local view = viewport(w, h, false)
+			local planning = CameraPlan.planningPose(sc, viewport(w, h, true))
+			for _, case in
+				{
+					{ "Manifest", "P1", { "E1" } },
+					{ "Manifest", "E1", { "P1", "P2" } },
+					{ "Area", "P2", { "E1", "E2", "E3" } },
+				}
+			do
+				local s: CameraPlan.Shot = {
+					kind = case[1] :: any,
+					at = 0,
+					duration = 1,
+					anchor = { case[2] },
+					subjects = case[3],
+					look = "Wyrm",
+					cut = false,
+				}
+				for _, progress in { 0, 1 } do
+					local pose =
+						CameraPlan.pose(s, sc, view, progress, { mode = "Full", reduce = false, planning = planning })
+					local label = `{w}x{h} {case[1]} from {case[2]} at {progress}`
+					local out =
+						CameraFraming.length(CameraFraming.flat(CameraFraming.sub(pose.position, sc.axes.center)))
+					T.truthy(out <= reach + 0.01, `{label}: the camera stays over the floor ({out})`)
+					T.truthy(pose.fov <= CameraFraming.MaxFov + 1e-6, `{label}: lens at most MaxFov`)
+					if pose.fov > CameraPlan.Angles[case[1]].fov + 0.5 then
+						held += 1
+					end
+					for _, id in s.subjects do
+						local x, y = CameraFraming.project(pose, sc.figures[id].aim, w, h)
+						T.truthy(inside(x, y, view.safe, 0.02 * h), `{label}: {id} on screen`)
+					end
+				end
+			end
+		end
+		T.truthy(held > 0, "the reach held some low shots in")
+	end)
+
+	T.test("P8e: close shots keep other fighters out of the foreground (seen in Studio)", function()
+		local sc = scene()
+		local clear, total = 0, 0
+		for _, screen in SCREENS do
+			local w, h = screen[1], screen[2]
+			local view = viewport(w, h, false)
+			local planning = CameraPlan.planningPose(sc, viewport(w, h, true))
+			for _, case in
+				{
+					{ "Caster", "P1", "E1" },
+					{ "Caster", "P2", "E2" },
+					{ "Caster", "E1", "P1" },
+					{ "Shield", "P1", nil },
+					{ "Heal", "P2", nil },
+					{ "Impact", "E2", "P1" },
+				}
+			do
+				local s: CameraPlan.Shot = {
+					kind = case[1] :: any,
+					at = 0,
+					duration = 1,
+					anchor = { case[2] },
+					subjects = { case[2] },
+					toward = if case[3] then { case[3] } else nil,
+					cut = false,
+				}
+				local pose = CameraPlan.pose(s, sc, view, 0.5, { mode = "Full", reduce = true, planning = planning })
+				-- Short screens (phones) frame wider: P2 stays at the edge of P1's caster shot there, since clearing it
+				-- would cross the action line (a known limit, docs/CAMERA.md).
+				local excused = h < 600 and case[1] == "Caster" and case[2] == "P1"
+				if not excused then
+					total += 1
+					if not CameraPlan.cluttered(pose, sc, s, view) then
+						clear += 1
+					end
+				end
+			end
+		end
+		T.equal(clear, total, "clear foregrounds")
+	end)
 
 	T.test(
 		"P8e: screen direction holds in every shot: players act toward the left, enemies toward the right",

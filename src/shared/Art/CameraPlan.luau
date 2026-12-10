@@ -11,6 +11,7 @@
 local CameraFraming = require("./CameraFraming")
 local CombatTypes = require("../CombatTypes")
 local EffectPlan = require("./EffectPlan")
+local ArenaBlueprint = require("./ArenaBlueprint")
 local BattleRules = require("../Spells/BattleRules")
 local SpellConfig = require("../Spells/SpellConfig")
 
@@ -76,6 +77,21 @@ CameraPlan.ReturnSeconds = 0.6 -- the blend back to the planning view after a ro
 CameraPlan.EntrySeconds = 1.8 -- the opening establishing shot (the round's timer runs; cards can be picked meanwhile)
 CameraPlan.MomentSeconds = 1.1 -- a boss stance or vulnerable shot at the start of planning
 CameraPlan.MinimalPull = 0.3 -- Minimal: how far toward a shot's framing the planning view leans
+CameraPlan.RoomYaws = { 90, 60, 35, 15 } -- angles a wide shot tries when its own has no room on the arena floor
+-- Close shots kept clear of other fighters in the foreground, and the turns (degrees) they try, in order.
+CameraPlan.Uncluttered = table.freeze({
+	Caster = true,
+	Impact = true,
+	Shield = true,
+	Heal = true,
+	Status = true,
+	Reaction = true,
+	Boss = true,
+})
+CameraPlan.ClearTurns = { 0, 18, -18, 36, -36 }
+-- A creature shot's framing before the creature shows (and the least it frames as it grows): a sphere this far over
+-- its targets, and the most it frames of a towering one (the rest rises out of the top of the frame).
+CameraPlan.Creature = table.freeze({ lift = 9, radius = 8, maxRadius = 13 })
 
 -- How each kind of shot looks at what it frames (CameraFraming.Angle). Yaw is round from the anchor's facing toward
 -- the stage side: 0 in front, 90 from the side, 180 behind.
@@ -90,9 +106,9 @@ CameraPlan.Angles = table.freeze({
 	-- In front of the target toward the attacker: the hit coming in and the target taking it.
 	Impact = table.freeze({ yaw = 34, pitch = 8, fov = 44, margin = 0.22, minDistance = 8, maxDistance = 30 }),
 	-- Low and wide from the attacker's side: the whole manifestation over its targets.
-	Manifest = table.freeze({ yaw = 118, pitch = -10, fov = 62, margin = 0.06, minDistance = 14, maxDistance = 80 }),
+	Manifest = table.freeze({ yaw = 118, pitch = -10, fov = 62, margin = 0.06, minDistance = 14, maxDistance = 50 }),
 	-- High and wide on every target at once.
-	Area = table.freeze({ yaw = 40, pitch = 20, fov = 56, margin = 0.1, minDistance = 14, maxDistance = 80 }),
+	Area = table.freeze({ yaw = 40, pitch = 20, fov = 56, margin = 0.1, minDistance = 14, maxDistance = 60 }),
 	Shield = table.freeze({ yaw = 30, pitch = 10, fov = 44, margin = 0.22, minDistance = 8, maxDistance = 40 }),
 	Heal = table.freeze({ yaw = 36, pitch = 16, fov = 46, margin = 0.2, minDistance = 8, maxDistance = 40 }),
 	Status = table.freeze({ yaw = 30, pitch = 14, fov = 48, margin = 0.16, minDistance = 9, maxDistance = 60 }),
@@ -436,12 +452,14 @@ local function spellShots(segment: Segment, events: { PresentationEvent }): { Sh
 
 	if archetype == "Summon" or archetype == "Area" or archetype == "BossAttack" then
 		-- The manifestation, low and wide (a creature) or high and wide (a storm over the row), then the hits together.
+		-- It frames what manifests over its targets; the caster was the shot before (seen in Studio: with the caster
+		-- too, a creature shot backed out of the arena). A caster shot folded into it brings the caster back in.
 		local manifestKind: ShotKind = if archetype == "Area" and not profile.creature then "Area" else "Manifest"
 		table.insert(
 			list,
 			makeShot(manifestKind, split, land, {
 				anchor = targets,
-				subjects = everyone,
+				subjects = targets,
 				toward = { caster },
 				look = look,
 				school = school,
@@ -496,10 +514,9 @@ local function spellShots(segment: Segment, events: { PresentationEvent }): { Sh
 			list[1].duration = finish - cast -- one shot: the caster and their own ward
 			list[1].kind = kind
 		else
-			table.insert(
-				list,
-				makeShot(kind, release, finish, { anchor = targets, toward = { caster }, school = school })
-			)
+			-- Facing out from whoever it protects, not along the row toward the caster (seen in Studio: the shot looked
+			-- along the players' row, past the caster's shoulder).
+			table.insert(list, makeShot(kind, release, finish, { anchor = targets, school = school }))
 		end
 	end
 
@@ -580,12 +597,13 @@ function CameraPlan.plan(events: { PresentationEvent }, cues: { Cue }, finish: n
 				table.insert(shots, s)
 			end
 		elseif segment.kind == "Charge" and segment.casterId then
-			-- An enemy winds up a charged attack: a low push-in on it as the power gathers.
+			-- An enemy winds up a charged attack: a low push-in on it as the power gathers, facing its target (seen in
+			-- Studio: framing the target too put the camera low behind the players, the boss small between them).
 			table.insert(
 				shots,
 				makeShot("Boss", segment.start, segment.finish, {
 					anchor = { segment.casterId },
-					subjects = ids({ segment.casterId, segment.targetId }),
+					toward = if segment.targetId then { segment.targetId } else nil,
 					moment = "Charge",
 				})
 			)
@@ -644,9 +662,10 @@ function CameraPlan.figure(team: string, ground: CameraFraming.Vec, scale: numbe
 	return { center = CameraFraming.add(ground, CameraFraming.vec(0, f.lift * k, 0)), radius = f.radius * k }
 end
 
--- A caster's upper body, wand hand and the rune over their head (RuneCasting.Lift above the aim point).
+-- A caster's upper body, wand hand and the rune over their head (RuneCasting.Lift above the aim point): a medium
+-- shot (seen in Studio: a full-figure one took in the other player beside them).
 function CameraPlan.casterSphere(aim: CameraFraming.Vec): CameraFraming.Sphere
-	return { center = CameraFraming.add(aim, CameraFraming.vec(0, 1.6, 0)), radius = 2.7 }
+	return { center = CameraFraming.add(aim, CameraFraming.vec(0, 1.9, 0)), radius = 2.2 }
 end
 
 -- Scenes (P8e): what a pose is solved from, read off the arena by BattleCamera (tests build them from ArenaLayout).
@@ -691,32 +710,77 @@ local function across(scene: Scene, anchor: { string }): CameraFraming.Vec
 	return if f and f.team == "Enemies" then CameraFraming.mul(forward, -1) else forward
 end
 
--- The planning view's safe area: under the top bar and log line, above the cards (HudLayout rects, in pixels).
+-- Whether a fighter the shot isn't about stands in the foreground of `pose`: nearer than its nearest subject and in
+-- the frame.
+function CameraPlan.cluttered(pose: CameraFraming.Pose, scene: Scene, shot: Shot, view: CameraFraming.Viewport): boolean
+	local look = CameraFraming.unit(CameraFraming.sub(pose.lookAt, pose.position))
+	local about: { [string]: boolean } = {}
+	local nearest = math.huge
+	for _, list in { shot.subjects, shot.anchor } do
+		for _, id in list do
+			local f = scene.figures[id]
+			if f and not about[id] then
+				about[id] = true
+				local s = CameraPlan.sphereOf(f)
+				nearest =
+					math.min(nearest, CameraFraming.dot(CameraFraming.sub(s.center, pose.position), look) - s.radius)
+			end
+		end
+	end
+	local tanV = math.tan(math.rad(pose.fov / 2))
+	for id, f in scene.figures do
+		if not about[id] then
+			local s = CameraPlan.sphereOf(f)
+			local depth = CameraFraming.dot(CameraFraming.sub(s.center, pose.position), look)
+			if depth > 0.5 and depth < nearest then
+				local x, y = CameraFraming.project(pose, s.center, view.width, view.height)
+				if x and y then
+					local r = s.radius / (depth * tanV) * view.height / 2
+					if x + r > 0 and x - r < view.width and y + r > 0 and y - r < view.height then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- The planning view's safe area: under the top bar and log line, above the hint line over the cards (HudLayout
+-- rects, in pixels; seen in Studio: down to the cards, the players' daises sat on the hint). Phones keep down to the
+-- cards: their battle view is short, and the hint line is narrow there.
 function CameraPlan.planningSafe(
 	layout: {
 		topBar: CameraFraming.Rect,
 		battleView: CameraFraming.Rect,
 		hand: CameraFraming.Rect,
+		hint: CameraFraming.Rect?,
+		compact: boolean?,
 	},
 	height: number
 ): CameraFraming.Rect
 	local top = layout.topBar.y + layout.topBar.h + 0.09 * height
-	local bottom = layout.hand.y - 8
+	local bottom = if layout.hint and not layout.compact then layout.hint.y - 4 else layout.hand.y - 8
 	return { x = layout.battleView.x, y = top, w = layout.battleView.w, h = math.max(bottom - top, 20) }
 end
 
 -- The tactical overview: every dais, behind the players and a little to the stage side.
 function CameraPlan.planningPose(scene: Scene, view: CameraFraming.Viewport): CameraFraming.Pose
 	local spheres = {}
+	local back = CameraFraming.mul(scene.axes.forward, -1)
 	for _, slot in scene.slots do
 		table.insert(spheres, CameraPlan.sphereOf(slot))
+		if slot.team == "Players" then
+			-- The near edge of the players' daises (the camera stands behind them), so the dais shows whole.
+			local edge = CameraFraming.add(slot.ground, CameraFraming.mul(back, ArenaBlueprint.DaisRadius))
+			table.insert(spheres, { center = edge, radius = 0.4 })
+		end
 	end
 	if #spheres == 0 then
 		for _, f in scene.figures do
 			table.insert(spheres, CameraPlan.sphereOf(f))
 		end
 	end
-	local back = CameraFraming.mul(scene.axes.forward, -1)
 	return CameraFraming.shot(scene.axes, back, CameraPlan.Angles.Planning, spheres, view)
 end
 
@@ -752,7 +816,32 @@ function CameraPlan.pose(
 		return o.planning
 	end
 	local look = shot.look and scene.looks and scene.looks[shot.look]
-	if look and (shot.kind == "Manifest" or shot.kind == "Area" or shot.kind == "Reaction") then
+	if look and not (shot.kind == "Manifest" or shot.kind == "Area" or shot.kind == "Reaction") then
+		look = nil
+	end
+	-- What picks a wide shot's angle (below): its subjects, and for a creature the largest it is framed at, so the
+	-- choice holds while the creature shows and grows (seen in Studio: it swung mid-shot).
+	local judged = table.clone(spheres)
+	if shot.kind == "Manifest" then
+		-- Framed for a creature from the start (before it shows, and as it grows), so the shot doesn't pump.
+		local base = CameraFraming.middle(spheresOf(scene, shot.anchor)) or scene.axes.center
+		local nominal = {
+			center = CameraFraming.add(base, CameraFraming.vec(0, CameraPlan.Creature.lift, 0)),
+			radius = CameraPlan.Creature.radius,
+		}
+		table.insert(judged, { center = nominal.center, radius = CameraPlan.Creature.maxRadius })
+		if look then
+			local mid = CameraFraming.middle({ nominal, look }) :: CameraFraming.Vec
+			local r = math.max(
+				CameraFraming.distance(nominal.center, mid) + nominal.radius,
+				CameraFraming.distance(look.center, mid) + look.radius
+			)
+			look = { center = mid, radius = math.min(r, CameraPlan.Creature.maxRadius) }
+		else
+			look = nominal
+		end
+	end
+	if look then
 		table.insert(spheres, look)
 	end
 	local anchorMid = CameraFraming.middle(spheresOf(scene, shot.anchor, caster)) or scene.axes.center
@@ -765,10 +854,48 @@ function CameraPlan.pose(
 	end
 	local p = eased(progress, motion.ease)
 	local drift = if o.reduce then 0 else motion.drift
+	local shotView = view
+	if (shot.kind == "Manifest" or shot.kind == "Area") and look then
+		-- A creature or a storm may rise behind the top bar (the HUD stays over it): the safe area runs to the top.
+		local s = view.safe
+		shotView = { width = view.width, height = view.height, safe = { x = s.x, y = 0, w = s.w, h = s.y + s.h } }
+	end
 	local tuned = table.clone(angle)
 	-- `yawOffset`: BattleCamera swings round a wall or tree in the way (staying on the stage side).
-	tuned.yaw = math.clamp(angle.yaw + drift * (p - 0.5) + (o.yawOffset or 0), 5, 175)
-	local pose = CameraFraming.shot(scene.axes, facing, tuned, spheres, view)
+	local function framed(yaw: number, sway: number, by: { CameraFraming.Sphere }?): CameraFraming.Pose
+		tuned.yaw = math.clamp(yaw + sway + (o.yawOffset or 0), 5, 175)
+		return CameraFraming.shot(scene.axes, facing, tuned, by or spheres, shotView)
+	end
+	-- A wide shot with no room on the floor at its own angle takes the stage-side angle that needs the least lens
+	-- (judged without the drift, so it holds for the whole shot), rather than framing tighter.
+	local yaw = angle.yaw
+	local held = shot.kind ~= "Planning" and shot.kind ~= "Entry"
+	if (shot.kind == "Manifest" or shot.kind == "Area") and scene.axes.reach then
+		local _, tight, need = CameraFraming.keepIn(framed(yaw, 0, judged), scene.axes)
+		if tight then
+			for _, other in CameraPlan.RoomYaws do
+				local _, tighter, needed = CameraFraming.keepIn(framed(other, 0, judged), scene.axes)
+				if needed < need then
+					yaw, need = other, needed
+				end
+				if not tighter then
+					break
+				end
+			end
+		end
+	end
+	-- A fighter the shot isn't about standing in the foreground (seen in Studio: the other player's shoulder filled a
+	-- side of a caster shot): turn a little until the view is clear, judged without the drift.
+	if CameraPlan.Uncluttered[shot.kind] then
+		local base = yaw
+		for _, turn in CameraPlan.ClearTurns do
+			if not CameraPlan.cluttered(framed(base + turn, 0), scene, shot, shotView) then
+				yaw = base + turn
+				break
+			end
+		end
+	end
+	local pose = framed(yaw, drift * (p - 0.5))
 	-- Ember pushes in, others barely: start further out and close in over the shot.
 	local push = if o.reduce or shot.kind == "Victory" or shot.kind == "Defeat" then 0 else motion.push
 	if push > 0 then
@@ -782,6 +909,9 @@ function CameraPlan.pose(
 	end
 	if pose.position.y < scene.axes.floor + CameraFraming.MinHeight then
 		pose.position.y = scene.axes.floor + CameraFraming.MinHeight
+	end
+	if held then
+		pose = CameraFraming.keepIn(pose, scene.axes) -- after the school's motion, which can swing it back out
 	end
 	if o.mode == "Minimal" then
 		-- Stable framing: the overview leans a little toward the caster or target; wide shots stay on the overview.

@@ -12,7 +12,9 @@ export type Sphere = { center: Vec, radius: number }
 export type Rect = { x: number, y: number, w: number, h: number }
 -- `safe`: the part of the screen subjects may use (the HUD's open battle view), in pixels.
 export type Viewport = { width: number, height: number, safe: Rect }
-export type Axes = { center: Vec, forward: Vec, stage: Vec, floor: number }
+-- `reach`: how far from the centre (across the floor) a cinematic camera may stand: past it are the grass, hills and
+-- buildings round the arena (seen in Studio: a creature shot backed 70 studs out into the grass).
+export type Axes = { center: Vec, forward: Vec, stage: Vec, floor: number, reach: number? }
 export type Pose = { position: Vec, lookAt: Vec, fov: number, roll: number }
 
 -- How a shot looks at its subjects. `yaw`: degrees round from `facing` toward the stage side (0 = in front of the
@@ -30,6 +32,7 @@ export type Angle = {
 local CameraFraming = {}
 
 CameraFraming.MinHeight = 1.2 -- studs above the floor the camera always keeps
+CameraFraming.MaxFov = 80 -- the widest lens a camera held in by the reach may use
 CameraFraming.Up = table.freeze({ x = 0, y = 1, z = 0 })
 
 local function v(x: number, y: number, z: number): Vec
@@ -195,6 +198,41 @@ function CameraFraming.fit(look: Vec, spheres: { Sphere }, view: Viewport, angle
 	-- Aim so the middle lands on the safe area's centre rather than the screen's.
 	local lookAt = sub(mid, add(mul(right, cx * distance * tanH), mul(up, cy * distance * tanV)))
 	return { position = position, lookAt = lookAt, fov = angle.fov, roll = 0 }
+end
+
+-- A camera past the axes' reach comes in along its line of sight to the edge and widens its lens so what it frames
+-- stays about the same size (distance × tan(fov/2) kept), up to MaxFov; past that it frames tighter (the second
+-- result says so; the third is the lens it would have needed). Without a reach, or inside it, the pose comes back.
+function CameraFraming.keepIn(pose: Pose, axes: Axes): (Pose, boolean, number)
+	local reach = axes.reach
+	if not reach then
+		return pose, false, pose.fov
+	end
+	local m = flat(sub(pose.position, axes.center))
+	if length(m) <= reach then
+		return pose, false, pose.fov
+	end
+	local ray = sub(pose.lookAt, pose.position)
+	local span = length(ray)
+	local f = if span > 1e-3 then flat(mul(ray, 1 / span)) else v(0, 0, 0)
+	local a, b, c = dot(f, f), 2 * dot(m, f), dot(m, m) - reach * reach
+	local disc = b * b - 4 * a * c
+	local step = if a > 1e-6 and disc >= 0 then (-b - math.sqrt(disc)) / (2 * a) else -1
+	if step <= 0 or step >= span - 1 then
+		-- Looking away from the floor (or the edge is past the aim): come in onto the edge over the floor's centre.
+		local p = mul(unit(m), reach)
+		local at = add(axes.center, p)
+		return { position = v(at.x, pose.position.y, at.z), lookAt = pose.lookAt, fov = pose.fov, roll = pose.roll },
+			true,
+			math.huge
+	end
+	local need = 2 * math.deg(math.atan(math.tan(math.rad(pose.fov / 2)) * span / (span - step)))
+	local position = add(pose.position, mul(ray, step / span))
+	if position.y < axes.floor + CameraFraming.MinHeight then
+		position = v(position.x, axes.floor + CameraFraming.MinHeight, position.z)
+	end
+	local fov = math.min(need, CameraFraming.MaxFov)
+	return { position = position, lookAt = pose.lookAt, fov = fov, roll = pose.roll }, need > CameraFraming.MaxFov, need
 end
 
 -- A shot's pose: the anchor's `facing` turned by the angle's yaw gives the side the camera stands on; it looks back

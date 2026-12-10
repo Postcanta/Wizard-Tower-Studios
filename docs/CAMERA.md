@@ -21,25 +21,34 @@ it on the screen), `src/shared/Progression/CameraSetting.luau` (the saved settin
 - **One side of the action.** Every cinematic camera stays on one side of the action line (the "stage" side), so
   players always act toward the left of the screen and enemies toward the right, whatever the cut. Tests check this
   for casters, attacks and hits from both teams.
-- **Out of the way.** For a cinematic shot, a ray from the subject to the camera looks for anything solid in between.
-  It ignores see-through parts, the battle's own figures and effects. If it finds something, the camera swings
-  round it on the stage side (28° then 55°, either way); else it comes in front of it, else it uses the overview.
-  Poses never go below the floor (1.2 studs above) and keep out of every figure (tested).
+- **Out of the way.** For a cinematic shot, rays from each subject to the camera look for anything solid in between,
+  and 12 short level rays round the camera look for anything within 5 studs (a pillar beside it). They ignore
+  see-through parts and the battle's own figures and effects. If either finds something, the camera swings round it
+  on the stage side (28° then 55°, either way); else it steps in front of it, else it uses the overview
+  (`fellBack` on the director says why). Poses never go below the floor (1.2 studs above) and keep out of every
+  figure (tested).
+- **Over the floor.** Every cinematic camera stays over the arena floor (its radius less 3 studs): past it are
+  grass, hills and buildings. A camera that would stand further out comes in along its line of sight and widens its
+  lens to keep the framing, up to 80°; past that it frames tighter. A creature or area shot with no room at its own
+  angle takes the stage-side angle that needs the least lens (90°, 60°, 35°, 15°), judged at the creature's full
+  size so it holds for the whole shot.
+- **Nothing in the foreground.** Close shots (caster, impact, shield, heal, status, reaction, boss) turn up to 36°
+  when another fighter would stand between the camera and its subject in frame.
 
 ## Shots
 | Shot | Framing |
 |---|---|
 | Entry | High establishing shot of the whole arena, blending out of the exploration view (1.8 s; a boss fight ends it on a low reveal of the boss). Picking a card ends it. |
-| Planning | The tactical overview: behind the players, 14° to the stage side, every dais above the cards and below the top bar. It holds still; while a card is picked, the aim leans 12% toward the target under the pointer (or the valid targets). |
-| Caster | Front three-quarter of the caster: upper body, wand hand and rune. Enemies' and allies' casts get it too. |
+| Planning | The tactical overview: behind the players, 14° to the stage side, every dais (the players' whole dais) above the hint line and cards and below the top bar (on phones, above the cards). It holds still; while a card is picked, the aim leans 12% toward the target under the pointer (or the valid targets). |
+| Caster | Medium front three-quarter of the caster: upper body, wand hand and the rune over their head. Enemies' and allies' casts get it too. |
 | Attack | Behind the caster's stage shoulder with the target across the arena. Tracking spells follow the spell in. |
 | Impact | In front of the target toward the attacker: the hit coming in and landing. |
-| Manifest | Low and wide from the attacker's side, framing the creature's live bounds over its targets. |
-| Area | High and wide on every target at once (no cut per target). |
-| Shield / Heal | The protected or healed fighters and the ward or bloom forming round them. |
+| Manifest | Low and wide, framing the creature over its targets (not the caster, who had the shot before): a nominal creature 9 studs over them from the start, grown to the live bounds as it shows (at most 13 studs round; a towering one rises out of the top of the frame). The summoning rune doesn't count. The creature may rise behind the top bar. |
+| Area | High and wide on every target at once (no cut per target); a storm may rise behind the top bar. |
+| Shield / Heal | The protected or healed fighters from the front and the ward or bloom forming round them. |
 | Status | Burns, regrowth and lost turns in one shot on everyone they touch. |
 | Reaction | A team-up: the target and the player whose spell set it off, then the hit it brings. |
-| Boss | Low angle on the boss: a charge winding up, a broken charge collapsing, a phase or summon, a charged attack's release, a stance change or a vulnerable opening at the start of planning (1.1 s, ended by picking a card). |
+| Boss | Low angle on the boss alone: a charge winding up (facing its target), a broken charge collapsing, a phase or summon, a charged attack's release, a stance change or a vulnerable opening at the start of planning (1.1 s, ended by picking a card). |
 | Victory / Defeat | The players from low (won) or from high above (lost), held until the battle closes. |
 
 ## Spell profiles
@@ -92,3 +101,21 @@ round. Blend: seconds into a shot when it doesn't cut.
 The looks' `VfxKit.shake` calls now record a shake that the director adds on top of each pose. Previously the shake
 pinned the camera where it was. The director scales it by the setting, the shot's school, and how far the camera
 stands, since strengths were authored for the 50-stud overview. It never rolls the horizon.
+
+## Checked in Studio (Edit mode)
+A test copy of the modules played made-up rounds on the arena's real daises with stand-in figures, the real effects
+and the real director, frozen at chosen moments (scratch harness, not shipped). Seen and fixed there: the players'
+daises sat on the hint line; creature shots backed 70 studs out into the grass, then framed the caster's summoning
+rune, then swung mid-shot as the creature grew; a pillar filled half a shot; the obstacle ray started under the floor
+and pulled the camera underground; the other player's shoulder filled caster and shield shots; boss wind-ups framed
+from behind the players; the floor's rim counted as beside every camera. The prototypes (Cinder Bolt, Crystal
+Barrier, Bloom, Wind Blade, Inferno Wyrm, Thunder Drake, the Hollow Sentinel's charge, phase and slam, the Colossus's
+stance and opening, and an enemy's Cinder Bolt) then played with no fallbacks or errors, never under the floor, at 79°
+of lens or less. That a camera stays over the floor is checked by the tests (the Studio log includes the blends out of
+the overview).
+
+Known limits:
+- Phones: P1's caster shot still shows P2 at the edge of the frame (the short battle view frames wider; clearing it
+  would cross the action line).
+- The phone screens were checked by the tests' geometry, not on a device. The Studio viewport is desktop-sized.
+- The Stormbound Colossus uses the Hollow Sentinel's figure in the place, so its shots were judged on that figure.
