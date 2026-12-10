@@ -9,8 +9,10 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local ArenaView = require("./Presentation/ArenaView")
+local BattleCamera = require("./Presentation/BattleCamera")
 local BattleHud = require("./UI/BattleHud")
 local BattleState = require("./UI/BattleState")
+local CameraSetting = require("@game/ReplicatedStorage/Shared/Progression/CameraSetting")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local GuideHud = require("./UI/GuideHud")
 local GuideTips = require("./UI/GuideTips")
@@ -32,6 +34,8 @@ end
 
 local state = BattleState.new()
 local arena = ArenaView.new() -- 3D side of the battle (A10)
+local battleCamera = BattleCamera.new() -- P8e: the battle camera director
+local progressRequest = remote(ProgressTypes.Remotes.Request)
 local function send(message: CombatTypes.ClientRequest?)
 	if message then
 		request:FireServer(message)
@@ -47,6 +51,11 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	end,
 	onLog = function() -- P8c
 		BattleState.toggleLog(state)
+	end,
+	onCamera = function() -- P8e: step the setting now; the server saves it
+		local mode = CameraSetting.next(battleCamera.mode)
+		BattleCamera.setMode(battleCamera, mode)
+		progressRequest:FireServer({ kind = "SetCamera", mode = mode })
 	end,
 	onHoverRow = function(participantId) -- P8b
 		BattleState.hoverRow(state, participantId)
@@ -83,6 +92,7 @@ remote(CombatTypes.Remotes.Presentation).OnClientEvent:Connect(function(batch)
 	state.reduceMotion = reduce
 	local wait = BattleState.applyPresentation(state, batch, now())
 	task.delay(wait, SpellEffects.play, arena, batch, reduce)
+	BattleCamera.play(battleCamera, batch, now() + wait, reduce) -- P8e: the same plan and clock as the effects
 end)
 remote(CombatTypes.Remotes.Rejected).OnClientEvent:Connect(function(notice)
 	BattleState.applyRejection(state, notice, now())
@@ -118,7 +128,6 @@ end)
 
 -- P10c: battle tips (GuideTips picks one, GuideHud draws it). The player's guide state comes with their progress
 -- updates; seen tips and "Skip tips" go back as progress requests.
-local progressRequest = remote(ProgressTypes.Remotes.Request)
 local guide = GuideTips.new()
 local guideHud = GuideHud.new(hud.root, {
 	onGotIt = function()
@@ -135,6 +144,7 @@ local guideHud = GuideHud.new(hud.root, {
 remote(ProgressTypes.Remotes.Update).OnClientEvent:Connect(function(update)
 	if type(update) == "table" and type(update.view) == "table" then
 		GuideTips.applyView(guide, update.view.guide)
+		BattleCamera.setMode(battleCamera, update.view.camera) -- P8e
 	end
 end)
 progressRequest:FireServer({ kind = "Refresh" }) -- the guide state, in case the first update came before this listened
@@ -153,6 +163,16 @@ local function stepGuide(view: BattleState.View, shown: CombatTypes.BattleSnapsh
 	GuideHud.render(guideHud, tip, hud.layout, hud.root.AbsoluteSize, myRow)
 end
 
+-- P8e: the player's reduce motion setting, read once a second.
+local reduceAt, reduced = -math.huge, false
+local shownMode = ""
+local function reduceMotion(t: number): boolean
+	if t - reduceAt >= 1 then
+		reduceAt, reduced = t, BattleCamera.reduceMotion()
+	end
+	return reduced
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = now()
 	if BattleState.advance(state, t) then
@@ -167,6 +187,24 @@ RunService.RenderStepped:Connect(function()
 	local view = BattleState.view(state, t)
 	BattleHud.render(hud, view)
 	stepGuide(view, shown) -- P10c
+	-- P8e: the camera films what the screen shows, after the HUD has its layout for this frame.
+	BattleCamera.sync(battleCamera, arena, state.snapshot)
+	local selecting = state.selectedCardId ~= nil and not BattleState.isPlaying(state)
+	BattleCamera.step(battleCamera, arena, {
+		now = t,
+		shown = shown,
+		playing = BattleState.isPlaying(state),
+		selecting = selecting,
+		targets = if selecting then BattleState.validTargets(state) else nil,
+		hover = state.holdRowId or state.hoverRowId,
+		layout = hud.layout,
+		root = hud.root,
+		reduce = reduceMotion(t),
+	})
+	if battleCamera.mode ~= shownMode then
+		shownMode = battleCamera.mode
+		BattleHud.setCameraMode(hud, battleCamera.mode)
+	end
 end)
 
 print(`[ArcaneAcademy] client loaded, combat protocol v{CombatTypes.ProtocolVersion}`)

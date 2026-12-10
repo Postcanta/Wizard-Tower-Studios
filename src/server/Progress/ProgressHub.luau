@@ -15,6 +15,7 @@
 
 local Battle = require("../Combat/Battle")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local CameraSetting = require("@game/ReplicatedStorage/Shared/Progression/CameraSetting")
 local GuideConfig = require("@game/ReplicatedStorage/Shared/Progression/GuideConfig")
 local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory")
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
@@ -103,6 +104,7 @@ function ProgressHub.view(data: ProfileData, guidePreview: boolean?): ProgressTy
 				seen = GuideConfig.seen(data),
 				done = data.claimed[GuideConfig.DoneKey] == true,
 			},
+		camera = CameraSetting.modeOf(data), -- P8e
 	}
 end
 
@@ -263,6 +265,9 @@ function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 		reason = if ok then nil else "unknown tip"
 	elseif r.kind == "SkipGuide" then -- P10c
 		GuideConfig.skip(data)
+	elseif r.kind == "SetCamera" then -- P8e
+		ok = CameraSetting.set(data, r.mode)
+		reason = if ok then nil else "unknown camera setting"
 	elseif r.kind == "AcceptQuest" or r.kind == "TurnIn" then
 		talkingTo = talkingNow(hub, player)
 		local quest = QuestConfig.get(r.questId)
