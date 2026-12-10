@@ -3,7 +3,8 @@
 Owner: U (template), A (art). Code: `src/client/UI/SpellCard.luau` (draws a card and its inspection panel),
 `src/shared/Spells/SpellDetails.luau` (`rows`, `teamUps`: what a card says, from the spell's data),
 `src/shared/Art/CardTheme.luau` (school dress), `src/shared/Art/CardArt.luau` (illustrations). Used by the battle hand
-(`BattleHud`); the spellbook, deck editor and unlock rewards are next. Tests: `tests/SpellDetails.spec.luau` (every
+(`BattleHud`) and the spellbook's Deck tab (`ProgressScreens`: a grid of cards with -/+ copies under each,
+"NEW" and "Unlocks at Level N" tags, tap a card for its details). Level-up unlocks are still a text toast. Tests: `tests/SpellDetails.spec.luau` (every
 card's numbers against its spell, icons on the sheet, team-ups, themes), `tests/HudLayout.spec.luau`.
 
 ## Anatomy
@@ -41,6 +42,13 @@ Cards fan gently (2.5° a step, middle cards on a small arc), the picked one ris
 picked) one grows in place (phones: portrait). Details: desktop hover shows the inspection panel beside the grown card;
 on touch, hold a card (0.35 s) to show it above the hand, and the hold does not pick it. While spells play out the hand
 sinks out of the camera's way and comes back for planning. Cards ease to place (snap with reduced motion).
+
+## Checked in Studio (Edit mode, fixture data)
+
+All 43 player spells drawn at the grown size (230 x 320), the desktop hand size (144 x 200) and the phone hand size
+(112 x 112): no text over numbers, nothing cut off. Row words that would be smaller than 9 px are left off resting
+cards (icon and number stay; growing the card or its details show them). Not seen with real taps, a mouse, a phone or
+in a live fight.
 
 ## Missing art
 

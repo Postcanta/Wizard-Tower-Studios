@@ -7,6 +7,8 @@
 
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
+local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local SpellCard = require("./SpellCard")
 local ProgressState = require("./ProgressState")
 
 type State = ProgressState.State
@@ -28,9 +30,12 @@ export type Screens = {
 	questBackdrop: Frame,
 	drawnVersion: number,
 	toastCount: number,
+	inspectSpellId: string?, -- P8f: the deck card whose details are open (tap a card; tap the details to close)
 }
 
 local ProgressScreens = {}
+
+ProgressScreens.DeckCard = Vector2.new(124, 172) -- P8f: a deck card's size in the spellbook (px)
 
 local function color(name: string): Color3
 	return Palette.color(name)
@@ -547,6 +552,7 @@ local function drawSpellbook(screens: Screens)
 	}, function()
 		local_(screens, function()
 			ProgressState.closeSpellbook(state)
+			screens.inspectSpellId = nil
 		end)
 	end)
 
@@ -563,7 +569,19 @@ local function drawSpellbook(screens: Screens)
 		CanvasSize = UDim2.new(),
 		ZIndex = 12,
 	})
-	list(body, nil, 6)
+	if isDeck then
+		-- P8f: the deck as spell cards, a count under each.
+		make("UIGridLayout", {
+			Parent = body,
+			CellSize = UDim2.fromOffset(ProgressScreens.DeckCard.X, ProgressScreens.DeckCard.Y + 48),
+			CellPadding = UDim2.fromOffset(10, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		})
+		make("UIPadding", { Parent = body, PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
+	else
+		list(body, nil, 6)
+	end
 
 	local function row(index: number, name: string): Frame
 		return make("Frame", {
@@ -577,45 +595,62 @@ local function drawSpellbook(screens: Screens)
 	end
 
 	if isDeck then
+		local cardW, cardH = ProgressScreens.DeckCard.X, ProgressScreens.DeckCard.Y
 		for index, spell in ProgressState.spellRows(state) do
-			local r = row(index, spell.spellId)
-			make("Frame", {
-				Parent = r,
-				Name = "Stripe",
-				Size = UDim2.new(0, 6, 1, 0),
-				BackgroundColor3 = color(spell.school),
-				ZIndex = 13,
-			}, { corner(3) })
-			text({
-				Parent = r,
-				Name = "Name",
-				Position = UDim2.fromOffset(14, 4),
-				Size = UDim2.new(1, -170, 0, 22),
-				Text = if spell.isNew
-					then `{spell.name}  <font color="{Palette.Hex.Ember}" size="12">NEW</font>`
-					else spell.name,
-				RichText = spell.isNew,
-				Font = Enum.Font.GothamBold,
-				TextSize = 16,
-				TextColor3 = color(if spell.unlocked then "Parchment" else "Mist"),
+			local data = SpellConfig.get(spell.spellId)
+			local cell: Frame = make("Frame", {
+				Parent = body,
+				Name = spell.spellId,
+				LayoutOrder = index,
+				BackgroundTransparency = 1,
 				ZIndex = 13,
 			})
-			text({
-				Parent = r,
-				Name = "Detail",
-				Position = UDim2.fromOffset(14, 26),
-				Size = UDim2.new(1, -170, 0, 20),
-				Text = `{spell.cost} energy  ·  {spell.school}`
-					.. (if spell.lockText then `  ·  unlocks at {spell.lockText}` else ""),
-				TextColor3 = color("Mist"),
+			if data then
+				local card = SpellCard.new(cell, "Card")
+				card.button.ZIndex = 13
+				card.button.Position = UDim2.fromOffset(0, 4)
+				card.button.Size = UDim2.fromOffset(cardW, cardH)
+				SpellCard.draw(card, data, cardW, cardH, "Standard", {
+					affordable = true,
+					dimmed = not spell.unlocked,
+					selected = spell.copies > 0,
+				})
+				card.button.Activated:Connect(function()
+					local_(screens, function()
+						screens.inspectSpellId = if screens.inspectSpellId == spell.spellId then nil else spell.spellId
+						screens.drawnVersion = -1 -- not ProgressState's: redraw anyway
+					end)
+				end)
+			end
+			if spell.lockText or spell.isNew then
+				text({
+					Parent = cell,
+					Name = if spell.isNew then "New" else "Locked",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, math.floor(cardH * 0.42)),
+					Size = UDim2.fromOffset(cardW - 16, if spell.isNew then 22 else 36),
+					Text = if spell.isNew then "NEW" else "Unlocks at\n" .. (spell.lockText or ""),
+					TextXAlignment = Enum.TextXAlignment.Center,
+					Font = Enum.Font.GothamBold,
+					TextSize = 13,
+					BackgroundTransparency = 0.1,
+					BackgroundColor3 = color(if spell.isNew then "Ember" else "Night"),
+					TextColor3 = color("Parchment"),
+					ZIndex = 40,
+				})
+			end
+			local controls: Frame = make("Frame", {
+				Parent = cell,
+				Name = "Copies",
+				Position = UDim2.fromOffset(0, cardH + 4),
+				Size = UDim2.fromOffset(cardW, 44),
+				BackgroundTransparency = 1,
 				ZIndex = 13,
 			})
 			local minus = button({
-				Parent = r,
+				Parent = controls,
 				Name = "Minus",
 				Text = "-",
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -106, 0.5, 0),
 				Size = UDim2.fromOffset(44, 44),
 				BackgroundTransparency = if spell.canRemove then 0 else 0.6,
 				TextSize = 22,
@@ -627,23 +662,24 @@ local function drawSpellbook(screens: Screens)
 			end)
 			minus.Active = spell.canRemove
 			text({
-				Parent = r,
-				Name = "Copies",
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -56, 0.5, 0),
-				Size = UDim2.fromOffset(46, 44),
+				Parent = controls,
+				Name = "Count",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0),
+				Size = UDim2.new(1, -96, 1, 0),
 				Text = tostring(spell.copies),
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Font = Enum.Font.GothamBold,
 				TextSize = 18,
+				TextColor3 = color(if spell.unlocked then "Parchment" else "Mist"),
 				ZIndex = 13,
 			})
 			local plus = button({
-				Parent = r,
+				Parent = controls,
 				Name = "Plus",
 				Text = "+",
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -6, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
 				Size = UDim2.fromOffset(44, 44),
 				BackgroundTransparency = if spell.canAdd then 0 else 0.6,
 				TextSize = 22,
@@ -654,6 +690,30 @@ local function drawSpellbook(screens: Screens)
 				end)
 			end)
 			plus.Active = spell.canAdd
+		end
+		-- P8f: the tapped card's details over the right half of the list; tap them to close.
+		local inspected = if screens.inspectSpellId then SpellConfig.get(screens.inspectSpellId) else nil
+		if inspected then
+			local details = SpellCard.newDetails(panel)
+			SpellCard.drawDetails(details, inspected, 0, 0, 0, 0, false)
+			details.frame.ZIndex = 30
+			details.frame.AnchorPoint = Vector2.new(1, 0)
+			details.frame.Position = UDim2.new(1, 0, 0, 52)
+			details.frame.Size = UDim2.new(0.55, 0, 1, -108)
+			make("UISizeConstraint", { Parent = details.frame, MinSize = Vector2.new(260, 0) })
+			button({
+				Parent = details.frame,
+				Name = "CloseDetails",
+				Text = "",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 40,
+			}, function()
+				local_(screens, function()
+					screens.inspectSpellId = nil
+					screens.drawnVersion = -1
+				end)
+			end)
 		end
 		local status = ProgressState.deckStatus(state)
 		local footer: Frame = make("Frame", {

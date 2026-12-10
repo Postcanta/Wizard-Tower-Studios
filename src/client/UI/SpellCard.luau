@@ -29,7 +29,14 @@ export type State = {
 	cost: number?, -- the cost to show (the hand's own cost), else the spell's
 }
 
-type RowUi = { frame: Frame, icon: ImageLabel, mark: Frame, markText: TextLabel, value: TextLabel, label: TextLabel }
+type RowUi = {
+	frame: Frame,
+	icon: ImageLabel,
+	mark: Frame,
+	markText: TextLabel,
+	value: TextLabel,
+	label: TextLabel,
+}
 
 export type Card = {
 	button: TextButton,
@@ -76,6 +83,8 @@ SpellCard.LabelFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum
 SpellCard.BodyFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium)
 SpellCard.MaxRows = 5
 SpellCard.MinLabelText = 10 -- px: below this the rows drop their words (icon and number only)
+SpellCard.MeasureMargin = 1.15 -- Montserrat runs about this much wider than Gotham, which measures it
+SpellCard.MinWordSize = 8 -- px: a row's words that only fit this small are left off (the inspection has them)
 SpellCard.MinStripText = 9 -- px: below this the strip shows its marks only
 
 local CREAM = Color3.fromHex("#F7EED8")
@@ -253,7 +262,14 @@ local function makeRow(parent: Instance): RowUi
 	value.TextXAlignment = Enum.TextXAlignment.Left
 	local label = text(f, 6, SpellCard.LabelFont, SOFT_INK)
 	label.TextXAlignment = Enum.TextXAlignment.Right
-	return { frame = f, icon = icon, mark = mark, markText = markText, value = value, label = label }
+	return {
+		frame = f,
+		icon = icon,
+		mark = mark,
+		markText = markText,
+		value = value,
+		label = label,
+	}
 end
 
 function SpellCard.new(parent: Instance, name: string?): Card
@@ -491,17 +507,32 @@ local function drawRow(
 		place(ui.mark, (iconSize - m) / 2, (h - m) / 2, m, m)
 		local energy = data.icon == "Energy"
 		ui.mark.BackgroundColor3 = if energy then hex("#E3B341") else hex(theme.main)
-		ui.markText.Text = if energy then "⚡" else string.sub(data.kind, 1, 1)
+		ui.markText.Text = if energy then "" else string.sub(data.kind, 1, 1) -- energy: the plain gold coin
 	end
 	local valueX = iconSize + math.floor(h * 0.18)
+	-- Text is measured in Gotham; the card draws Montserrat, a little wider (MeasureMargin).
+	local function width(s: string, size: number, font: Enum.Font): number
+		return TextService:GetTextSize(s, size, font, Vector2.new(1000, 100)).X * SpellCard.MeasureMargin
+	end
 	-- As big as the row allows, smaller if the number needs it (a narrow column on a small card).
 	local valueSize = math.floor(h * (if words then 0.66 else 0.7))
 	local room = w - valueX - (if words then math.floor(w * 0.45) else 0)
-	while
-		valueSize > 8
-		and TextService:GetTextSize(data.value, valueSize, Enum.Font.GothamBold, Vector2.new(1000, 100)).X > room
-	do
+	while valueSize > 8 and width(data.value, valueSize, Enum.Font.GothamBold) > room do
 		valueSize -= 1
+	end
+	local label = data.label .. (if data.conditional then "*" else "")
+	local fullValue = valueSize
+	local function labelRoom(): number
+		return w
+			- (valueX + width(data.value, valueSize, Enum.Font.GothamBold) + math.floor(h * 0.3))
+			- math.floor(h * 0.1)
+	end
+	if words then
+		-- A lone big number gives way first, so the words stay readable.
+		local fit = width(label, SpellCard.MinLabelText, Enum.Font.GothamMedium)
+		while valueSize > math.floor(h * 0.4) and labelRoom() < fit do
+			valueSize -= 1
+		end
 	end
 	ui.value.Text = data.value
 	ui.value.TextSize = valueSize
@@ -509,9 +540,20 @@ local function drawRow(
 	place(ui.value, valueX, 0, w - valueX, h)
 	ui.label.Visible = words
 	if words then
-		ui.label.Text = data.label .. (if data.conditional then "*" else "")
-		ui.label.TextSize = math.floor(h * 0.5)
-		place(ui.label, valueX, 0, w - valueX - math.floor(h * 0.1), h)
+		-- The words take what the number leaves, on one line, shrinking to fit (never under 8 px: then cut short).
+		local labelW = labelRoom()
+		local size = math.floor(h * 0.5)
+		while size > 8 and width(label, size, Enum.Font.GothamMedium) > labelW do
+			size -= 1
+		end
+		ui.label.Text = label
+		ui.label.TextSize = size
+		ui.label.Visible = size > SpellCard.MinWordSize -- too small to read: icon and number only
+		if not ui.label.Visible then
+			ui.value.TextSize = fullValue -- the number keeps its size, then
+		end
+		ui.label.TextTruncate = Enum.TextTruncate.AtEnd
+		place(ui.label, w - labelW - math.floor(h * 0.1), 0, labelW, h)
 	end
 end
 
@@ -759,7 +801,7 @@ function SpellCard.newDetails(parent: Instance): Details
 	local f = frame(
 		parent,
 		3,
-		{ BackgroundTransparency = 0.04, BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, Name = "CardDetails" }
+		{ BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, Name = "CardDetails" }
 	)
 	corner(f, 0, 12)
 	local gradient = make("UIGradient", { Parent = f, Rotation = 90 })
