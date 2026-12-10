@@ -333,6 +333,19 @@ function CombatRules.new(): Battle.Rules
 				Deck.drawTo(battle, p, s.handSize)
 			end
 		end
+		-- P10c: a scripted enemy holds only this round's spell, and the energy for it.
+		for _, p in battle.order do
+			local kind = if p.kind == "Enemy" then BattleRules.Enemies[p.enemyKind or ""] else nil
+			local script = kind and kind.Script
+			if script and #script > 0 and p.health > 0 then
+				local spell = SpellConfig.ById[script[math.min(battle.round, #script)]]
+				table.clear(p.hand)
+				if spell then
+					table.insert(p.hand, { cardId = Battle.newCardId(battle), spellId = spell.id })
+					p.energy = math.max(p.energy, spell.cost)
+				end
+			end
+		end
 		return events -- draws are private; snapshots and hands carry the new state
 	end
 

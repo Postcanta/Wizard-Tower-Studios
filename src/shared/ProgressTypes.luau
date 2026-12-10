@@ -14,6 +14,8 @@ export type Request =
 	| { kind: "AcceptQuest", questId: string } -- only right after talking to the quest's giver
 	| { kind: "TurnIn", questId: string } -- only right after talking to the quest's turn-in NPC
 	| { kind: "Refresh" } -- ask for the current view again (e.g. after the UI reloads)
+	| { kind: "SeenTip", tipId: string } -- P10c: a battle tip was read (GuideConfig)
+	| { kind: "SkipGuide" } -- P10c: "Skip tips": no more tips, and no guided battle
 
 export type QuestView = {
 	id: string,
@@ -40,6 +42,8 @@ export type ProgressView = {
 	battleStats: BattleStats, -- levels and equipment together (G26)
 	quests: { QuestView }, -- every quest that isn't Locked
 	stats: { battlesWon: number, battlesLost: number },
+	-- P10c: onboarding (GuideConfig): whether tips may show, which were seen, and whether the guided battle is done.
+	guide: { tipsOn: boolean, seen: { string }, done: boolean },
 }
 
 -- What an NPC says when a player talks to them (sent with the update that follows the talk, an accept or a
@@ -100,6 +104,8 @@ local ALLOWED: { [string]: { [string]: boolean } } = {
 	AcceptQuest = { kind = true, questId = true },
 	TurnIn = { kind = true, questId = true },
 	Refresh = { kind = true },
+	SeenTip = { kind = true, tipId = true }, -- P10c
+	SkipGuide = { kind = true }, -- P10c
 }
 
 -- Shape check only. Returns a fresh copy, or nil and a reason. Game rules are checked by the server afterwards.
@@ -123,11 +129,15 @@ function ProgressTypes.validateRequest(payload: unknown): (Request?, string?)
 	if kind == "Refresh" then
 		return { kind = "Refresh" }, nil
 	end
+	if kind == "SkipGuide" then
+		return { kind = "SkipGuide" }, nil
+	end
 	local single = if kind == "ChooseSchool"
 		then "school"
 		elseif kind == "Equip" then "itemId"
 		elseif kind == "Unequip" then "slot"
 		elseif kind == "AcceptQuest" or kind == "TurnIn" then "questId"
+		elseif kind == "SeenTip" then "tipId"
 		else nil
 	if single then
 		local value = fields[single]

@@ -110,6 +110,7 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 	local vulnerable = kind and kind.Storm and enemy.vulnerableRound and enemy.vulnerableRound >= battle.round
 	local guarding = BattleRules.stanceOf(kind, battle.round) == "Guard"
 	local stormSpell = kind and kind.Storm and kind.Storm.spell
+	local scripted = kind ~= nil and kind.Script ~= nil -- P10c: casts whatever its script put in its hand
 	if vulnerable then
 		actions = 0
 	end
@@ -130,7 +131,9 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 						value += effect.percent * 2 -- P9: a hexed player hits softer next time
 					end
 				end
-				if spell.targeting == "SingleAlly" then
+				if scripted then
+					value = 1
+				elseif spell.targeting == "SingleAlly" then
 					value = if hurt or (guarding and not shielded) then math.huge else 0
 				elseif spell.id == stormSpell then
 					value = math.huge -- P9: the storm goes first

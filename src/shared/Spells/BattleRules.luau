@@ -191,6 +191,9 @@ export type EnemyKind = {
 	Initiative: number?, -- G42: its character initiative modifier (only in battles ordered by initiative); nil: 0
 	-- G42: its own casting priority for some spells (replacing SpellSpeed.of for them), e.g. a quick strike.
 	Priorities: { [string]: number }?,
+	-- P10c: a scripted enemy (the guided first battle): the spell it casts each round, in order ("" for none; past the
+	-- end it repeats the last). It holds only that spell, with the energy for it, whatever its deck.
+	Script: { string }?,
 }
 
 export type Encounter = {
@@ -322,6 +325,22 @@ local COLOSSUS: EnemyKind = table.freeze({
 	}),
 } :: EnemyKind)
 
+-- P10c: the guided first battle's enemy: a new player's first solo fight at the Battle Gate or the Sentinel Stone
+-- (GuideConfig). Its script shows each basic in turn: a light hit, a shield, then a charged blow telegraphed a round
+-- ahead (released in round 4), then light hits. Low health: about 4-6 rounds, hard to lose.
+local TRAINING: EnemyKind = table.freeze({
+	Id = "training_sentinel",
+	DisplayName = "Training Sentinel",
+	BaseHealth = 450,
+	HealthPerExtraPlayer = 0,
+	HandSize = 1,
+	Deck = table.freeze({ training_spark = 1 }),
+	ScalesWithPlayers = false,
+	Power = 0,
+	Model = "HollowSentinel",
+	Script = table.freeze({ "training_spark", "training_ward", "training_slam", "", "training_spark" }),
+} :: EnemyKind)
+
 -- P9: "Offense" or "Guard" this round for a kind with stances (nil: none).
 function BattleRules.stanceOf(kind: EnemyKind?, round: number): string?
 	if not kind or not kind.Stances then
@@ -336,6 +355,7 @@ BattleRules.Enemies = table.freeze({
 	hollow_sentinel_boss = SENTINEL_BOSS, -- P9
 	bramble_sprout = BRAMBLE_SPROUT, -- P9: only summoned
 	stormbound_colossus = COLOSSUS, -- P9
+	training_sentinel = TRAINING, -- P10c
 } :: { [string]: EnemyKind })
 
 BattleRules.MaxEnemies = 3 -- enemy slots in the arena (ArenaLayout)
@@ -356,6 +376,12 @@ BattleRules.Encounters = table.freeze({
 		Id = "stormbound_colossus",
 		DisplayName = "Stormbound Colossus (Boss)",
 		Enemies = table.freeze({ "stormbound_colossus" }),
+	}),
+	-- P10c: the guided first battle. No start point names it: the server picks it for a new player (GuideConfig).
+	training_sentinel = table.freeze({
+		Id = "training_sentinel",
+		DisplayName = "Training Sentinel",
+		Enemies = table.freeze({ "training_sentinel" }),
 	}),
 	thornling_thicket = table.freeze({
 		Id = "thornling_thicket",

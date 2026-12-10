@@ -33,5 +33,6 @@ require("./ProgressState.spec")(TestKit)
 require("./World.spec")(TestKit)
 require("./Playthrough.spec")(TestKit)
 require("./Soak.spec")(TestKit) -- P10a
+require("./Guide.spec")(TestKit) -- P10c
 
 process.exit(if TestKit.report() > 0 then 1 else 0)
