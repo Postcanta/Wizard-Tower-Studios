@@ -41,6 +41,24 @@ StatusIcons.Slots = table.freeze({
 	Charging = 24, -- also the charge wind-up's chip
 } :: { [string]: number })
 
+-- P8g: the card icon sheet (AssetRegistry "CardIconSheet"), cut by art/vfx/status-icons/build_card_icons.py from the
+-- user's icon art: 5 columns of 200 px cells, 2 rows (1000 x 400). Same rule: a slot never moves once used
+-- (build_card_icons.ORDER lists the same order).
+StatusIcons.CardSheet = "CardIconSheet"
+StatusIcons.CardSheetHeight = 400
+StatusIcons.CardSlots = table.freeze({
+	Dispel = 0,
+	Revive = 1,
+	Cleanse = 2,
+	Energy = 3,
+	TargetSelf = 4,
+	TargetEnemy = 5,
+	TargetAllEnemies = 6,
+	TargetAlly = 7,
+	TargetAllAllies = 8,
+	TargetAny = 9, -- no spell targets anyone yet
+} :: { [string]: number })
+
 export type Icon = {
 	image: string, -- content id of the sheet
 	x: number, -- ImageRectOffset, px
@@ -57,10 +75,23 @@ function StatusIcons.cell(kind: string): (number?, number?)
 	return (slot % StatusIcons.Columns) * StatusIcons.Cell, (slot // StatusIcons.Columns) * StatusIcons.Cell
 end
 
--- The icon to draw for a status: nil for a status without a cell, or if the sheet has no asset id (words only).
+-- Where a card icon sits on the card sheet (px), or nil.
+function StatusIcons.cardCell(kind: string): (number?, number?)
+	local slot = StatusIcons.CardSlots[kind]
+	if not slot then
+		return nil, nil
+	end
+	return (slot % StatusIcons.Columns) * StatusIcons.Cell, (slot // StatusIcons.Columns) * StatusIcons.Cell
+end
+
+-- The icon to draw for a status or a card icon: nil for a kind without a cell, or if its sheet has no asset id
+-- (words only).
 function StatusIcons.get(kind: string): Icon?
-	local image = AssetRegistry.contentId(StatusIcons.Sheet)
-	local x, y = StatusIcons.cell(kind)
+	local sheet, x, y = StatusIcons.Sheet, StatusIcons.cell(kind)
+	if not x then
+		sheet, x, y = StatusIcons.CardSheet, StatusIcons.cardCell(kind)
+	end
+	local image = AssetRegistry.contentId(sheet)
 	if not (image and x and y) then
 		return nil
 	end

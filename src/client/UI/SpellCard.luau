@@ -444,6 +444,21 @@ end
 -- Target marks: diamonds for enemies, circles for your side, one or three (CardTheme.Targets).
 local function drawMarks(holder: Frame, mark: CardTheme.TargetMark, size: number)
 	holder:ClearAllChildren()
+	local icon = StatusIcons.get(mark.icon)
+	if icon then -- P8g: one icon from the card sheet says the side and the count
+		make("ImageLabel", {
+			Parent = holder,
+			Name = "TargetIcon",
+			ZIndex = 6,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(size, size),
+			Image = icon.image,
+			ImageRectOffset = Vector2.new(icon.x, icon.y),
+			ImageRectSize = Vector2.new(icon.size, icon.size),
+		})
+		holder.Size = UDim2.fromOffset(size, size)
+		return
+	end
 	local color = hex(if mark.side == "Enemy" then CardTheme.EnemyMark else CardTheme.AllyMark)
 	local step = size * 0.62
 	for i = 1, mark.count do
@@ -499,7 +514,7 @@ local function drawRow(
 	end
 	place(ui.frame, x, y, w, h)
 	local iconSize = math.floor(h * 0.86)
-	local hasIcon = data.icon ~= "Energy" and iconInto(ui.icon, data.icon)
+	local hasIcon = iconInto(ui.icon, data.icon)
 	place(ui.icon, 0, (h - iconSize) / 2, iconSize, iconSize)
 	ui.mark.Visible = not hasIcon
 	if not hasIcon then
@@ -657,7 +672,9 @@ local function layout(card: Card, spell: Spell, w: number, h: number, mode: Mode
 	local mark = CardTheme.Targets[spell.targeting] or CardTheme.Targets.SingleEnemy
 	place(card.strip, pad, stripTop, w - 2 * pad, stripH)
 	card.strip.BackgroundColor3 = main:Lerp(hex(theme.dark), 0.55)
-	local markSize = math.floor(stripH * (if compact then 0.5 else 0.62))
+	local iconMark = StatusIcons.get(mark.icon) ~= nil -- a tile fills more of the strip than a drawn shape
+	local markSize =
+		math.floor(stripH * (if iconMark then (if compact then 0.78 else 0.92) else (if compact then 0.5 else 0.62)))
 	drawMarks(card.marks, mark, markSize)
 	local rows = SpellDetails.rows(spell)
 	if compact then

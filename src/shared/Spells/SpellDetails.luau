@@ -366,6 +366,9 @@ SpellDetails.RowIcons = table.freeze({
 	Charge = "Charging",
 	Momentum = "Momentum",
 	Vitality = "Vitality",
+	Dispel = "Dispel", -- P8g: the card sheet
+	Revive = "Revive",
+	Cleanse = "Cleanse",
 } :: { [string]: string })
 
 local function row(kind: string, value: string, label: string, conditional: boolean?): Row

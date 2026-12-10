@@ -125,15 +125,16 @@ export type TargetMark = {
 	count: number,
 	side: "Enemy" | "Ally",
 	text: string,
+	icon: string, -- P8g: its icon on the card sheet (StatusIcons.CardSlots); the shapes are drawn without it
 }
 
 CardTheme.Targets = table.freeze({
-	SingleEnemy = { shape = "Diamond", count = 1, side = "Enemy", text = "1 enemy" },
-	AllEnemies = { shape = "Diamond", count = 3, side = "Enemy", text = "All enemies" },
-	SingleAlly = { shape = "Circle", count = 1, side = "Ally", text = "Ally or you" },
-	AllAllies = { shape = "Circle", count = 3, side = "Ally", text = "Whole team" },
-	FallenAlly = { shape = "Hollow", count = 1, side = "Ally", text = "Fallen ally" },
-	Self = { shape = "Ring", count = 1, side = "Ally", text = "You" },
+	SingleEnemy = { shape = "Diamond", count = 1, side = "Enemy", text = "1 enemy", icon = "TargetEnemy" },
+	AllEnemies = { shape = "Diamond", count = 3, side = "Enemy", text = "All enemies", icon = "TargetAllEnemies" },
+	SingleAlly = { shape = "Circle", count = 1, side = "Ally", text = "Ally or you", icon = "TargetAlly" },
+	AllAllies = { shape = "Circle", count = 3, side = "Ally", text = "Whole team", icon = "TargetAllAllies" },
+	FallenAlly = { shape = "Hollow", count = 1, side = "Ally", text = "Fallen ally", icon = "TargetAlly" }, -- no own icon
+	Self = { shape = "Ring", count = 1, side = "Ally", text = "You", icon = "TargetSelf" },
 } :: { [string]: TargetMark })
 
 CardTheme.EnemyMark = "#FF8A7A"

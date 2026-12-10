@@ -342,6 +342,15 @@ local ENTRIES: { Entry } = {
 		source = "Original, drawn in code by art/vfx/status-icons/build_icons.py (sources in icon_spec.py and svg/)",
 		note = "The 20 status icons, 4 enemy intents and Charging on one 1000 x 1000 sheet, 5 x 5 cells of 200 px (StatusIcons)",
 	},
+	-- P8g: the user's card icons, uploaded at their request 2026-12-10.
+	{
+		key = "CardIconSheet",
+		kind = "Image",
+		assetId = 120496360215076,
+		status = "Final",
+		source = "The user's icon art (art/vfx/status-icons/card-icons-source.png), cut by build_card_icons.py",
+		note = "Dispel, Revive, Cleanse, Energy and 6 target marks on one 1000 x 400 sheet, 5 x 2 cells of 200 px (StatusIcons.CardSlots)",
+	},
 }
 
 -- World art for Hollowmere Wood and the Sunken Ruins (A24 stage 3): same rules as the World entries above.
