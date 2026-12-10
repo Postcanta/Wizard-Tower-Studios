@@ -329,4 +329,158 @@ function SpellDetails.face(spell: Spell, options: Options?): Face
 	return { header = header, lines = lines, teamUps = teamUps }
 end
 
+-- P8f: the card's effect panel: one row per effect as an icon, a number and a few words. Built from the spell's own
+-- numbers, so balance changes show up on their own (SpellDetails.spec checks every spell's rows against its effects).
+-- icon: a StatusIcons slot, "Energy" (drawn like the cost badge) or nil (no icon yet: the card draws its school mark).
+export type Row = {
+	kind: string, -- the effect kind, or "Bonus", "Charge", "Empower", "Momentum"
+	icon: string?,
+	value: string, -- e.g. "70–90", "−20%", "+1"
+	label: string, -- e.g. "Damage", "Next hit", "2 rounds"
+	conditional: boolean?, -- only sometimes (the inspection says when)
+}
+
+local MINUS, DASH = "−", "–"
+
+-- Icons on the status sheet for each effect kind (nil: no icon drawn yet; see docs/CARDS.md, Missing art).
+SpellDetails.RowIcons = table.freeze({
+	Damage = "IntentAttack",
+	Shield = "Shield",
+	Burn = "Burn",
+	Heal = "IntentHeal",
+	Freeze = "Freeze",
+	Charm = "Charm",
+	Weaken = "Weakness",
+	Trap = "Mark",
+	Taunt = "Taunt",
+	Reflect = "Reflect",
+	Energy = "Energy",
+	Regen = "Regen",
+	Interrupt = "Interrupt",
+	Haste = "Hasted",
+	Delay = "Delayed",
+	Evade = "Evade",
+	Deflect = "Deflect",
+	Bond = "Bond",
+	Bonus = "Vulnerable",
+	Charge = "Charging",
+	Momentum = "Momentum",
+	Vitality = "Vitality",
+} :: { [string]: string })
+
+local function row(kind: string, value: string, label: string, conditional: boolean?): Row
+	return { kind = kind, icon = SpellDetails.RowIcons[kind], value = value, label = label, conditional = conditional }
+end
+
+local function effectRows(effect: Effect, out: { Row })
+	local kind = effect.kind
+	if kind == "Damage" then
+		table.insert(out, row(kind, `{effect.min}{DASH}{effect.max}`, "Damage"))
+		if effect.afflictedBonus then
+			table.insert(out, row("Bonus", `+{effect.afflictedBonus}%`, "If afflicted", true))
+		end
+	elseif kind == "Shield" then
+		table.insert(out, row(kind, tostring(effect.amount), "Shield"))
+	elseif kind == "Burn" then
+		table.insert(out, row(kind, tostring(effect.damagePerTurn), `Burn, {rounds(effect.turns)}`))
+	elseif kind == "Heal" then
+		table.insert(out, row(kind, tostring(effect.amount), "Heal"))
+	elseif kind == "Freeze" then
+		table.insert(out, row(kind, "Skip", "Next turn"))
+	elseif kind == "Charm" then
+		table.insert(out, row(kind, `+{effect.percent}%`, "Next hit"))
+	elseif kind == "Weaken" then
+		table.insert(out, row(kind, `{MINUS}{effect.percent}%`, "Next hit"))
+	elseif kind == "Dispel" then
+		table.insert(out, row(kind, "Break", "Shield, boost"))
+	elseif kind == "Trap" then
+		table.insert(out, row(kind, `+{effect.percent}%`, "Next hit taken"))
+	elseif kind == "Taunt" then
+		table.insert(
+			out,
+			row(kind, tostring(effect.rounds + 1), `Taunt {if effect.rounds == 0 then "round" else "rounds"}`)
+		)
+	elseif kind == "Reflect" then
+		table.insert(out, row(kind, `{BattleRules.ReflectPercent}%`, `Reflect, max {effect.amount}`))
+	elseif kind == "Energy" then
+		table.insert(out, row(kind, `+{effect.amount}`, "Energy"))
+	elseif kind == "Regen" then
+		table.insert(out, row(kind, tostring(effect.healPerTurn), `Regen, {rounds(effect.turns)}`))
+	elseif kind == "Interrupt" then
+		table.insert(out, row(kind, "Stop", "Next action"))
+	elseif kind == "Revive" then
+		table.insert(out, row(kind, `{effect.percent}%`, "Revive"))
+	elseif kind == "Cleanse" then
+		table.insert(out, row(kind, "Cure", "Burn, weak, freeze"))
+	elseif kind == "Haste" then
+		table.insert(out, row(kind, `+{effect.amount}`, rounds(effect.rounds)))
+	elseif kind == "Delay" then
+		table.insert(out, row(kind, `{MINUS}{effect.amount}`, rounds(effect.rounds)))
+	elseif kind == "Evade" then
+		table.insert(out, row(kind, "Miss", "Next spell"))
+	elseif kind == "Deflect" then
+		table.insert(out, row(kind, "Turn", "Next spell"))
+	elseif kind == "Bond" then
+		table.insert(out, row(kind, `{effect.percent}%`, "Bond to you"))
+	end
+end
+
+function SpellDetails.rows(spell: Spell): { Row }
+	local out: { Row } = {}
+	if spell.charge then
+		table.insert(
+			out,
+			row("Charge", tostring(spell.charge), if spell.charge == 1 then "Lands next round" else "Rounds to land")
+		)
+	end
+	for _, effect in spell.effects do
+		effectRows(effect, out)
+	end
+	local resource = resourceOf(spell.school)
+	if spell.empower and resource then
+		local r = row("Empower", `+{spell.empower}%`, `Each {resource}`, true)
+		r.icon = SpellDetails.RowIcons[resource]
+		table.insert(out, r)
+	end
+	if spell.momentum then
+		table.insert(out, row("Momentum", `+{spell.momentum}`, "Momentum"))
+	end
+	return out
+end
+
+-- P8f: the team-ups a spell can take part in, for the card's footer and its inspection. Never certain: each needs an
+-- ally of the other school, and `need` says what.
+export type TeamUp = {
+	id: string,
+	name: string,
+	role: "SetsOff" | "SetsUp",
+	need: string, -- e.g. "an ally's Zephyr effect on the target"
+	result: string, -- the reaction's summary, its number filled in
+}
+
+function SpellDetails.teamUps(spell: Spell): { TeamUp }
+	local out: { TeamUp } = {}
+	for _, reaction in ReactionConfig.All do
+		local trigger, setup = SpellDetails.Triggers[reaction.id], SpellDetails.Setups[reaction.id]
+		local role: ("SetsOff" | "SetsUp")? = nil
+		if trigger and trigger(spell) then
+			role = "SetsOff"
+		elseif setup and setup(spell) then
+			role = "SetsUp"
+		end
+		if role then
+			table.insert(out, {
+				id = reaction.id,
+				name = reaction.displayName,
+				role = role,
+				need = if role == "SetsOff"
+					then `if an ally's {reaction.setup} spell set it up`
+					else `when an ally's {reaction.trigger} spell follows`,
+				result = (string.gsub(reaction.summary, "percent", `{reaction.percent}%%`, 1)),
+			})
+		end
+	end
+	return out
+end
+
 return table.freeze(SpellDetails)

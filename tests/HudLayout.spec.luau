@@ -85,42 +85,25 @@ return function(T)
 		end)
 
 		T.test(`{tag}: a picked card grows in its own shape, with room for its words, clear of the panels`, function()
-			-- Every player spell's card words (header, lines, team-ups; each wraps on its own) at 14 px, the size the
-			-- grown card shrinks to at most (estimated: Gotham 14 px is about 7.2 px a character, 16 px a line), from
-			-- where the small card's words start (phones: right below the name), or below its name if lower (bold
-			-- 24 px, phones 20: about 0.55 of that a character, 1.2 a line; bigger text takes the text room more).
-			local ts = layout.textScale
-			local w, h = layout.zoomWidth, layout.zoomHeight
-			local badge = math.floor(32 * ts)
-			local nameW = w - badge - 26
-			local perLine = math.floor((w - 20) / 7.2)
-			local worst, tallest = 0, ""
+			-- P8f: the grown card is a SpellCard: its effect panel (about a fifth of its height) holds the busiest
+			-- spell's rows at least two to a line, each line 16 px or more (numbers about 11 px).
+			local h = layout.zoomHeight
+			local worst, busiest = 0, ""
 			for _, spell in SpellConfig.All do
-				if not spell.id:match("^enemy_") then
-					local face = SpellDetails.face(spell, { initiative = true })
-					local nameSize = if layout.compact then 20 else 24
-					local nameLines = math.ceil(utf8.len(spell.displayName) :: number * nameSize * 0.55 * ts / nameW)
-					local nameH = math.max(badge, nameLines * nameSize * 1.2 * ts)
-					local lines = 0
-					for _, list in { { face.header }, face.lines, face.teamUps } do
-						for _, line in list do
-							lines += math.ceil(utf8.len(line) :: number / perLine)
-						end
-					end
-					local below = 14 + nameH + 8
-					local top = if layout.compact then below else math.max(math.floor(h * 0.42), below)
-					local need = top + lines * 16 + 10
-					if need > worst then
-						worst, tallest = need, spell.id
-					end
+				local n = #SpellDetails.rows(spell)
+				if n > worst then
+					worst, busiest = n, spell.id
 				end
 			end
-			T.truthy(worst <= h, `{tallest}: {worst} of {h} px`)
+			local line = h * 0.2 / math.ceil(worst / 2)
+			T.truthy(line >= 16, `{busiest}: {worst} rows, {line} px a line on a {h} px card`)
 			for i, card in layout.cards do
 				local zoom = HudLayout.zoomRect(layout, i)
 				T.truthy(inside(zoom, safe), `card {i} inside`)
 				T.truthy(zoom.w > card.w and zoom.h > card.h, `card {i} grows ({zoom.w}x{zoom.h})`)
-				T.truthy(math.abs(zoom.w / zoom.h - card.w / card.h) < 0.02, `card {i} keeps its shape`)
+				-- P8f: grown cards take the standard card's portrait shape (phones' resting cards are square).
+				local shape = if layout.compact then HudLayout.Rules.CardAspect else card.w / card.h
+				T.truthy(math.abs(zoom.w / zoom.h - shape) < 0.02, `card {i} grows in the card's shape`)
 				T.equal(zoom.y + zoom.h, card.y + card.h, `card {i} stands on the hand`)
 				-- Over its own slot, unless that would cover a side panel (then it slides toward the middle).
 				T.truthy(overlaps(zoom, layout.hand), `card {i} grows over the hand`)

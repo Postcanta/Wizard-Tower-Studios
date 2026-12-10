@@ -3,6 +3,10 @@
 local ReactionConfig = require("../src/shared/Spells/ReactionConfig")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 local SpellDetails = require("../src/shared/Spells/SpellDetails")
+local SchoolConfig = require("../src/shared/Spells/SchoolConfig")
+local StatusIcons = require("../src/shared/Art/StatusIcons")
+local CardTheme = require("../src/shared/Art/CardTheme")
+local CardArt = require("../src/shared/Art/CardArt")
 
 local function contains(list: { string }, text: string): boolean
 	for _, line in list do
@@ -124,5 +128,110 @@ return function(T)
 			end
 			T.truthy(triggers > 0 and setups > 0, `{reaction.id}: {triggers} triggers, {setups} setups`)
 		end
+	end)
+	-- P8f: card rows come from the effects' own numbers, for every player and enemy spell.
+	T.test("P8f: every effect kind gives a card row; every row icon is on the sheet", function()
+		local spell = SpellConfig.All[1]
+		for _, effect in EVERY_KIND do
+			local probe = table.clone(spell)
+			probe.effects = { effect }
+			T.truthy(#SpellDetails.rows(probe) >= 1, `{effect.kind} has no card row`)
+		end
+		for _, kind in SpellDetails.RowIcons do
+			T.truthy(kind == "Energy" or StatusIcons.Slots[kind] ~= nil, `row icon {kind} is not on the sheet`)
+		end
+	end)
+
+	T.test("P8f: every card's numbers match its spell", function()
+		local function numbers(effect: any): { number }
+			local out = {}
+			for _, field in { "min", "max", "amount", "percent", "damagePerTurn", "healPerTurn", "afflictedBonus" } do
+				if effect[field] then
+					table.insert(out, effect[field])
+				end
+			end
+			if effect.kind == "Taunt" then
+				table.insert(out, effect.rounds + 1)
+			end
+			return out
+		end
+		for _, list in { SpellConfig.All, SpellConfig.Enemy } do
+			for _, spell in list do
+				local rows = SpellDetails.rows(spell)
+				local texts = {}
+				for _, r in rows do
+					table.insert(texts, r.value .. " " .. r.label)
+				end
+				local all = " " .. table.concat(texts, " | ") .. " "
+				for _, effect in spell.effects do
+					for _, n in numbers(effect) do
+						T.truthy(
+							string.find(all, `%f[%d]{n}%f[%D]`) ~= nil,
+							`{spell.id}: {effect.kind} {n} not on the card: {all}`
+						)
+					end
+				end
+				if spell.momentum then
+					T.truthy(string.find(all, `+{spell.momentum} Momentum`, 1, true) ~= nil, `{spell.id}: Momentum`)
+				end
+				T.truthy(#rows >= #spell.effects, `{spell.id}: fewer rows than effects`)
+			end
+		end
+	end)
+
+	T.test("P8f: the five prototype cards read as their spells say", function()
+		local function read(id: string): string
+			local spell = SpellConfig.get(id)
+			assert(spell, id)
+			local texts = {}
+			for _, r in SpellDetails.rows(spell) do
+				table.insert(texts, `{r.icon or "-"} {r.value} {r.label}{if r.conditional then "*" else ""}`)
+			end
+			return table.concat(texts, " | ")
+		end
+		T.equal(read("ember_cinder_bolt"), "IntentAttack 70–90 Damage")
+		T.equal(read("glacier_frozen_guard"), "Shield 150 Shield | Taunt 2 Taunt rounds")
+		T.equal(read("zephyr_headwind"), "Weakness −20% Next hit | Delayed −2 2 rounds | Momentum +1 Momentum")
+		T.equal(read("verdant_bloom"), "IntentHeal 140 Heal")
+		T.equal(read("tempest_chain_surge"), "IntentAttack 130–150 Damage | Vulnerable +50% If afflicted*")
+		local headwind = SpellConfig.get("zephyr_headwind")
+		assert(headwind, "headwind")
+		local names = {}
+		for _, t in SpellDetails.teamUps(headwind) do
+			table.insert(names, `{t.name}:{t.role}`)
+		end
+		T.equal(table.concat(names, ", "), "Thunderstorm:SetsUp, Second Wind:SetsUp")
+	end)
+
+	T.test("P8f: team-up tags match the inspection's team-up lines and never promise", function()
+		for _, spell in SpellConfig.All do
+			local tags = SpellDetails.teamUps(spell)
+			T.equal(#tags, #SpellDetails.describe(spell).teamUps, spell.id)
+			for _, t in tags do
+				T.truthy(string.find(t.need, "ally", 1, true) ~= nil, `{spell.id} {t.id}: says it needs an ally`)
+				T.truthy(string.find(t.result, "percent", 1, true) == nil, `{spell.id} {t.id}: number filled in`)
+			end
+		end
+	end)
+
+	T.test("P8f: every school has a card theme, a target mark per targeting and art (or a placeholder)", function()
+		for _, school in SchoolConfig.All do
+			local theme = CardTheme.get(school.id)
+			T.equal(theme.main, school.color)
+			T.truthy(CardTheme.Dress[school.id] ~= nil, `{school.id} has its own dress`)
+		end
+		T.equal(CardTheme.get("Arcane").ornament, "Rune") -- a school not dressed yet still gets a card
+		local ornaments = {}
+		for _, dress in CardTheme.Dress do
+			T.truthy(not ornaments[dress.ornament], `ornament {dress.ornament} used twice`)
+			ornaments[dress.ornament] = true
+			T.truthy(dress.motif == nil or StatusIcons.Slots[dress.motif] ~= nil, `motif {dress.motif}`)
+		end
+		for _, spell in SpellConfig.All do
+			T.truthy(CardTheme.Targets[spell.targeting] ~= nil, `{spell.id}: {spell.targeting} has no mark`)
+			local art = CardArt.get(spell.id, spell.school)
+			T.truthy(art.source == "Placeholder" or art.image ~= nil, spell.id)
+		end
+		T.equal(#CardArt.missing(SpellConfig.All), #SpellConfig.All) -- no illustrations yet (docs/CARDS.md)
 	end)
 end
