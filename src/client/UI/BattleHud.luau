@@ -24,6 +24,7 @@ export type Handlers = {
 	onRematch: () -> (),
 	onLeave: () -> (),
 	onLog: (() -> ())?, -- P8c: open or close the full battle log
+	onCamera: (() -> ())?, -- P8e: step the battle camera setting (Full, Minimal, Off)
 }
 
 -- P8b: one status chip: a small panel with a color bar and short text.
@@ -63,6 +64,7 @@ export type Hud = {
 	logScroll: ScrollingFrame,
 	logText: TextLabel,
 	logClose: TextButton,
+	cameraButton: TextButton, -- P8e: the camera setting, in the log panel's header
 	logCount: number, -- P8c: lines shown in logText (scrolls to the end when it grows)
 	summary: TextLabel, -- P8c: the banner's numbers
 	inspect: Frame, -- P8b: fighter details panel (P8a2: card details are on the enlarged card)
@@ -427,6 +429,7 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		logScroll = nil :: any,
 		logText = nil :: any,
 		logClose = nil :: any,
+		cameraButton = nil :: any,
 		logCount = 0,
 		summary = nil :: any,
 		inspect = make("Frame", {
@@ -605,7 +608,7 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	label({
 		Parent = hud.logPanel,
 		Position = UDim2.fromOffset(10, 4),
-		Size = UDim2.new(1, -70, 0, 36),
+		Size = UDim2.new(1, -200, 0, 36),
 		Text = "Battle log",
 		Font = Enum.Font.GothamBold,
 		TextSize = 16,
@@ -626,6 +629,26 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 	})
+	-- P8e: the battle camera setting, beside Close (each tap steps Full, Minimal, Off; saved with progress).
+	hud.cameraButton = make("TextButton", {
+		Parent = hud.logPanel,
+		Name = "CameraSetting",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -64, 0, 0),
+		Size = UDim2.fromOffset(128, HudLayout.Rules.MinTouchTarget),
+		Text = "Camera: Full",
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextColor3 = color("Gold"),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
+	})
+	hud.cameraButton.Activated:Connect(function()
+		local onCamera = handlers.onCamera
+		if onCamera then
+			onCamera()
+		end
+	end)
 	hud.logScroll = make("ScrollingFrame", {
 		Parent = hud.logPanel,
 		Position = UDim2.fromOffset(10, HudLayout.Rules.MinTouchTarget),
@@ -1174,6 +1197,11 @@ function BattleHud.render(hud: Hud, view: View)
 		hud.leave.Active = banner.leaveEnabled
 		hud.leave.BackgroundTransparency = if banner.leaveEnabled then 0 else 0.5
 	end
+end
+
+-- P8e: shows the battle camera setting on its button.
+function BattleHud.setCameraMode(hud: Hud, mode: string)
+	hud.cameraButton.Text = `Camera: {mode}`
 end
 
 function BattleHud.destroy(hud: Hud)

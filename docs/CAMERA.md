@@ -1,0 +1,94 @@
+# Battle camera (P8e)
+
+Owner: A. Code: `src/shared/Art/CameraPlan.luau` (shots, spell profiles, school direction, poses),
+`src/shared/Art/CameraFraming.luau` (the geometry), `src/client/Presentation/BattleCamera.luau` (the director that puts
+it on the screen), `src/shared/Progression/CameraSetting.luau` (the saved setting). Tests: `tests/Camera.spec.luau`.
+
+## How it works
+- **One director.** `BattleCamera` is the only code that moves the camera during a battle. ArenaView no longer sets
+  it. When a battle appears it saves the camera (type, subject, field of view) and takes it; when the battle goes
+  (won, lost, left, disconnected, a rematch's new battle) it gives it back. After repeated errors in one battle it
+  gives the camera back too and stops filming that battle.
+- **The effects' clock.** Each round's shots come from the same `EffectPlan.plan` as its effects, with the same reduce
+  motion setting, and start when the effects start. A shot starts on a beat (the cast, the spell leaving the hand,
+  the manifestation, the first hit) and ends on the next. The camera never adds a second to a round, never waits for
+  anything and sends nothing to the server. A battle plays the same in every camera mode.
+- **Derived, not fixed.** Every pose is solved from what it frames: the daises (slot markers), the figures on them
+  (enemy figures at their live size), and the live bounds of a manifesting look (its parts in the effects folder,
+  only growing during the shot so the camera doesn't pump). It also uses the arena's action line (players' daises
+  to enemies') and the screen's shape and HUD: subjects are fitted inside the open battle view, above the cards.
+  Nothing is fixed to one arena.
+- **One side of the action.** Every cinematic camera stays on one side of the action line (the "stage" side), so
+  players always act toward the left of the screen and enemies toward the right, whatever the cut. Tests check this
+  for casters, attacks and hits from both teams.
+- **Out of the way.** For a cinematic shot, a ray from the subject to the camera looks for anything solid in between.
+  It ignores see-through parts, the battle's own figures and effects. If it finds something, the camera swings
+  round it on the stage side (28° then 55°, either way); else it comes in front of it, else it uses the overview.
+  Poses never go below the floor (1.2 studs above) and keep out of every figure (tested).
+
+## Shots
+| Shot | Framing |
+|---|---|
+| Entry | High establishing shot of the whole arena, blending out of the exploration view (1.8 s; a boss fight ends it on a low reveal of the boss). Picking a card ends it. |
+| Planning | The tactical overview: behind the players, 14° to the stage side, every dais above the cards and below the top bar. It holds still; while a card is picked, the aim leans 12% toward the target under the pointer (or the valid targets). |
+| Caster | Front three-quarter of the caster: upper body, wand hand and rune. Enemies' and allies' casts get it too. |
+| Attack | Behind the caster's stage shoulder with the target across the arena. Tracking spells follow the spell in. |
+| Impact | In front of the target toward the attacker: the hit coming in and landing. |
+| Manifest | Low and wide from the attacker's side, framing the creature's live bounds over its targets. |
+| Area | High and wide on every target at once (no cut per target). |
+| Shield / Heal | The protected or healed fighters and the ward or bloom forming round them. |
+| Status | Burns, regrowth and lost turns in one shot on everyone they touch. |
+| Reaction | A team-up: the target and the player whose spell set it off, then the hit it brings. |
+| Boss | Low angle on the boss: a charge winding up, a broken charge collapsing, a phase or summon, a charged attack's release, a stance change or a vulnerable opening at the start of planning (1.1 s, ended by picking a card). |
+| Victory / Defeat | The players from low (won) or from high above (lost), held until the battle closes. |
+
+## Spell profiles
+`CameraPlan.profileOf` gives every spell (enemy spells through the spell they look like) an archetype from its
+definition and visual:
+
+| Archetype | Sequence | Spells (examples) |
+|---|---|---|
+| Projectile | Caster, then the hit (cost 1); cost 2+: Caster, Attack, Impact | Cinder Bolt, Frost Lance, Wind Blade |
+| Lightning | Caster, then the hit | Static Strike, Thunderclap, Chain Surge |
+| Summon | Caster, creature manifestation, then the hit (or all the hits) | Inferno Wyrm, Ancient Guardian, Sky Sovereign, Flame Serpent |
+| Area | Caster, wide manifestation, wide hits | Thunder Drake, Hailstorm, Cyclone |
+| Shield | Caster, the protected fighter and barrier forming (one shot when cast on oneself) | Crystal Barrier, Glacial Bastion, Wind Veil |
+| Heal | Caster, the healed fighter and the restoring look | Bloom, Sanctuary, Rebirth |
+| Buff / Debuff | Caster, the effect landing | Tailwind, Storm Charge, Static Hex, Headwind |
+| BossAttack | Low boss release, manifestation over the players, the hits | Hollow Slam, Stormbreak |
+
+Shots per spell: at most 2 for a 1-energy spell, 3 for 2-3 energy, 4 for 4 energy (creatures count as at least 3,
+boss charged attacks as 4; a team-up adds one). Anything under 0.4 s folds into the shot beside it, keeping its
+subjects in frame. Initiative changes (Tailwind, Headwind) show inside their spell's shots, not as shots of their own.
+Overrides live in `CameraPlan.SpellProfiles` (Thunder Drake films as an area attack; Cinder Bolt and Wind Blade
+track their spell).
+
+## School direction
+`CameraPlan.SchoolStyles`. Push: share of the distance the camera dollies in over a shot. Drift: degrees it swings
+round. Blend: seconds into a shot when it doesn't cut.
+
+| School | Push | Drift | Blend | Shake | Character |
+|---|---|---|---|---|---|
+| Ember | 0.16 | 0 | 0.22 s, fast-out | 1.0 | aggressive push-ins, cuts into hits |
+| Glacier | 0 | 0 | 0.42 s, smooth | 0.9 | still and majestic |
+| Tempest | 0.08 | 4° | 0.12 s, fast-out | 1.0 | fast, cuts into hits |
+| Verdant | 0.05 | 3° | 0.5 s, smooth | 0.5 | graceful |
+| Zephyr | 0.04 | 12° | 0.32 s, smooth | 0.6 | fluid sideways tracking |
+| any other school | 0.08 | 4° | 0.3 s, smooth | 0.8 | the shared style |
+
+## Settings
+- **Camera setting:** Full, Minimal or Off. It's on a button in the battle log panel (tap the top bar), and each tap
+  steps to the next. It is saved with the player's progress as a `Profile.claimed` key (`camera:Minimal` or
+  `camera:Off`; Full stores nothing), through the `SetCamera` progress request.
+  - Full: every shot.
+  - Minimal: the overview, leaning 30% toward the caster or target. Wide shots stay on the overview, every move is a
+    gentle blend and shake is 40%.
+  - Off: the overview all battle (the effects still play), with no shake.
+- **Reduce motion** (Roblox's own setting, which the effects already follow): no shake, push-ins, drift, roll or
+  target lean. Blends take at least 0.45 s, and cuts stay cuts.
+- Settings are only on the player's own screen and change no timing.
+
+## Shake
+The looks' `VfxKit.shake` calls now record a shake that the director adds on top of each pose. Previously the shake
+pinned the camera where it was. The director scales it by the setting, the shot's school, and how far the camera
+stands, since strengths were authored for the 50-stud overview. It never rolls the horizon.

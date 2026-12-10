@@ -51,6 +51,21 @@ its own look and "Team-up! <name>" shows in the two schools' colors. These need 
 - Anything confusing: what to click, what a card does, why a spell was refused?
 - Phones: are cards, targets and buttons easy to hit? Is text readable?
 
+## The battle camera (P8e)
+
+The camera now films each spell: the caster, then the spell's flight or the creature it calls up, then the hit,
+and back to the overview when the round is done (docs/CAMERA.md). It follows the effects' timing, so rounds take no
+longer. The setting is in the battle log (tap the top bar): Camera: Full, Minimal or Off, saved with your progress.
+- Does every shot show what matters: who casts, the spell, who it hits, health bars and status auras in view?
+- Too fast, too slow, too many cuts, or dizzying anywhere? Which spell?
+- Does anything ever block the view (a pillar, a tree, the gate) or does the camera clip into a figure?
+- Big spells: Inferno Wyrm, Thunder Drake, Ancient Guardian, Sky Sovereign. Is the whole creature in frame?
+- Bosses: the Hollow Sentinel's slam wind-up and phases, the Colossus's Guard stance, Stormbreak and its vulnerable
+  round.
+- Minimal and Off: steady enough? Off should never move.
+- With Roblox's Reduced Motion on: no shake and no push-ins.
+- After the battle (won, lost, Leave, rematch), does your normal camera come back every time?
+
 ## The guided first battle (P10c)
 
 A new player's first solo fight at the Battle Gate or the Sentinel Stone is the guided battle against the Training

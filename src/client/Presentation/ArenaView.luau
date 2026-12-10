@@ -1,7 +1,8 @@
 --!strict
 -- Puts a battle into the 3D arena on this client (A10). Owner: A.
 -- While the player is in a battle: stands their character on its dais, places the enemy figure on the enemy
--- dais, points the camera from ArenaLayout.Camera, and keeps status looks (shield, burn, freeze, charm, weakness) on whoever has them.
+-- dais, and keeps status looks (shield, burn, freeze, charm, weakness) on whoever has them. P8e: the camera is
+-- BattleCamera's (it reads the arena from here: slot markers, figures, the effects folder).
 -- Everything here is local presentation. The server decides the battle; nothing here is sent back.
 
 local GuiService = game:GetService("GuiService")
@@ -9,7 +10,6 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local ArenaBlueprint = require("@game/ReplicatedStorage/Shared/Art/ArenaBlueprint")
-local ArenaLayout = require("@game/ReplicatedStorage/Shared/Art/ArenaLayout")
 local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
@@ -77,6 +77,18 @@ local function participant(snapshot: BattleSnapshot?, id: string): ParticipantPu
 		end
 	end
 	return nil
+end
+
+-- P8e: the top of a dais by its slot (filled or not), and the arena's Center marker, for the battle camera.
+function ArenaView.slotGround(team: string, slot: number): Vector3?
+	local m = marker(team, slot)
+	return if m then m.Position else nil
+end
+
+function ArenaView.center(): BasePart?
+	local root = arena()
+	local center = root and root:FindFirstChild("Center", true)
+	return if center and center:IsA("BasePart") then center else nil
 end
 
 -- Where effects aimed at this participant should go, or nil if the arena isn't built.
@@ -240,18 +252,6 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	-- test: the thumbstick stayed on screen beside the hand and did nothing).
 	view.touchControls = GuiService.TouchControlsEnabled
 	GuiService.TouchControlsEnabled = false
-
-	-- Battle camera, relative to the arena's Center.
-	local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
-	local camera = Workspace.CurrentCamera
-	if center and center:IsA("BasePart") and camera then
-		local c = ArenaLayout.Camera
-		local from = center.CFrame:PointToWorldSpace(Vector3.new(c.position.x, c.position.y, c.position.z))
-		local to = center.CFrame:PointToWorldSpace(Vector3.new(c.lookAt.x, c.lookAt.y, c.lookAt.z))
-		camera.CameraType = Enum.CameraType.Scriptable
-		camera.CFrame = CFrame.lookAt(from, to)
-		camera.FieldOfView = c.fieldOfView
-	end
 end
 
 local function leave(view: ArenaView)
@@ -276,11 +276,6 @@ local function leave(view: ArenaView)
 		GuiService.TouchControlsEnabled = view.touchControls
 	end
 	view.touchControls = nil
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera.CameraType = Enum.CameraType.Custom
-		camera.FieldOfView = 70
-	end
 end
 
 -- Call with every snapshot (and when the hand arrives). `closed` = the battle was cleaned up.

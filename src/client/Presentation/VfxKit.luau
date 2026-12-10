@@ -16,7 +16,6 @@ local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry"
 local VfxKit = {}
 
 VfxKit.MaxParts = 260 -- performance budget: kit parts alive at once; pieces past it are built but never shown
-VfxKit.ShakeBinding = "ArcaneVfxShake"
 
 -- Particle textures that ship with every Roblox client (no upload needed).
 VfxKit.Textures = table.freeze({
@@ -326,43 +325,34 @@ function VfxKit.bolt(parent: Instance, from: Vector3, to: Vector3, color: Color3
 	return points
 end
 
--- Camera shake for a heavy landing. Skipped with reduce motion and whenever the battle camera isn't in charge; the
--- camera goes back exactly where it was when the shaking stops.
-local shake = { strength = 0, ends = 0, length = 1, base = CFrame.identity, bound = false }
+-- Camera shake for a heavy landing (P8e: the battle camera adds it on top of each shot: VfxKit.shakeOffset). Skipped
+-- with reduce motion; the battle camera scales it by the player's camera setting and the shot's school, and by how far
+-- the camera stands (strengths are authored for the overview, about 50 studs off).
+local shake = { strength = 0, ends = 0, length = 1, seed = 0 }
 
 function VfxKit.shake(strength: number, seconds: number, reduce: boolean)
-	local camera = Workspace.CurrentCamera
-	if reduce or strength <= 0 or not camera or camera.CameraType ~= Enum.CameraType.Scriptable then
+	if reduce or strength <= 0 then
 		return
 	end
 	local now = os.clock()
+	if now >= shake.ends then
+		shake.strength = 0
+		shake.seed = math.random() * 100
+	end
 	shake.strength = math.max(shake.strength, strength)
 	shake.ends = math.max(shake.ends, now + seconds)
 	shake.length = math.max(shake.ends - now, 0.01)
-	if shake.bound then
-		return
+end
+
+-- The shake's offset now (identity once it has died down), at `scale` of its strength. No roll: P8e keeps the
+-- horizon level.
+function VfxKit.shakeOffset(scale: number): CFrame
+	local t = os.clock()
+	if t >= shake.ends or scale <= 0 or shake.strength <= 0 then
+		return CFrame.identity
 	end
-	shake.bound = true
-	shake.base = camera.CFrame
-	local seed = math.random() * 100
-	RunService:BindToRenderStep(VfxKit.ShakeBinding, Enum.RenderPriority.Camera.Value + 1, function()
-		local t = os.clock()
-		local scriptable = camera.CameraType == Enum.CameraType.Scriptable
-		if t >= shake.ends or not scriptable then
-			RunService:UnbindFromRenderStep(VfxKit.ShakeBinding)
-			shake.bound = false
-			shake.strength = 0
-			if scriptable then
-				camera.CFrame = shake.base
-			end
-			return
-		end
-		local s = shake.strength * ((shake.ends - t) / shake.length) ^ 2
-		local x = math.noise(seed, t * 22) * s
-		local y = math.noise(seed + 7, t * 22) * s
-		local roll = math.noise(seed + 13, t * 18) * s * 0.03
-		camera.CFrame = shake.base * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, roll)
-	end)
+	local s = shake.strength * scale * ((shake.ends - t) / shake.length) ^ 2
+	return CFrame.new(math.noise(shake.seed, t * 22) * s, math.noise(shake.seed + 7, t * 22) * s, 0)
 end
 
 function VfxKit.sound(parent: Instance, key: string, at: Vector3, pitch: number?)

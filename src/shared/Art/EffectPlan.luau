@@ -49,6 +49,7 @@ export type Cue = {
 	look: string?, -- A (VFX overhaul): the spell's signature look (SpellLooks); nil = the plain effect
 	power: number?, -- with `look`: the spell's energy cost, so bigger spells get bigger spectacle
 	phase: number?, -- A batch 7: BossSurge cues: the phase the boss entered (its school: TelegraphArt.phaseSchool)
+	event: number?, -- P8e: the index of the event the cue shows (the battle camera films each event's beats)
 }
 
 export type Visual = {
@@ -588,8 +589,10 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 	local cues: { Cue } = {}
 	local landsAt: { number } = {}
 	local t = 0
+	local current = 0 -- P8e: the event being planned
 	local function add(cue: Cue)
 		if #cues < EffectPlan.MaxCues then
+			cue.event = current
 			table.insert(cues, cue)
 		end
 	end
@@ -611,6 +614,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 		return nil, nil
 	end
 	for index, event in events do
+		current = index
 		local landed: number? = nil
 		if event.kind == "Reaction" then
 			ownEffects = false -- a shield after a reaction (Living Bastion) is the reaction's, not the spell's
