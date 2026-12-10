@@ -152,6 +152,11 @@ ProgressionConfig.BattleRewards = table.freeze({
 		currency = 45,
 		drops = table.freeze({ { item = "hollow_shard", chance = 1, count = 2 } }),
 	}),
+	training_sentinel = table.freeze({ -- P10c: the guided first battle
+		xp = 30,
+		currency = 10,
+		drops = table.freeze({}),
+	}),
 	thornling_thicket = table.freeze({
 		xp = 40,
 		currency = 15,

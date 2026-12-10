@@ -12,6 +12,9 @@ local ArenaView = require("./Presentation/ArenaView")
 local BattleHud = require("./UI/BattleHud")
 local BattleState = require("./UI/BattleState")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local GuideHud = require("./UI/GuideHud")
+local GuideTips = require("./UI/GuideTips")
+local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local SpellEffects = require("./Presentation/SpellEffects")
 local StatusFx = require("./Presentation/StatusFx")
 local TapTargeting = require("./UI/TapTargeting")
@@ -113,6 +116,43 @@ UserInputService.InputEnded:Connect(function(input: InputObject, processed: bool
 	end
 end)
 
+-- P10c: battle tips (GuideTips picks one, GuideHud draws it). The player's guide state comes with their progress
+-- updates; seen tips and "Skip tips" go back as progress requests.
+local progressRequest = remote(ProgressTypes.Remotes.Request)
+local guide = GuideTips.new()
+local guideHud = GuideHud.new(hud.root, {
+	onGotIt = function()
+		local id = GuideTips.dismiss(guide)
+		if id then
+			progressRequest:FireServer({ kind = "SeenTip", tipId = id })
+		end
+	end,
+	onSkip = function()
+		GuideTips.skip(guide)
+		progressRequest:FireServer({ kind = "SkipGuide" })
+	end,
+})
+remote(ProgressTypes.Remotes.Update).OnClientEvent:Connect(function(update)
+	if type(update) == "table" and type(update.view) == "table" then
+		GuideTips.applyView(guide, update.view.guide)
+	end
+end)
+progressRequest:FireServer({ kind = "Refresh" }) -- the guide state, in case the first update came before this listened
+local function stepGuide(view: BattleState.View, shown: CombatTypes.BattleSnapshot?)
+	local ctx = GuideTips.context(view, shown, BattleState.isPlaying(state))
+	local tip, newly = GuideTips.step(guide, ctx)
+	for _, id in newly do
+		progressRequest:FireServer({ kind = "SeenTip", tipId = id })
+	end
+	local myRow
+	for i, row in view.party do
+		if row.isMe then
+			myRow = i
+		end
+	end
+	GuideHud.render(guideHud, tip, hud.layout, hud.root.AbsoluteSize, myRow)
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = now()
 	if BattleState.advance(state, t) then
@@ -124,7 +164,9 @@ RunService.RenderStepped:Connect(function()
 	-- A batch 7: enemy plans on the targets' daises. P10a: only while players plan; they fade as soon as a round
 	-- starts playing (the screen still shows the planning snapshot until it has played).
 	TelegraphFx.sync(arena, if BattleState.isPlaying(state) then nil else shown, state.reduceMotion)
-	BattleHud.render(hud, BattleState.view(state, t))
+	local view = BattleState.view(state, t)
+	BattleHud.render(hud, view)
+	stepGuide(view, shown) -- P10c
 end)
 
 print(`[ArcaneAcademy] client loaded, combat protocol v{CombatTypes.ProtocolVersion}`)

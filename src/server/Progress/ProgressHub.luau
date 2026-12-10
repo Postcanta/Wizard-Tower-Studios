@@ -15,6 +15,7 @@
 
 local Battle = require("../Combat/Battle")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local GuideConfig = require("@game/ReplicatedStorage/Shared/Progression/GuideConfig")
 local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory")
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
@@ -32,6 +33,7 @@ export type Config = {
 	getProfile: (player: PlayerRef) -> ProfileData?,
 	roll: () -> number, -- [0, 1), server RNG, for drops
 	clock: () -> number,
+	guidePreview: (() -> boolean)?, -- P10c: Studio's guide preview (GuideConfig.PreviewAttribute)
 }
 
 export type Hub = {
@@ -65,7 +67,8 @@ local function battleStats(data: ProfileData): ProgressTypes.BattleStats
 	}
 end
 
-function ProgressHub.view(data: ProfileData): ProgressTypes.ProgressView
+-- `guidePreview`: show the guide as a new player would see it (Studio's preview).
+function ProgressHub.view(data: ProfileData, guidePreview: boolean?): ProgressTypes.ProgressView
 	local quests = {}
 	for _, quest in QuestConfig.Quests do
 		local status = Quests.status(data, quest.id)
@@ -93,7 +96,27 @@ function ProgressHub.view(data: ProfileData): ProgressTypes.ProgressView
 		battleStats = battleStats(data),
 		quests = quests,
 		stats = table.clone(data.stats),
+		guide = if guidePreview
+			then { tipsOn = true, seen = {}, done = false }
+			else { -- P10c
+				tipsOn = GuideConfig.tipsOn(data),
+				seen = GuideConfig.seen(data),
+				done = data.claimed[GuideConfig.DoneKey] == true,
+			},
 	}
+end
+
+-- P10c: whether this player's next solo fight at GuideConfig.Replaces should be the guided battle (false while their
+-- save is loading: they get the usual fight).
+function ProgressHub.needsGuide(hub: Hub, player: PlayerRef): boolean
+	local data = hub.config.getProfile(player)
+	return data ~= nil and (GuideConfig.needsGuide(data) or ProgressHub.guidePreview(hub))
+end
+
+-- P10c: Studio's guide preview is on.
+function ProgressHub.guidePreview(hub: Hub): boolean
+	local preview = hub.config.guidePreview
+	return preview ~= nil and preview() == true
 end
 
 -- Sends the player their current view (with a reward or a refusal reason if there is one).
@@ -116,7 +139,7 @@ function ProgressHub.sendUpdate(
 		{
 			protocolVersion = ProgressTypes.ProtocolVersion,
 			seq = seq,
-			view = ProgressHub.view(data),
+			view = ProgressHub.view(data, ProgressHub.guidePreview(hub)),
 			reward = reward,
 			reason = reason,
 			dialogue = dialogue,
@@ -165,6 +188,9 @@ function ProgressHub.battleFinished(hub: Hub, player: PlayerRef, won: boolean, e
 	hub.paid[key] = true
 	hub.paidCount += 1
 	local summary = Rewards.battleFinished(data, enemyKind, won, hub.config.roll)
+	if won and enemyKind == GuideConfig.Encounter then
+		data.claimed[GuideConfig.DoneKey] = true -- P10c: the guided battle is done (lost, it is offered again)
+	end
 	if won then
 		Quests.onEvent(data, { kind = "Defeat", enemy = enemyKind })
 	end
@@ -232,6 +258,11 @@ function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 	elseif r.kind == "Unequip" then
 		ok = Inventory.unequip(data, r.slot)
 		reason = if ok then nil else "nothing equipped there"
+	elseif r.kind == "SeenTip" then -- P10c
+		ok = GuideConfig.markSeen(data, r.tipId)
+		reason = if ok then nil else "unknown tip"
+	elseif r.kind == "SkipGuide" then -- P10c
+		GuideConfig.skip(data)
 	elseif r.kind == "AcceptQuest" or r.kind == "TurnIn" then
 		talkingTo = talkingNow(hub, player)
 		local quest = QuestConfig.get(r.questId)

@@ -51,6 +51,24 @@ its own look and "Team-up! <name>" shows in the two schools' colors. These need 
 - Anything confusing: what to click, what a card does, why a spell was refused?
 - Phones: are cards, targets and buttons easy to hit? Is text readable?
 
+## The guided first battle (P10c)
+
+A new player's first solo fight at the Battle Gate or the Sentinel Stone is the guided battle against the Training
+Sentinel (450 health, soft hits). Its rounds are scripted: a spark, a ward, a telegraphed Training Slam that lands the
+round after, then sparks. Tips come up one at a time: a welcome, your hand, picking a target, energy (round 2), enemy
+plans (round 3), and team-ups (later, with a friend and a card that can team up). Each shows once; "Skip tips" ends
+them and the guided battle. Tips only show in a player's first 10 battles, so players from before the guide don't get
+them.
+
+Your own save has battles won, so to see it: in Studio, give ServerScriptService a boolean attribute `GuidePreview`
+set to true before pressing Play. A solo fight at the Gate or the Stone is then the guided battle, and every tip shows
+again each session. Look at:
+- Does each tip point at the right thing, and leave what it points at visible and tappable?
+- Do the tips come at sensible moments, and go away when you do what they say?
+- Is the Training Sentinel too easy, or confusing (the ward, the slam)?
+- On a phone, do the tips cover too much of the arena?
+Turn the attribute off (or delete it) when you're done.
+
 ## How to report
 
 A short note per problem is enough: the fight, the spell or enemy, what you saw, and what you expected. Screenshots

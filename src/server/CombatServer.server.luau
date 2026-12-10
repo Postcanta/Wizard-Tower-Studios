@@ -15,6 +15,7 @@ local BattleHub = require("./Combat/BattleHub")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatRules = require("./Gameplay/CombatRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local GuideConfig = require("@game/ReplicatedStorage/Shared/Progression/GuideConfig")
 local Lobby = require("./Combat/Lobby")
 local PlayerData = require("./Data/PlayerData")
 local ProgressHub = require("./Progress/ProgressHub")
@@ -62,6 +63,11 @@ local progress = ProgressHub.new({
 		return random:NextNumber()
 	end,
 	clock = clock,
+	-- P10c: the guide on any save, in Studio only (GuideConfig.PreviewAttribute), for playtests.
+	guidePreview = function(): boolean
+		return RunService:IsStudio()
+			and game:GetService("ServerScriptService"):GetAttribute(GuideConfig.PreviewAttribute) == true
+	end,
 })
 World.start(progress) -- NPC prompts and zones (QuestConfig ids on Studio-built objects)
 
@@ -109,7 +115,9 @@ for encounterId in BattleRules.Encounters do
 			end
 		end
 		if #ready > 0 then
-			local battle, err = BattleHub.startBattle(hub, ready, encounterId)
+			-- P10c: a new player's first solo fight here is the guided battle (GuideConfig).
+			local solo = #ready == 1 and ProgressHub.needsGuide(progress, ready[1])
+			local battle, err = BattleHub.startBattle(hub, ready, GuideConfig.encounterFor(encounterId, #ready, solo))
 			if not battle then
 				warn(`[ArcaneAcademy] could not start battle: {err}`)
 			end

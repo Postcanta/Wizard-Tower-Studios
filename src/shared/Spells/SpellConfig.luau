@@ -569,6 +569,38 @@ local ENEMY_SPELLS: { Spell } = {
 		effects = { { kind = "Damage", min = 70, max = 90 }, { kind = "Weaken", percent = 20 } },
 		looksLike = "tempest_static_hex",
 	},
+	-- P10c: the Training Sentinel's spells (the guided first battle): soft, so a new player has room to learn.
+	{
+		id = "training_spark",
+		school = "Tempest",
+		displayName = "Training Spark",
+		description = "A practice spark deals 40-50 damage.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 40, max = 50 } },
+		looksLike = "tempest_static_strike",
+	},
+	{
+		id = "training_ward",
+		school = "Glacier",
+		displayName = "Training Ward",
+		description = "Practice crystal that absorbs 60 damage.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Shield", amount = 60 } },
+		looksLike = "glacier_crystal_barrier",
+	},
+	{
+		id = "training_slam",
+		school = "Tempest",
+		displayName = "Training Slam",
+		description = "Winds up for a round, then crashes down for 110-130 damage. A freeze or interrupt breaks it.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 110, max = 130 } },
+		looksLike = "tempest_thunder_drake",
+		charge = 1,
+	},
 }
 
 local byId: { [string]: Spell } = {}
