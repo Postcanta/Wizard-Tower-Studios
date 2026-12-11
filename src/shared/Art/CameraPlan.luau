@@ -70,6 +70,7 @@ local CameraPlan = {}
 
 CameraPlan.Modes = table.freeze({ "Full", "Minimal", "Off" } :: { Mode })
 CameraPlan.DefaultMode = "Full" :: Mode
+CameraPlan.CasterLead = 0.5 -- P10e: seconds a caster's shot starts before their rune (EffectPlan.Timing.BeforeCast)
 CameraPlan.MinShot = 0.4 -- seconds: anything shorter folds into the shot next to it
 CameraPlan.MaxShots = table.freeze({ 2, 3, 3, 4 }) -- by spell cost (1, 2, 3, 4+): basic, intermediate, advanced
 CameraPlan.CasterShare = 0.5 -- of a creature or area spell's cast: the caster, then the manifestation
@@ -648,6 +649,19 @@ function CameraPlan.plan(events: { PresentationEvent }, cues: { Cue }, finish: n
 		local nextOne = shots[i + 1]
 		local limit = if nextOne then nextOne.at else finish
 		s.duration = math.max(math.min(s.at + s.duration, limit) - s.at, 0)
+	end
+	-- P10e: a caster's shot starts a little before their rune (in EffectPlan's pause before a cast), so the camera
+	-- has arrived when the rune starts; the shot before gives up that time, keeping at least MinShot.
+	for i = 2, #shots do
+		local s, before = shots[i], shots[i - 1]
+		if s.kind == "Caster" or (s.kind == "Boss" and s.moment == "Release") then
+			local lead = math.min(CameraPlan.CasterLead, before.duration - CameraPlan.MinShot)
+			if lead > 0 then
+				s.at -= lead
+				s.duration += lead
+				before.duration -= lead
+			end
+		end
 	end
 	return shots
 end

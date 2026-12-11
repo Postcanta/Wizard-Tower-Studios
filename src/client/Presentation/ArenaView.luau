@@ -212,6 +212,12 @@ local function spawnEnemies(view: ArenaView, snapshot: BattleSnapshot)
 			if m and template and template:IsA("Model") then
 				local model = template:Clone()
 				model:PivotTo(m.CFrame)
+				-- P10e (external playtest: the Sentinel and Thornlings had their backs to the players): a figure
+				-- faces where its Body looks; turn it round if that points away from the players' side.
+				local body = model:FindFirstChild("Body", true)
+				if body and body:IsA("BasePart") and body.CFrame.LookVector:Dot(m.CFrame.LookVector) < 0 then
+					model:PivotTo(m.CFrame * CFrame.Angles(0, math.pi, 0))
+				end
 				model.Parent = view.folder
 				view.enemies[p.id] = model
 			end

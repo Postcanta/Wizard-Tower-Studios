@@ -456,6 +456,9 @@ EffectPlan.Visuals = table.freeze({
 -- Pauses between beats, in seconds.
 EffectPlan.Timing = table.freeze({
 	AfterImpact = 0.35,
+	-- P10e (external playtest: an enemy's cast straight after yours played while the camera was still swinging
+	-- over): a pause before every cast but the round's first, which the camera uses to reach the next caster.
+	BeforeCast = 0.6,
 	AfterShield = 0.5,
 	AfterBurnFlare = 0.15,
 	AfterDefeat = 0.6,
@@ -625,6 +628,9 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			ownEffects = true
 			local spell = SpellConfig.ById[event.spellId]
 			local look, power = lookOf(event.spellId)
+			if t > 0 then
+				t += T.BeforeCast
+			end
 			if spell then
 				local draw = if reduceMotion then 0 else T.RuneDrawSeconds
 				add({
