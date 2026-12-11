@@ -261,7 +261,7 @@ return function(T)
 			end
 		end
 		T.equal(impacts, damage, "one impact per damage event")
-		T.truthy(finish > 0 and finish < 10, `round plays in {finish}s`)
+		T.truthy(finish > 0 and finish < 15, `round plays in {finish}s`) -- P10g: 2.5 s casts (was under 10)
 
 		-- The bolt lands before its impact; the static strike falls from the sky onto P1.
 		local bolt, boltImpact, strike
@@ -372,7 +372,7 @@ return function(T)
 			end
 			for tier = 1, 4 do
 				local phases = Glyphs.phases(school, tier)
-				T.truthy(phases.trace >= 0.45 and phases.trace <= 0.9, `{g.name} traces in 0.45-0.9 s ({phases.trace})`)
+				T.truthy(phases.trace >= 1.3 and phases.trace <= 2.2, `{g.name} traces in 1.3-2.2 s ({phases.trace})`)
 				T.truthy(math.abs(phases.draw - phases.anticipation - phases.trace - phases.completion) < 1e-9, "draw")
 				local route = Glyphs.route(g, phases.trace)
 				local last = route[#route]
@@ -406,7 +406,14 @@ return function(T)
 		T.equal(Glyphs.tierOf("ember_inferno_wyrm"), 4, "a 4-cost summon")
 		T.equal(Glyphs.tierOf("enemy_stormbreak"), 4, "a charged boss attack")
 		T.truthy(Glyphs.phases("Ember", 4).draw > Glyphs.phases("Ember", 1).draw, "stronger spells take longer")
-		T.truthy(Glyphs.phases("Ember", 1).draw <= 0.9, "a basic cast is no slower than the old rune (0.9 s)")
+		for _, school in { "Ember", "Glacier", "Tempest", "Verdant", "Zephyr" } do
+			local basic = Glyphs.phases(school, 1)
+			T.truthy(
+				math.abs(basic.draw - 2.5) < 1e-9,
+				`a basic {school} cast goes off at 2.5 s (P10g: the user's pace)`
+			)
+			T.truthy(basic.anticipation >= 0.25 and basic.completion >= 0.25, `{school} still raises and finishes`)
+		end
 	end)
 
 	T.test("A29: every cast draws its school's rune first; reduce motion shows it at once", function()

@@ -1071,7 +1071,9 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 	return cues, finish, landsAt
 end
 
-EffectPlan.MaxPlaybackSeconds = 20 -- U23: the server never waits longer than this for clients to show a round
+-- U23: the server never waits longer than this for clients to show a round. P10g: 45 (was 20): with 2.5 s casts a
+-- busy round of six or seven casts runs past 20 s, and planning would start under it.
+EffectPlan.MaxPlaybackSeconds = 45
 
 -- How long clients take to show these events at full motion (U23). The server adds it to the next deadline.
 function EffectPlan.playbackSeconds(events: { PresentationEvent }): number

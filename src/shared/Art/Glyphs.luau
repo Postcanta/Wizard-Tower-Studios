@@ -59,7 +59,8 @@ local Glyphs = {}
 -- standard R15's); enemies (no arms: the tip floats) a little bigger, further out. The camera frames the glyph from
 -- the same numbers.
 Glyphs.Place = table.freeze({
-	Players = table.freeze({ right = 1, up = 1, forward = 1.4, size = 1.3 }),
+	-- (P10g: framed at tier 3 this still covers the bigger glyph; a bigger sphere put P2 back in P1's phone shot.)
+	Players = table.freeze({ right = 1.1, up = 1, forward = 1.3, size = 1.65 }),
 	Enemies = table.freeze({ right = 0, up = 1, forward = 3, size = 1.5 }),
 } :: { [string]: Place })
 
@@ -70,10 +71,12 @@ Glyphs.Spacing = 0.04 -- glyph units between sampled points (about 0.05 studs on
 Glyphs.Scale = table.freeze({ 1, 1.08, 1.16, 1.32 }) -- of the glyph's size
 -- stylua: ignore
 Glyphs.TierPhases = table.freeze({
-	table.freeze({ anticipation = 0.15, trace = 0.55, completion = 0.15, release = 0.18, recovery = 0.35 }),
-	table.freeze({ anticipation = 0.18, trace = 0.62, completion = 0.17, release = 0.2, recovery = 0.38 }),
-	table.freeze({ anticipation = 0.22, trace = 0.72, completion = 0.2, release = 0.22, recovery = 0.4 }),
-	table.freeze({ anticipation = 0.25, trace = 0.82, completion = 0.23, release = 0.25, recovery = 0.45 }),
+	-- P10g: the user set it: a basic spell goes off 2.5 s into its cast (the first cut was 0.85); stronger ones a
+	-- little later (2.6, 2.75, 2.9 s).
+	table.freeze({ anticipation = 0.4, trace = 1.7, completion = 0.4, release = 0.3, recovery = 0.55 }),
+	table.freeze({ anticipation = 0.42, trace = 1.76, completion = 0.42, release = 0.31, recovery = 0.56 }),
+	table.freeze({ anticipation = 0.44, trace = 1.87, completion = 0.44, release = 0.32, recovery = 0.58 }),
+	table.freeze({ anticipation = 0.46, trace = 1.98, completion = 0.46, release = 0.34, recovery = 0.6 }),
 })
 
 local function catmull(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point
@@ -215,17 +218,20 @@ function Glyphs.tierOf(spellId: string?): number
 	return math.clamp(spell.cost, 1, 4)
 end
 
--- The cast's beats in seconds for this school at this tier.
+-- The cast's beats in seconds for this school at this tier. Every school's spell goes off at its tier's time; a
+-- school's tempo shares it out (P10g): a quick school (Tempest) draws faster and holds longer either side.
 function Glyphs.phases(school: string?, tier: number): Phases
 	local base = Glyphs.TierPhases[math.clamp(tier, 1, 4)]
+	local draw = base.anticipation + base.trace + base.completion
 	local trace = base.trace * Glyphs.of(school).style.tempo
+	local holds = (draw - trace) / (base.anticipation + base.completion)
 	return {
-		anticipation = base.anticipation,
+		anticipation = base.anticipation * holds,
 		trace = trace,
-		completion = base.completion,
+		completion = base.completion * holds,
 		release = base.release,
 		recovery = base.recovery,
-		draw = base.anticipation + trace + base.completion,
+		draw = draw,
 	}
 end
 
