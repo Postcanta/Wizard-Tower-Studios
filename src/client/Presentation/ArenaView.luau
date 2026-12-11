@@ -26,6 +26,9 @@ export type ArenaView = {
 	-- started from the Sentinel Stone in the wood returns the player to the wood; A20).
 	saved: { walkSpeed: number, jumpHeight: number, jumpPower: number, pivot: CFrame }?,
 	touchControls: boolean?, -- GuiService.TouchControlsEnabled before the battle, put back on leave
+	myId: string?, -- this player's participant id in the battle
+	placed: Model?, -- P10d: the character last stood on its dais (a respawned one is placed again)
+	tryAt: number, -- P10d: when placing may next be tried (it waits for the character and the slot marker)
 }
 
 local ArenaView = {}
@@ -55,7 +58,17 @@ function ArenaView.findAsset(key: string): Instance?
 end
 
 function ArenaView.new(): ArenaView
-	return { folder = nil, battleId = nil, enemies = {}, snapshot = nil, saved = nil, touchControls = nil }
+	return {
+		folder = nil,
+		battleId = nil,
+		enemies = {},
+		snapshot = nil,
+		saved = nil,
+		touchControls = nil,
+		myId = nil,
+		placed = nil,
+		tryAt = 0,
+	}
 end
 
 local function arena(): Instance?
@@ -206,6 +219,36 @@ local function spawnEnemies(view: ArenaView, snapshot: BattleSnapshot)
 	end
 end
 
+-- Stand the player on their dais, facing the enemy, and hold them there. P10d (found in the external playtest: a
+-- player who reset mid-battle stood back at the academy, and one boss fight never moved its player at all): placing
+-- waits for a living character and the slot marker, and a respawned character is placed again (ArenaView.keepPlaced).
+local function place(view: ArenaView): boolean
+	local snapshot = view.snapshot
+	local me = view.myId and snapshot and participant(snapshot, view.myId)
+	local m = me and marker(me.team, me.slot)
+	local char, humanoid, root = character()
+	if not (m and char and humanoid and root and humanoid.Health > 0) then
+		return false
+	end
+	local at = m.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
+	local facing = if center and center:IsA("BasePart") then center.Position else at - m.CFrame.LookVector
+	if not view.saved then -- the first character's: where it goes back to, and its movement
+		view.saved = {
+			walkSpeed = humanoid.WalkSpeed,
+			jumpHeight = humanoid.JumpHeight,
+			jumpPower = humanoid.JumpPower,
+			pivot = char:GetPivot(),
+		}
+	end
+	char:PivotTo(CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z)))
+	humanoid.WalkSpeed = 0
+	humanoid.JumpHeight = 0
+	humanoid.JumpPower = 0
+	view.placed = char
+	return true
+end
+
 local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	local folder = Instance.new("Folder")
 	folder.Name = "ArcaneBattleLocal"
@@ -229,25 +272,8 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 
 	spawnEnemies(view, snapshot)
 
-	-- Stand the player on their dais, facing the enemy, and hold them there.
-	local me = myId and participant(snapshot, myId)
-	local m = me and marker(me.team, me.slot)
-	local char, humanoid, root = character()
-	if m and char and humanoid and root then
-		local at = m.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
-		local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
-		local facing = if center and center:IsA("BasePart") then center.Position else at - m.CFrame.LookVector
-		view.saved = {
-			walkSpeed = humanoid.WalkSpeed,
-			jumpHeight = humanoid.JumpHeight,
-			jumpPower = humanoid.JumpPower,
-			pivot = char:GetPivot(),
-		}
-		char:PivotTo(CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z)))
-		humanoid.WalkSpeed = 0
-		humanoid.JumpHeight = 0
-		humanoid.JumpPower = 0
-	end
+	view.myId = myId
+	place(view)
 	-- Phones: hide the thumbstick and jump button while the player is held on the dais (found in the ALL11 phone
 	-- test: the thumbstick stayed on screen beside the hand and did nothing).
 	view.touchControls = GuiService.TouchControlsEnabled
@@ -272,6 +298,8 @@ local function leave(view: ArenaView)
 		humanoid.JumpPower = view.saved.jumpPower
 	end
 	view.saved = nil
+	view.placed = nil
+	view.myId = nil
 	if view.touchControls ~= nil then
 		GuiService.TouchControlsEnabled = view.touchControls
 	end
@@ -292,9 +320,28 @@ function ArenaView.sync(view: ArenaView, snapshot: BattleSnapshot?, myId: string
 	end
 	local current = snapshot :: BattleSnapshot
 	view.snapshot = current
+	view.myId = myId or view.myId
 	if not view.battleId and myId then
 		enter(view, current, myId)
 	end
+end
+
+-- P10d: call every frame. During a battle, a character not yet on its dais (still loading, respawned, or the
+-- marker not streamed in yet) is placed as soon as it can be; tries are spaced out.
+ArenaView.RetrySeconds = 0.25
+function ArenaView.keepPlaced(view: ArenaView, t: number)
+	if not view.battleId then
+		return
+	end
+	local char = Players.LocalPlayer.Character
+	if char and view.placed == char then
+		return
+	end
+	if t < view.tryAt then
+		return
+	end
+	view.tryAt = t + ArenaView.RetrySeconds
+	place(view)
 end
 
 -- Call every frame with the snapshot as the screen shows it (U23: BattleState.shownSnapshot), so a summon appears

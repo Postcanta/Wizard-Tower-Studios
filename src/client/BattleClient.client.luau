@@ -32,6 +32,18 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+-- P10d: no Reset Character in the Roblox menu (found in the external playtest: resetting mid-battle left the player
+-- at the academy while the battle went on). SetCore waits until the core scripts have registered it.
+task.spawn(function()
+	local StarterGui = game:GetService("StarterGui")
+	for _ = 1, 20 do
+		if pcall(StarterGui.SetCore, StarterGui, "ResetButtonCallback", false) then
+			return
+		end
+		task.wait(0.5)
+	end
+end)
+
 local state = BattleState.new()
 local arena = ArenaView.new() -- 3D side of the battle (A10)
 local battleCamera = BattleCamera.new() -- P8e: the battle camera director
@@ -178,6 +190,7 @@ end
 
 RunService.RenderStepped:Connect(function()
 	local t = now()
+	ArenaView.keepPlaced(arena, t) -- P10d: a character not on its dais yet (loading, respawned) is placed
 	if BattleState.advance(state, t) then
 		ArenaView.sync(arena, state.snapshot, state.myId, state.closed)
 	end
