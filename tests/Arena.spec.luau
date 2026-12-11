@@ -372,7 +372,7 @@ return function(T)
 			end
 			for tier = 1, 4 do
 				local phases = Glyphs.phases(school, tier)
-				T.truthy(phases.trace >= 0.45 and phases.trace <= 0.9, `{g.name} traces in 0.45-0.9 s ({phases.trace})`)
+				T.truthy(phases.trace >= 0.8 and phases.trace <= 1.4, `{g.name} traces in 0.8-1.4 s ({phases.trace})`)
 				T.truthy(math.abs(phases.draw - phases.anticipation - phases.trace - phases.completion) < 1e-9, "draw")
 				local route = Glyphs.route(g, phases.trace)
 				local last = route[#route]
@@ -406,7 +406,7 @@ return function(T)
 		T.equal(Glyphs.tierOf("ember_inferno_wyrm"), 4, "a 4-cost summon")
 		T.equal(Glyphs.tierOf("enemy_stormbreak"), 4, "a charged boss attack")
 		T.truthy(Glyphs.phases("Ember", 4).draw > Glyphs.phases("Ember", 1).draw, "stronger spells take longer")
-		T.truthy(Glyphs.phases("Ember", 1).draw <= 1.2, "a basic cast goes off within 1.2 s (P10g: the user's pace)")
+		T.truthy(Glyphs.phases("Ember", 1).draw <= 1.8, "a basic cast goes off within 1.8 s (P10g: the user's pace)")
 	end)
 
 	T.test("A29: every cast draws its school's rune first; reduce motion shows it at once", function()

@@ -59,6 +59,7 @@ local Glyphs = {}
 -- standard R15's); enemies (no arms: the tip floats) a little bigger, further out. The camera frames the glyph from
 -- the same numbers.
 Glyphs.Place = table.freeze({
+	-- (P10g: framed at tier 3 this still covers the bigger glyph; a bigger sphere put P2 back in P1's phone shot.)
 	Players = table.freeze({ right = 1.1, up = 1, forward = 1.3, size = 1.65 }),
 	Enemies = table.freeze({ right = 0, up = 1, forward = 3, size = 1.5 }),
 } :: { [string]: Place })
@@ -70,11 +71,11 @@ Glyphs.Spacing = 0.04 -- glyph units between sampled points (about 0.05 studs on
 Glyphs.Scale = table.freeze({ 1, 1.08, 1.16, 1.32 }) -- of the glyph's size
 -- stylua: ignore
 Glyphs.TierPhases = table.freeze({
-	-- P10g: the user asked for slower casts (a basic spell goes off at 1.1 s, was 0.85).
-	table.freeze({ anticipation = 0.2, trace = 0.7, completion = 0.2, release = 0.2, recovery = 0.4 }),
-	table.freeze({ anticipation = 0.21, trace = 0.75, completion = 0.21, release = 0.21, recovery = 0.42 }),
-	table.freeze({ anticipation = 0.23, trace = 0.8, completion = 0.22, release = 0.23, recovery = 0.44 }),
-	table.freeze({ anticipation = 0.25, trace = 0.85, completion = 0.25, release = 0.25, recovery = 0.48 }),
+	-- P10g: the user asked twice for slower casts (a basic spell goes off at 1.65 s; the first cut was 0.85).
+	table.freeze({ anticipation = 0.3, trace = 1.05, completion = 0.3, release = 0.25, recovery = 0.5 }),
+	table.freeze({ anticipation = 0.31, trace = 1.1, completion = 0.31, release = 0.26, recovery = 0.51 }),
+	table.freeze({ anticipation = 0.33, trace = 1.18, completion = 0.33, release = 0.28, recovery = 0.53 }),
+	table.freeze({ anticipation = 0.35, trace = 1.25, completion = 0.35, release = 0.3, recovery = 0.55 }),
 })
 
 local function catmull(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point

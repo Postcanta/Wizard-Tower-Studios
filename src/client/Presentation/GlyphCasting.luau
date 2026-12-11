@@ -158,10 +158,12 @@ end
 -- The caster's arm, from the rig's own attachments (the same in any pose, so it holds for any avatar's proportions):
 -- the shoulder, the upper and lower arm's length, and the wand tip seen from the wrist (in the hand's frame).
 export type Arm = { shoulder: Attachment, length: number, grip: Vector3, reach: number }
-GlyphCasting.Reach = 0.92 -- the share of the arm and wand's full reach the glyph may use
+GlyphCasting.Reach = 1 -- the share of the arm and wand's full reach the glyph may use
 -- Where the glyph hangs from the wand shoulder, in shares of that reach: forward, up, and in toward the body's middle.
 -- (Seen in Studio from the stage-side caster shot: on the shoulder line the glyph's edge crossed the face.)
--- P10g: the user asked for a bigger glyph: closer in and a longer reach make room for one about a third bigger.
+-- P10g: the user asked twice for a bigger glyph: the whole of a longer reach (the wand leans out along the arm for
+-- the far corners) makes room for one about half again the first cut's size. Seen in Studio: hung closer, or with a
+-- longer wand, the tip lost the line in the low inner corner; with the torso in the IK chain it lost it everywhere.
 GlyphCasting.Hold = { forward = 0.4, up = 0.12, inward = -0.12 }
 function GlyphCasting.armOf(character: Model, tip: Attachment): Arm?
 	local function at(part: string, name: string): Attachment?
@@ -293,7 +295,7 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 		local q = (a + b) ^ 2 - 2 * (a * a + b * b + c * c - R * R)
 		local most = if q > 0 then (-(a + b) + math.sqrt(q)) / 2 else half
 		-- Stronger spells draw bigger, up to the most the arm can trace.
-		half = most * (scale / Glyphs.Scale[4]) ^ 0.35
+		half = most * (scale / Glyphs.Scale[4]) ^ 0.25
 	end
 	local glyphFrame = CFrame.lookAt(center, center - spec.frame.LookVector)
 	local function local3(p: Glyphs.Point, depth: number?): Vector3
