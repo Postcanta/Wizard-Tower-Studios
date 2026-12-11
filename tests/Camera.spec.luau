@@ -595,14 +595,12 @@ return function(T)
 					cut = false,
 				}
 				local pose = CameraPlan.pose(s, sc, view, 0.5, { mode = "Full", reduce = true, planning = planning })
-				-- Short screens (phones) frame wider: P2 stays at the edge of P1's caster shot there, since clearing it
-				-- would cross the action line (a known limit, docs/CAMERA.md).
-				local excused = h < 600 and case[1] == "Caster" and case[2] == "P1"
-				if not excused then
-					total += 1
-					if not CameraPlan.cluttered(pose, sc, s, view) then
-						clear += 1
-					end
+				-- P8i: short screens (phones) frame wider; P1's caster shot used to keep P2 at its edge there.
+				total += 1
+				if not CameraPlan.cluttered(pose, sc, s, view) then
+					clear += 1
+				else
+					print(`  cluttered: {w}x{h} {case[1]} from {case[2]}`)
 				end
 			end
 		end

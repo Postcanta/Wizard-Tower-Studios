@@ -33,7 +33,10 @@ it on the screen), `src/shared/Progression/CameraSetting.luau` (the saved settin
   angle takes the stage-side angle that needs the least lens (90°, 60°, 35°, 15°), judged at the creature's full
   size so it holds for the whole shot.
 - **Nothing in the foreground.** Close shots (caster, impact, shield, heal, status, reaction, boss) turn up to 36°
-  when another fighter would stand between the camera and its subject in frame.
+  when another fighter would stand between the camera and its subject in frame. When no turn clears it (phones: the
+  short view frames wide), the shot frames tighter step by step (margin 0.1, 0, -0.15, -0.3; negative crops the
+  subject's outline a little) and tries the turns again (P8i). On the tests' phone screens this takes P1's caster
+  shot, P2's shield shot and a boss shot to margin 0.1 down to -0.15; desktop screens never need it.
 
 ## Shots
 | Shot | Framing |
@@ -115,7 +118,7 @@ of lens or less. That a camera stays over the floor is checked by the tests (the
 the overview).
 
 Known limits:
-- Phones: P1's caster shot still shows P2 at the edge of the frame (the short battle view frames wider; clearing it
-  would cross the action line).
+- Phones: the tighter caster, shield and boss shots (P8i) are checked by the tests' geometry only, not seen on a
+  phone; at margin -0.15 the rune over the caster's head or their feet may be cut.
 - The phone screens were checked by the tests' geometry, not on a device. The Studio viewport is desktop-sized.
 - The Stormbound Colossus uses the Hollow Sentinel's figure in the place, so its shots were judged on that figure.
