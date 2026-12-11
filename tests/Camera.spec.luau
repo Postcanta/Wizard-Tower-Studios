@@ -218,6 +218,56 @@ return function(T)
 		T.equal(EffectPlan.playbackSeconds(events), math.min(finish, EffectPlan.MaxPlaybackSeconds))
 	end)
 
+	T.test("P10e: a later cast waits a moment, and the camera is on its caster before the rune starts", function()
+		local batches = battles(36)
+		local later, led, enemyLed = 0, 0, 0
+		for _, batch in batches do
+			local cues, finish = EffectPlan.plan(batch.events)
+			local shots = CameraPlan.plan(batch.events, cues, finish)
+			for index, event in batch.events do
+				if event.kind == "SpellCast" then
+					local start = math.huge
+					for _, cue in cues do
+						if cue.event == index then
+							start = math.min(start, cue.at)
+						end
+					end
+					if start < math.huge and start > 0 then
+						later += 1
+						-- The pause: nothing else starts in the BeforeCast seconds before this rune.
+						for _, cue in cues do
+							if cue.event ~= index and cue.at < start then
+								T.truthy(
+									cue.at <= start - EffectPlan.Timing.BeforeCast + 1e-6,
+									`a {cue.effect} starts {start - cue.at}s before the next cast`
+								)
+							end
+						end
+						for _, shot in shots do
+							if
+								shot.anchor[1] == event.casterId
+								and (shot.kind == "Caster" or shot.kind == "Boss")
+								and shot.at <= start + 1e-6
+								and shot.at + shot.duration > start
+							then
+								if start - shot.at >= CameraPlan.CasterLead - 1e-6 then
+									led += 1
+									if string.sub(event.casterId, 1, 1) == "E" then
+										enemyLed += 1
+									end
+								end
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+		T.truthy(later > 40, `enough later casts ({later})`)
+		T.truthy(led >= later * 0.8, `most later casts open on their caster early ({led} of {later})`)
+		T.truthy(enemyLed > 10, `enemy casts among them ({enemyLed})`)
+	end)
+
 	T.test("P8e: shots from real battles fit inside each round's effects, in order, sized to each spell", function()
 		local batches = battles(36)
 		T.truthy(#batches > 60, `enough rounds ({#batches})`)

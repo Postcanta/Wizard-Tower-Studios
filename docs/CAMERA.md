@@ -12,7 +12,11 @@ it on the screen), `src/shared/Progression/CameraSetting.luau` (the saved settin
 - **The effects' clock.** Each round's shots come from the same `EffectPlan.plan` as its effects, with the same reduce
   motion setting, and start when the effects start. A shot starts on a beat (the cast, the spell leaving the hand,
   the manifestation, the first hit) and ends on the next. The camera never adds a second to a round, never waits for
-  anything and sends nothing to the server. A battle plays the same in every camera mode.
+  anything and sends nothing to the server. A battle plays the same in every camera mode. P10e (external playtest:
+  an enemy's cast straight after the player's played while the camera was still swinging over): the effects now pause
+  0.6 s before every cast but a round's first (`EffectPlan.Timing.BeforeCast`, in every camera mode, and counted in
+  the server's wait for playback), and a caster's shot starts 0.5 s before their rune (`CameraPlan.CasterLead`), taken
+  from the shot before (which keeps at least `MinShot`). In the tests' battles 86% of later casts get the full lead.
 - **Derived, not fixed.** Every pose is solved from what it frames: the daises (slot markers), the figures on them
   (enemy figures at their live size), and the live bounds of a manifesting look (its parts in the effects folder,
   only growing during the shot so the camera doesn't pump). It also uses the arena's action line (players' daises

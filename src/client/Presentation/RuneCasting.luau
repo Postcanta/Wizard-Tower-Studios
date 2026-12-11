@@ -18,6 +18,9 @@ local RuneCasting = {}
 RuneCasting.Size = 3.2 -- studs across
 RuneCasting.Forward = 2.8 -- studs in front of the caster
 RuneCasting.Lift = 3.4 -- studs above the caster's aim point: over their head, so the battle camera behind them sees it
+-- P10e (external playtest: the symbol floated well above a player's head): a player's rune is drawn lower, from
+-- about chest to just over the head in front of them (the aim point is 3 studs up; a Roblox character about 5).
+RuneCasting.LiftByTeam = { Players = 1.6 } :: { [string]: number }
 RuneCasting.LineWidth = 0.3
 RuneCasting.TipSize = 0.5
 
@@ -68,7 +71,14 @@ function RuneCasting.draw(view: ArenaView.ArenaView, cue: Cue, folder: Folder): 
 		return nil
 	end
 	local color = Palette.color(cue.color)
-	local plane = from * CFrame.new(0, RuneCasting.Lift, -RuneCasting.Forward)
+	local team: string? = nil
+	for _, p in if view.snapshot then view.snapshot.participants else {} do
+		if p.id == cue.fromId then
+			team = p.team
+		end
+	end
+	local lift = (team and RuneCasting.LiftByTeam[team]) or RuneCasting.Lift
+	local plane = from * CFrame.new(0, lift, -RuneCasting.Forward)
 	local half = RuneCasting.Size / 2
 	local function local3(point: Runes.Point): Vector3
 		return Vector3.new(point.x * half, point.y * half, 0)
