@@ -82,6 +82,12 @@ SpellCard.NumberFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enu
 SpellCard.LabelFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold)
 SpellCard.BodyFont = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium)
 SpellCard.MaxRows = 5
+-- P8h: target icons stand out of the strip (a tile 1.5x its height beside the words, 2.1x alone, over the art's foot and the panel's top) and
+-- are tinted toward the side's color by this much.
+SpellCard.TargetIconScale = 1.5
+SpellCard.TargetIconAlone = 2.1 -- small cards: no strip words, so the icon alone in the middle can be bigger
+SpellCard.TargetIconCompact = 0.95
+SpellCard.TargetTint = 0.6
 SpellCard.MinLabelText = 10 -- px: below this the rows drop their words (icon and number only)
 SpellCard.MeasureMargin = 1.15 -- Montserrat runs about this much wider than Gotham, which measures it
 SpellCard.MinWordSize = 8 -- px: a row's words that only fit this small are left off (the inspection has them)
@@ -444,22 +450,34 @@ end
 -- Target marks: diamonds for enemies, circles for your side, one or three (CardTheme.Targets).
 local function drawMarks(holder: Frame, mark: CardTheme.TargetMark, size: number)
 	holder:ClearAllChildren()
+	local color = hex(if mark.side == "Enemy" then CardTheme.EnemyMark else CardTheme.AllyMark)
 	local icon = StatusIcons.get(mark.icon)
 	if icon then -- P8g: one icon from the card sheet says the side and the count
-		make("ImageLabel", {
-			Parent = holder,
-			Name = "TargetIcon",
-			ZIndex = 6,
-			BackgroundTransparency = 1,
+		-- P8h: a rim and a tint in the side's color (red enemies, green your side), so the side reads even
+		-- where the tile is small; the glyph's shape still says it without color.
+		local rim = math.max(1, math.floor(size * 0.07))
+		local plate = frame(holder, 6, {
+			Name = "TargetRim",
 			Size = UDim2.fromOffset(size, size),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = color,
+		})
+		corner(plate, 0.24)
+		make("ImageLabel", {
+			Parent = plate,
+			Name = "TargetIcon",
+			ZIndex = 7,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(rim, rim),
+			Size = UDim2.fromOffset(size - 2 * rim, size - 2 * rim),
 			Image = icon.image,
+			ImageColor3 = Color3.new(1, 1, 1):Lerp(color, SpellCard.TargetTint),
 			ImageRectOffset = Vector2.new(icon.x, icon.y),
 			ImageRectSize = Vector2.new(icon.size, icon.size),
 		})
 		holder.Size = UDim2.fromOffset(size, size)
 		return
 	end
-	local color = hex(if mark.side == "Enemy" then CardTheme.EnemyMark else CardTheme.AllyMark)
 	local step = size * 0.62
 	for i = 1, mark.count do
 		local x = (i - 1) * step + size / 2
@@ -673,8 +691,17 @@ local function layout(card: Card, spell: Spell, w: number, h: number, mode: Mode
 	place(card.strip, pad, stripTop, w - 2 * pad, stripH)
 	card.strip.BackgroundColor3 = main:Lerp(hex(theme.dark), 0.55)
 	local iconMark = StatusIcons.get(mark.icon) ~= nil -- a tile fills more of the strip than a drawn shape
-	local markSize =
-		math.floor(stripH * (if iconMark then (if compact then 0.78 else 0.92) else (if compact then 0.5 else 0.62)))
+	local markSize = math.floor(
+		stripH
+			* (
+				if iconMark
+					then (if compact
+						then SpellCard.TargetIconCompact
+						elseif math.floor(stripH * 0.58) >= SpellCard.MinStripText then SpellCard.TargetIconScale
+						else SpellCard.TargetIconAlone)
+					else (if compact then 0.5 else 0.62)
+			)
+	)
 	drawMarks(card.marks, mark, markSize)
 	local rows = SpellDetails.rows(spell)
 	if compact then
