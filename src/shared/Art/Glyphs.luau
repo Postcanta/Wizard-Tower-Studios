@@ -71,11 +71,12 @@ Glyphs.Spacing = 0.04 -- glyph units between sampled points (about 0.05 studs on
 Glyphs.Scale = table.freeze({ 1, 1.08, 1.16, 1.32 }) -- of the glyph's size
 -- stylua: ignore
 Glyphs.TierPhases = table.freeze({
-	-- P10g: the user asked twice for slower casts (a basic spell goes off at 1.65 s; the first cut was 0.85).
-	table.freeze({ anticipation = 0.3, trace = 1.05, completion = 0.3, release = 0.25, recovery = 0.5 }),
-	table.freeze({ anticipation = 0.31, trace = 1.1, completion = 0.31, release = 0.26, recovery = 0.51 }),
-	table.freeze({ anticipation = 0.33, trace = 1.18, completion = 0.33, release = 0.28, recovery = 0.53 }),
-	table.freeze({ anticipation = 0.35, trace = 1.25, completion = 0.35, release = 0.3, recovery = 0.55 }),
+	-- P10g: the user set it: a basic spell goes off 2.5 s into its cast (the first cut was 0.85); stronger ones a
+	-- little later (2.6, 2.75, 2.9 s).
+	table.freeze({ anticipation = 0.4, trace = 1.7, completion = 0.4, release = 0.3, recovery = 0.55 }),
+	table.freeze({ anticipation = 0.42, trace = 1.76, completion = 0.42, release = 0.31, recovery = 0.56 }),
+	table.freeze({ anticipation = 0.44, trace = 1.87, completion = 0.44, release = 0.32, recovery = 0.58 }),
+	table.freeze({ anticipation = 0.46, trace = 1.98, completion = 0.46, release = 0.34, recovery = 0.6 }),
 })
 
 local function catmull(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point
@@ -217,17 +218,20 @@ function Glyphs.tierOf(spellId: string?): number
 	return math.clamp(spell.cost, 1, 4)
 end
 
--- The cast's beats in seconds for this school at this tier.
+-- The cast's beats in seconds for this school at this tier. Every school's spell goes off at its tier's time; a
+-- school's tempo shares it out (P10g): a quick school (Tempest) draws faster and holds longer either side.
 function Glyphs.phases(school: string?, tier: number): Phases
 	local base = Glyphs.TierPhases[math.clamp(tier, 1, 4)]
+	local draw = base.anticipation + base.trace + base.completion
 	local trace = base.trace * Glyphs.of(school).style.tempo
+	local holds = (draw - trace) / (base.anticipation + base.completion)
 	return {
-		anticipation = base.anticipation,
+		anticipation = base.anticipation * holds,
 		trace = trace,
-		completion = base.completion,
+		completion = base.completion * holds,
 		release = base.release,
 		recovery = base.recovery,
-		draw = base.anticipation + trace + base.completion,
+		draw = draw,
 	}
 end
 
