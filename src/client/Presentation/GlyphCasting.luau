@@ -25,6 +25,17 @@ GlyphCasting.Step = 3 -- sampled glyph points per line segment (Glyphs.Spacing a
 GlyphCasting.WandLength = 1.3 -- studs from the grip to the tip of the wand made for casters who have none
 GlyphCasting.CoreWidth = 0.09 -- studs: the line's white-hot middle at tier 1
 GlyphCasting.GlowWidths = { 0.22, 0.46 } -- the softer glow round it (two layers; one on small screens)
+-- How bright it all is (seen in Studio: the arena's bloom turned a brighter line into a white blob over the face).
+GlyphCasting.Look = {
+	core = 0.25, -- how far the core is lerped from the school's color toward white-hot
+	brightness = 1, -- the line's Beam.Brightness (flaring at completion)
+	fades = { 0.45, 0.78 }, -- the glow layers' transparency
+	emission = { core = 0.7, glow = 0.35 }, -- Beam.LightEmission: lower keeps the school's color under the bloom
+	light = 0.8, -- the tip's PointLight
+	range = 6,
+	bead = 0.2, -- the tip's bead (studs at tier 1)
+	particles = 0.6, -- times the school's particle rate
+}
 
 -- Each school's manner. `amp`: how big the body moves; `sway`/`jitter`: extra motion while tracing; `raise`: where
 -- the wand is lifted to before the first stroke (studs right, up, forward of the aim point); `trace`: the
@@ -148,6 +159,9 @@ end
 -- the shoulder, the upper and lower arm's length, and the wand tip seen from the wrist (in the hand's frame).
 export type Arm = { shoulder: Attachment, length: number, grip: Vector3, reach: number }
 GlyphCasting.Reach = 0.85 -- the share of the arm and wand's full reach the glyph may use
+-- Where the glyph hangs from the wand shoulder, in shares of that reach: forward, up, and in toward the body's middle.
+-- (Seen in Studio from the stage-side caster shot: on the shoulder line the glyph's edge crossed the face.)
+GlyphCasting.Hold = { forward = 0.5, up = 0.12, inward = -0.1 }
 function GlyphCasting.armOf(character: Model, tip: Attachment): Arm?
 	local function at(part: string, name: string): Attachment?
 		local p = character:FindFirstChild(part)
@@ -194,18 +208,31 @@ function GlyphCasting.aim(arm: Arm, goal: Vector3, forward: Vector3): CFrame
 	return frame
 end
 
-local function line(holder: BasePart, a0: Attachment, a1: Attachment, color: Color3, width: number, fade: number)
+-- One piece of the line. `curve0`/`curve1`: how far it bows along its end attachments' axes (the stroke's tangent),
+-- so neighbouring pieces meet edge to edge (seen in Studio: straight overlapping pieces showed as a dashed comb).
+local function line(
+	holder: BasePart,
+	a0: Attachment,
+	a1: Attachment,
+	color: Color3,
+	width: number,
+	fade: number,
+	emission: number,
+	curve0: number?,
+	curve1: number?
+)
 	local beam = Instance.new("Beam")
 	beam.Attachment0 = a0
 	beam.Attachment1 = a1
 	beam.Color = ColorSequence.new(color)
 	beam.Width0, beam.Width1 = width, width
 	beam.FaceCamera = true
-	beam.LightEmission = 1
+	beam.LightEmission = emission
 	beam.LightInfluence = 0
-	beam.Brightness = 2.5
+	beam.Brightness = GlyphCasting.Look.brightness
 	beam.Transparency = NumberSequence.new(fade)
-	beam.Segments = 1
+	beam.CurveSize0, beam.CurveSize1 = curve0 or 0, curve1 or 0
+	beam.Segments = if curve0 or curve1 then 4 else 1
 	beam.Enabled = false
 	beam.Parent = holder
 	return beam
@@ -251,16 +278,21 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 	-- The glyph's frame: in front of the caster, facing out (it reads from the front: x to the viewer's right). On a
 	-- rig whose arm and wand can't reach all of it, the whole layout shrinks toward the shoulder until they can.
 	local center = (spec.frame * CFrame.new(place.right, place.up, -place.forward)).Position
-	local fit = 1
-	if shoulder and reach > 0 then
-		local right, up = spec.frame.RightVector, spec.frame.UpVector
-		local far = 0
-		for _, corner in { right + up, right - up, -right + up, -right - up } do
-			far = math.max(far, (center + corner * half - shoulder).Magnitude)
-		end
-		fit = math.min(1, GlyphCasting.Reach * reach / far)
-		center = shoulder + (center - shoulder) * fit
-		half *= fit
+	local R = GlyphCasting.Reach * reach
+	if shoulder and R > 0 then
+		-- A caster with an arm draws at arm's length in front of their wand shoulder, as big as the arm and wand can
+		-- trace (seen in Studio: hung from the aim point and shrunk to fit, it was small and sat on the face). The
+		-- farthest corner, out and up, just within reach: 2h^2 + 2h(a+b) + a^2+b^2+c^2 - R^2 = 0.
+		local hold = GlyphCasting.Hold
+		local a, b, c = math.abs(hold.inward) * R, hold.up * R, hold.forward * R
+		center = shoulder
+			+ spec.frame.LookVector * c
+			+ spec.frame.UpVector * b
+			- spec.frame.RightVector * (hold.inward * R)
+		local q = (a + b) ^ 2 - 2 * (a * a + b * b + c * c - R * R)
+		local most = if q > 0 then (-(a + b) + math.sqrt(q)) / 2 else half
+		-- Stronger spells draw bigger, up to the most the arm can trace.
+		half = most * math.sqrt(scale / Glyphs.Scale[4])
 	end
 	local glyphFrame = CFrame.lookAt(center, center - spec.frame.LookVector)
 	local function local3(p: Glyphs.Point, depth: number?): Vector3
@@ -275,7 +307,8 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 	holder.CFrame = glyphFrame
 
 	-- The line: one attachment per segment end, a white-hot core and its glow per segment, shown as drawn.
-	local core = color:Lerp(manner.hot, 0.75)
+	local L = GlyphCasting.Look
+	local core = color:Lerp(manner.hot, L.core)
 	local widths = if small then { GlyphCasting.GlowWidths[1] } else GlyphCasting.GlowWidths
 	type Segment = { at: number, beams: { Beam } }
 	local strokes: { { segments: { Segment }, points: { Attachment } } } = {}
@@ -284,18 +317,36 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 		local points: { Attachment } = {}
 		local segments: { Segment } = {}
 		local step = GlyphCasting.Step
+		local n = #stroke.points
 		local index = 1
+		local corner: { [Attachment]: boolean } = {}
 		while true do
+			-- Each point faces along the stroke (its axis is the tangent); a sharp turn is a corner, met straight.
+			local here = local3(stroke.points[index])
+			local before = local3(stroke.points[math.max(index - step, 1)])
+			local after = local3(stroke.points[math.min(index + step, n)])
 			local a = Instance.new("Attachment")
 			a.Name = `S{s}_{index}`
-			a.Position = local3(stroke.points[index])
+			local tangent = after - before
+			a.CFrame = if tangent.Magnitude > 1e-6
+				then CFrame.fromMatrix(here, tangent.Unit, Vector3.zAxis)
+				else CFrame.new(here)
+			local into, out = here - before, after - here
+			corner[a] = into.Magnitude > 1e-6
+				and out.Magnitude > 1e-6
+				and into.Unit:Dot(out.Unit) < math.cos(math.rad(40))
 			a.Parent = holder
 			table.insert(points, a)
 			if #points > 1 then
 				local a0 = points[#points - 1]
-				local beams = { line(holder, a0, a, core, GlyphCasting.CoreWidth * scale, 0) }
+				local bow = (a.Position - a0.Position).Magnitude / 3
+				local c0 = if corner[a0] then 0 else bow
+				local c1 = if corner[a] then 0 else bow
+				local beams = {
+					line(holder, a0, a, core, GlyphCasting.CoreWidth * scale, 0, L.emission.core, c0, c1),
+				}
 				for k, w in widths do
-					table.insert(beams, line(holder, a0, a, color, w * scale, 0.45 + 0.25 * (k - 1)))
+					table.insert(beams, line(holder, a0, a, color, w * scale, L.fades[k], L.emission.glow, c0, c1))
 				end
 				for _, b in beams do
 					table.insert(allBeams, b)
@@ -313,26 +364,27 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 	local tipAttachment = Instance.new("Attachment")
 	tipAttachment.Name = "Tip"
 	tipAttachment.Parent = holder
-	local growing = { line(holder, strokes[1].points[1], tipAttachment, core, GlyphCasting.CoreWidth * scale, 0) }
+	local growing =
+		{ line(holder, strokes[1].points[1], tipAttachment, core, GlyphCasting.CoreWidth * scale, 0, L.emission.core) }
 	for k, w in widths do
 		table.insert(
 			growing,
-			line(holder, strokes[1].points[1], tipAttachment, color, w * scale, 0.45 + 0.25 * (k - 1))
+			line(holder, strokes[1].points[1], tipAttachment, color, w * scale, L.fades[k], L.emission.glow)
 		)
 	end
 
 	-- The drawing head: a bright bead at the tip, its light and the school's particles.
-	local head = VfxKit.part(holder, manner.hot, Vector3.one * 0.3 * scale, glyphFrame, Enum.PartType.Ball, true)
+	local head = VfxKit.part(holder, manner.hot, Vector3.one * L.bead * scale, glyphFrame, Enum.PartType.Ball, true)
 	head.Name = "Head"
 	head.Transparency = 1
 	local light = Instance.new("PointLight")
 	light.Color = color
-	light.Range = 9
+	light.Range = L.range
 	light.Brightness = 0
 	light.Shadows = false
 	light.Parent = head
 	local trail = VfxKit.particles(head, color:Lerp(manner.accent, 0.4), manner.trace)
-	trail.Rate = if small then manner.rate * 0.5 else manner.rate
+	trail.Rate = manner.rate * L.particles * (if small then 0.5 else 1)
 	local ribbon = if manner.ribbon and not reduce
 		then VfxKit.trail(head, color, 0.35 * scale, 0.3, manner.accent)
 		else nil
@@ -394,8 +446,8 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 	local lastStroke = g.strokes[#g.strokes]
 	local last = lastStroke.points[#lastStroke.points]
 	local raise = (spec.frame * CFrame.new(manner.raise.X, manner.raise.Y, -manner.raise.Z)).Position
-	if shoulder then
-		raise = shoulder + (raise - shoulder) * fit
+	if shoulder and (raise - shoulder).Magnitude > R then
+		raise = shoulder + (raise - shoulder).Unit * R
 	end
 	local thrust = glyphFrame * CFrame.new(0, 0, place.forward * 0.3) -- through the glyph, toward the target
 	local rng = Random.new()
@@ -473,9 +525,9 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 	end
 	local function onComplete()
 		local o = table.clone(manner.trace)
-		o.speed = NumberRange.new(1, 3)
-		for _, at in along(if small then 4 else 8) do
-			burst(at, 3, o, manner.accent:Lerp(color, 0.4))
+		o.speed = NumberRange.new(0.6, 1.6)
+		for _, at in along(if small then 3 else 5) do
+			burst(at, 2, o, manner.accent:Lerp(color, 0.4))
 		end
 		if spec.school == "Tempest" and not reduce then
 			local points = along(6)
@@ -493,7 +545,7 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 	end
 	local function onRelease()
 		local at = glyphFrame.Position
-		VfxKit.flash(holder, at, manner.hot:Lerp(color, 0.5), half * 1.2, 0.35, reduce)
+		VfxKit.flash(holder, at, manner.hot:Lerp(color, 0.5), half * 0.7, 0.3, true)
 		if reduce then
 			return
 		end
@@ -501,7 +553,7 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 		o.speed = NumberRange.new(4, 9)
 		o.spread = 180
 		o.life = o.life * 0.8
-		burst(at, 18, o, color:Lerp(manner.accent, 0.5))
+		burst(at, 12, o, color:Lerp(manner.accent, 0.5))
 		local out = CFrame.lookAt(at, at + glyphFrame.LookVector) * CFrame.Angles(math.pi / 2, 0, 0)
 		if spec.school == "Glacier" or spec.school == "Zephyr" or spec.school == "Verdant" then
 			VfxKit.ring(holder, out, color:Lerp(manner.hot, 0.3), half * 0.4, half * 2.2, 0.4)
@@ -610,7 +662,7 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 			goal = if k < 0.6
 				then from:Lerp(raise, smooth(k / 0.6))
 				else raise:Lerp(glyphFrame * local3(first), smooth((k - 0.6) / 0.4))
-			light.Brightness = 2 * k
+			light.Brightness = L.light * 0.8 * k
 			head.Transparency = 1 - 0.8 * k
 			trail.Enabled = true
 		elseif t < a + tr then
@@ -632,7 +684,7 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 			penDown = not tip.lifting
 			setGrowing(lastPoint(behind.stroke, behind.drawn), penDown)
 			head.Transparency = 0
-			light.Brightness = 2.5
+			light.Brightness = L.light
 			if ribbon then
 				ribbon.Enabled = penDown
 			end
@@ -649,11 +701,11 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 			local k = (t - a - tr) / c
 			goal = (glyphFrame * local3(last)):Lerp(glyphFrame.Position, 0.25 * smooth(k))
 			-- The finished glyph flares brighter.
-			local w = 1 + 0.35 * math.sin(math.pi * k)
+			local w = 1 + 0.5 * math.sin(math.pi * k)
 			for _, b in allBeams do
-				b.Brightness = 2.5 * w
+				b.Brightness = L.brightness * w
 			end
-			light.Brightness = 3 + 2 * math.sin(math.pi * k)
+			light.Brightness = L.light * (1.2 + 0.8 * math.sin(math.pi * k))
 		else
 			if not released then
 				released = true
@@ -674,7 +726,7 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 			end
 			holder.CFrame = glyphFrame * CFrame.new(0, 0, 0.6 * burstK) -- pushed out toward the target
 			head.Transparency = math.clamp(k * 2, 0, 1)
-			light.Brightness = 3 * (1 - k)
+			light.Brightness = L.light * 1.2 * (1 - k)
 			if t >= endAt then
 				finish()
 				return

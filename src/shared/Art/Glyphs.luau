@@ -55,10 +55,11 @@ export type Place = { right: number, up: number, forward: number, size: number }
 
 local Glyphs = {}
 
--- Players draw in front of the chest and face, a little to the wand side, within an arm and wand's reach; enemies
--- (no arms: the tip floats) a little bigger, further out. The camera frames the glyph from the same numbers.
+-- Players draw at arm's length in front of the wand shoulder (GlyphCasting fits it to each rig's reach; these are a
+-- standard R15's); enemies (no arms: the tip floats) a little bigger, further out. The camera frames the glyph from
+-- the same numbers.
 Glyphs.Place = table.freeze({
-	Players = table.freeze({ right = 0.35, up = 1.3, forward = 2.3, size = 1.2 }),
+	Players = table.freeze({ right = 1, up = 1, forward = 1.4, size = 1.3 }),
 	Enemies = table.freeze({ right = 0, up = 1, forward = 3, size = 1.5 }),
 } :: { [string]: Place })
 
