@@ -4,6 +4,7 @@
 -- Cues only show what the server already decided. They never change the battle.
 
 local CombatTypes = require("../CombatTypes")
+local Glyphs = require("./Glyphs")
 local SpellConfig = require("../Spells/SpellConfig")
 local SchoolConfig = require("../Spells/SchoolConfig")
 
@@ -11,7 +12,7 @@ type PresentationEvent = CombatTypes.PresentationEvent
 
 -- Projectile: flies from caster to target. Strike: falls from the sky onto each target hit.
 -- Shield: bubble on the target. Impact: hit flash. Burn: flames flare. Defeated: target fades. Pass: small puff.
--- Rune (A29): the caster draws their school's rune (Runes.luau) in the air before the spell takes effect.
+-- Rune (A29, P10f): the caster draws their school's glyph (Glyphs.luau) in the air before the spell takes effect.
 -- Heal (A31): a column of green light and rising motes. Status (A31): a freeze, charm or weakness lands (or a frozen
 -- participant loses its turn); `status` says which.
 export type EffectKind =
@@ -40,8 +41,10 @@ export type Cue = {
 	scale: number,
 	duration: number,
 	sound: string?, -- AssetRegistry key; skipped while the sound has no asset id
-	rune: string?, -- Rune cues: the school whose rune is drawn (Runes.BySchool)
-	drawSeconds: number?, -- Rune cues: time to draw the stroke (0 = shown whole); the rest of `duration` is the fade
+	rune: string?, -- Rune cues: the school whose glyph is drawn (Glyphs.BySchool)
+	drawSeconds: number?, -- Rune cues: when the spell goes off (raise, trace, completion; 0 = shown whole); the rest of
+	-- `duration` is the release and recovery (P10f: Glyphs.phases)
+	tier: number?, -- Rune cues: the spell's power tier (Glyphs.tierOf: 1 basic to 4 boss-level)
 	status: string?, -- Status cues: "Freeze", "Charm", "Weakness", "Dispel" (G35), "Mark" (G36), "Taunt" (G37), "Reflect" (G38), "Energy" (G39), "Shatter" (G40), "Regen" (G41), "Interrupt" (G43), "Revive" (G44), "Bond" or "Vitality" (P5)
 	resisted: boolean?, -- Status cues: a freeze that didn't take
 	pulse: boolean?, -- Status and Burn cues: a status already on someone acts (a frozen turn lost, a burn burns...)
@@ -469,9 +472,8 @@ EffectPlan.Timing = table.freeze({
 	BurnSeconds = 0.6,
 	DefeatSeconds = 1,
 	PassSeconds = 0.5,
-	RuneDrawSeconds = 0.9, -- the caster draws the rune; the spell goes off as the stroke ends
-	RuneFadeSeconds = 0.4, -- the finished rune flares and fades while the spell flies
-	RuneQuickSeconds = 0.25, -- reduce motion: the rune shows whole for a moment before the spell
+	-- P10f: the cast itself (raise, trace, completion, release, recovery) is timed by Glyphs.phases, by school and tier.
+	RuneQuickSeconds = 0.25, -- reduce motion: the glyph shows whole for a moment before the spell
 	HealSeconds = 1, -- A31: the green column and rising motes
 	AfterHeal = 0.45,
 	StatusSeconds = 0.9, -- A31: ice erupts, embers spiral up, the hex ring slams down
@@ -632,7 +634,9 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				t += T.BeforeCast
 			end
 			if spell then
-				local draw = if reduceMotion then 0 else T.RuneDrawSeconds
+				local tier = Glyphs.tierOf(event.spellId)
+				local phases = Glyphs.phases(spell.school, tier)
+				local draw = if reduceMotion then 0 else phases.draw
 				add({
 					at = t,
 					effect = "Rune",
@@ -640,7 +644,10 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 					toId = event.targetId,
 					color = spell.school,
 					scale = 1,
-					duration = draw + T.RuneFadeSeconds,
+					duration = if reduceMotion
+						then T.RuneQuickSeconds + phases.release + phases.recovery
+						else draw + phases.release + phases.recovery,
+					tier = tier,
 					rune = spell.school,
 					drawSeconds = draw,
 					look = look,
