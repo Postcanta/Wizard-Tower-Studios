@@ -16,7 +16,9 @@ One portrait template for every spell, no per-school code:
 - Art window, about 45% of the card, cropped never stretched, nothing written on it.
 - Strip: the target icon from the card sheet (one diamond / three diamonds = enemies, one circle / three circles = your
   side, a figure in a halo = you; a fallen ally uses the one-circle icon) and "SCHOOL · TARGETS". Without the sheet
-  the marks are drawn as shapes.
+  the marks are drawn as shapes. P8h: the icon sits on a rim in the side's color (red enemies, green your side) and is
+  tinted toward it (`SpellCard.TargetTint`), and stands out of the strip: 1.5x the strip's height beside the words,
+  2.1x when the strip is too small for words (resting hand cards), 0.95x on phones' cards.
 - Effect panel: one row per effect: status-sheet icon, number, a word or two. Conditional rows (e.g. Chain Surge's
   +50% if afflicted) are marked "*" and spelled out in the inspection. Small cards drop the words (icon and number, two
   to a line); grown cards show them.
@@ -61,5 +63,6 @@ in a live fight.
   art for Dispel, Revive, Cleanse, Energy and six targets (Self, 1 enemy, all enemies, 1 ally, all allies, any), cut
   by `art/vfx/status-icons/build_card_icons.py` from `card-icons-source.png` into 5 x 2 cells of 200 px. The source's
   bottom-row frames are about 10% wider than tall and are stretched to square. "Any combatant" has no spell yet; a
-  fallen-ally icon is not in the set. At the resting hand size the target icon is about 12-17 px.
+  fallen-ally icon is not in the set. Target icon sizes after P8h: about 27 px on resting desktop hand cards (was 12-17), 31 px on
+  spellbook-size cards, 19 px on phones' cards.
 - Frame ornaments are drawn from Roblox shapes; painted frames would need art.
