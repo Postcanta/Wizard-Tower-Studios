@@ -89,6 +89,9 @@ CameraPlan.Uncluttered = table.freeze({
 	Boss = true,
 })
 CameraPlan.ClearTurns = { 0, 18, -18, 36, -36 }
+-- P8i: when no turn clears the view, the margins (CameraFraming.Angle.margin) tried in turn: tighter framing, down to
+-- a little cropping of the subject's outline (negative: the subject fills past the safe area).
+CameraPlan.ClearMargins = { math.huge, 0.1, 0, -0.15, -0.3 }
 -- A creature shot's framing before the creature shows (and the least it frames as it grows): a sphere this far over
 -- its targets, and the most it frames of a towering one (the rest rises out of the top of the frame).
 CameraPlan.Creature = table.freeze({ lift = 9, radius = 8, maxRadius = 13 })
@@ -886,13 +889,25 @@ function CameraPlan.pose(
 	end
 	-- A fighter the shot isn't about standing in the foreground (seen in Studio: the other player's shoulder filled a
 	-- side of a caster shot): turn a little until the view is clear, judged without the drift.
+	-- No turn clears it (phones: the short view frames wide, so P2 stood at the edge of P1's caster shot): frame a
+	-- little tighter, step by step, before turning again.
 	if CameraPlan.Uncluttered[shot.kind] then
-		local base = yaw
-		for _, turn in CameraPlan.ClearTurns do
-			if not CameraPlan.cluttered(framed(base + turn, 0), scene, shot, shotView) then
-				yaw = base + turn
+		local base, margin = yaw, tuned.margin
+		local clear = false
+		for _, tighter in CameraPlan.ClearMargins do
+			tuned.margin = math.min(margin, tighter)
+			for _, turn in CameraPlan.ClearTurns do
+				if not CameraPlan.cluttered(framed(base + turn, 0), scene, shot, shotView) then
+					yaw, clear = base + turn, true
+					break
+				end
+			end
+			if clear then
 				break
 			end
+		end
+		if not clear then
+			tuned.margin = margin
 		end
 	end
 	local pose = framed(yaw, drift * (p - 0.5))
