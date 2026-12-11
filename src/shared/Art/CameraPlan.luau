@@ -11,6 +11,7 @@
 local CameraFraming = require("./CameraFraming")
 local CombatTypes = require("../CombatTypes")
 local EffectPlan = require("./EffectPlan")
+local Glyphs = require("./Glyphs")
 local ArenaBlueprint = require("./ArenaBlueprint")
 local BattleRules = require("../Spells/BattleRules")
 local SpellConfig = require("../Spells/SpellConfig")
@@ -679,10 +680,21 @@ function CameraPlan.figure(team: string, ground: CameraFraming.Vec, scale: numbe
 	return { center = CameraFraming.add(ground, CameraFraming.vec(0, f.lift * k, 0)), radius = f.radius * k }
 end
 
--- A caster's upper body, wand hand and the rune over their head (RuneCasting.Lift above the aim point): a medium
--- shot (seen in Studio: a full-figure one took in the other player beside them).
+-- A caster's upper body and wand hand: a medium shot (seen in Studio: a full-figure one took in the other player
+-- beside them).
 function CameraPlan.casterSphere(aim: CameraFraming.Vec): CameraFraming.Sphere
 	return { center = CameraFraming.add(aim, CameraFraming.vec(0, 1.9, 0)), radius = 2.2 }
+end
+
+-- P10f: the glyph a caster draws, hanging in front of them (Glyphs.Place), framed with them in their caster shot
+-- (sized for an advanced spell's glyph; a boss's charged attack may reach past it).
+function CameraPlan.glyphSphere(team: string, aim: CameraFraming.Vec, forward: CameraFraming.Vec): CameraFraming.Sphere
+	local place = Glyphs.Place[team] or Glyphs.Place.Players
+	local center = CameraFraming.add(
+		CameraFraming.add(aim, CameraFraming.vec(0, place.up, 0)),
+		CameraFraming.mul(CameraFraming.unit(CameraFraming.flat(forward)), place.forward)
+	)
+	return { center = center, radius = place.size * Glyphs.Scale[3] + 0.25 }
 end
 
 -- Scenes (P8e): what a pose is solved from, read off the arena by BattleCamera (tests build them from ArenaLayout).
@@ -715,6 +727,12 @@ local function spheresOf(scene: Scene, list: { string }, caster: string?): { Cam
 				table.insert(out, CameraPlan.casterSphere(f.aim))
 			else
 				table.insert(out, CameraPlan.sphereOf(f))
+			end
+			if id == caster then
+				local forward = if f.team == "Enemies"
+					then CameraFraming.mul(scene.axes.forward, -1)
+					else scene.axes.forward
+				table.insert(out, CameraPlan.glyphSphere(f.team, f.aim, forward))
 			end
 		end
 	end

@@ -7,7 +7,7 @@ local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
 local HudLayout = require("../src/client/UI/HudLayout")
 local Palette = require("../src/shared/Art/Palette")
-local Runes = require("../src/shared/Art/Runes")
+local Glyphs = require("../src/shared/Art/Glyphs")
 local SpellConfig = require("../src/shared/Spells/SpellConfig")
 
 type Piece = ArenaBlueprint.Piece
@@ -348,37 +348,65 @@ return function(T)
 		end
 	end)
 
-	T.test("A29: every school has a one-stroke rune that fits its square", function()
+	T.test("P10f: every school has a glyph of smooth strokes, and a route the wand follows in order", function()
 		local schools = {}
 		for _, spell in SpellConfig.All do
 			schools[spell.school] = true
 		end
 		for school in schools do
-			local rune = (Runes.BySchool :: any)[school]
-			T.truthy(rune ~= nil, `{school} has a rune`)
-			if rune then
-				T.truthy(#rune.points >= 4, `{rune.name} has at least 4 points`)
-				for _, p in rune.points do
-					T.truthy(math.abs(p.x) <= 1 and math.abs(p.y) <= 1, `{rune.name} stays inside its square`)
-				end
-				T.truthy(Runes.length(rune) > 2, `{rune.name} is a real stroke`)
-				local first, doneFirst = Runes.tipAt(rune, 0)
-				local last, doneLast = Runes.tipAt(rune, 1)
-				T.truthy(
-					first.x == rune.points[1].x and first.y == rune.points[1].y,
-					`{rune.name} starts at its first point`
-				)
-				T.truthy(last.x == rune.points[#rune.points].x, `{rune.name} ends at its last point`)
-				T.equal(doneFirst, 0, `{rune.name}: nothing drawn at the start`)
-				T.equal(doneLast, #rune.points - 1, `{rune.name}: everything drawn at the end`)
-				local previous = 0
-				for step = 1, 20 do
-					local _, done = Runes.tipAt(rune, step / 20)
-					T.truthy(done >= previous, `{rune.name}: the stroke only moves forward`)
-					previous = done
+			local g = (Glyphs.BySchool :: any)[school] :: Glyphs.Glyph
+			T.truthy(g ~= nil, `{school} has a glyph`)
+			if not g then
+				continue
+			end
+			for s, stroke in g.strokes do
+				T.truthy(stroke.length > 0.4, `{g.name} stroke {s} is a real stroke`)
+				for i, p in stroke.points do
+					T.truthy(math.abs(p.x) <= 1.05 and math.abs(p.y) <= 1.05, `{g.name} stays inside its square`)
+					if i > 1 then
+						local q = stroke.points[i - 1]
+						local d = math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2)
+						T.truthy(d <= Glyphs.Spacing * 1.05, `{g.name} stroke {s}: evenly sampled ({d})`)
+					end
 				end
 			end
+			for tier = 1, 4 do
+				local phases = Glyphs.phases(school, tier)
+				T.truthy(phases.trace >= 0.45 and phases.trace <= 0.9, `{g.name} traces in 0.45-0.9 s ({phases.trace})`)
+				T.truthy(math.abs(phases.draw - phases.anticipation - phases.trace - phases.completion) < 1e-9, "draw")
+				local route = Glyphs.route(g, phases.trace)
+				local last = route[#route]
+				T.truthy(
+					math.abs(last.start + last.seconds - phases.trace) < 1e-6,
+					`{g.name}: the route fills the trace`
+				)
+				local first = Glyphs.tipAt(g, route, 0)
+				T.truthy(first.stroke == 1 and first.drawn < 1e-6, `{g.name} starts at its first stroke`)
+				local final = Glyphs.tipAt(g, route, phases.trace + 1)
+				T.truthy(final.stroke == #g.strokes and not final.lifting, `{g.name} ends on its last stroke`)
+				local stroke, drawn, lifts = 1, 0, 0
+				for step = 1, 200 do
+					local tip = Glyphs.tipAt(g, route, phases.trace * step / 200)
+					T.truthy(
+						tip.stroke > stroke or (tip.stroke == stroke and tip.drawn >= drawn - 1e-9),
+						`{g.name}: the wand only moves forward`
+					)
+					if tip.lifting and tip.stroke ~= stroke then
+						lifts += 1
+					end
+					stroke, drawn = tip.stroke, tip.drawn
+				end
+				T.truthy(lifts <= #g.strokes - 1, `{g.name}: lifts only between strokes`)
+			end
+			if school == "Glacier" then
+				T.truthy(#g.strokes >= 2, "Glacier lifts the wand between strokes")
+			end
 		end
+		T.equal(Glyphs.tierOf("ember_cinder_bolt"), 1, "a basic spell")
+		T.equal(Glyphs.tierOf("ember_inferno_wyrm"), 4, "a 4-cost summon")
+		T.equal(Glyphs.tierOf("enemy_stormbreak"), 4, "a charged boss attack")
+		T.truthy(Glyphs.phases("Ember", 4).draw > Glyphs.phases("Ember", 1).draw, "stronger spells take longer")
+		T.truthy(Glyphs.phases("Ember", 1).draw <= 0.9, "a basic cast is no slower than the old rune (0.9 s)")
 	end)
 
 	T.test("A29: every cast draws its school's rune first; reduce motion shows it at once", function()
@@ -405,12 +433,14 @@ return function(T)
 				`{cast.casterId} draws the {school} rune`
 			)
 			T.truthy(rune and rune.color == school, "in the school's color")
-			T.truthy(rune and rune.drawSeconds == EffectPlan.Timing.RuneDrawSeconds, "drawn over time")
+			local draw = Glyphs.phases(school, Glyphs.tierOf(cast.spellId)).draw
+			T.truthy(rune and rune.drawSeconds == draw, "drawn over its school's and tier's time")
+			T.truthy(rune and rune.tier == Glyphs.tierOf(cast.spellId), "with its power tier")
 		end
 		-- The bolt leaves once its rune is drawn.
 		for _, cue in cues do
 			if cue.effect == "Projectile" and cue.fromId == "P1" then
-				T.truthy(cue.at >= runes[1].at + EffectPlan.Timing.RuneDrawSeconds, "bolt flies after the rune")
+				T.truthy(cue.at >= runes[1].at + (runes[1].drawSeconds :: number), "bolt flies after the rune")
 			end
 		end
 
@@ -549,7 +579,7 @@ return function(T)
 				{ kind = "Damage", sourceId = "P1", targetId = "E1", amount = 120, absorbed = 0, spellId = case.spell },
 			})
 			local travel = if visual.effect == "Strike" then D.StrikeSeconds else visual.travel
-			local hit = D.RuneDrawSeconds + travel
+			local hit = Glyphs.phases(SpellConfig.ById[case.spell].school, Glyphs.tierOf(case.spell)).draw + travel
 			for _, cue in cues do
 				T.equal(cue.look, case.look, `{case.spell} {cue.effect} beat has its look`)
 				T.equal(cue.power, case.power, `{case.spell} {cue.effect} beat has its cost`)
@@ -812,7 +842,7 @@ return function(T)
 		end
 		T.equal(table.concat(beats, " "), "Rune Heal Heal", "Sanctuary heals each ally with nothing in flight")
 		T.truthy(
-			math.abs(sanctuary[2].at - EffectPlan.Timing.RuneDrawSeconds) < 1e-6,
+			math.abs(sanctuary[2].at - Glyphs.phases("Verdant", 3).draw) < 1e-6,
 			"Sanctuary's first heal lands as its rune ends"
 		)
 		local purified = EffectPlan.plan({

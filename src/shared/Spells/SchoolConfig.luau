@@ -7,7 +7,7 @@
 -- To add a school:
 --   1. Add its name to SpellConfig.School (a Luau type can't be built from this list).
 --   2. Add an entry below. Its spells go in SpellConfig (school = its id) with unlocks in ProgressionConfig.Unlocks.
---   3. Add its rune to Runes.BySchool and its sound and template to AssetRegistry. Spells without an EffectPlan.Visuals
+--   3. Add its glyph to Glyphs.BySchool and its sound and template to AssetRegistry. Spells without an EffectPlan.Visuals
 --      entry use the school's attack look.
 --   4. Run the tests: SchoolConfig.spec checks every one of these, and that the balance bot can play its deck.
 -- Spell effects are shared by all schools: a new school should reuse them, not add school-only rules.

@@ -13,7 +13,7 @@ local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry"
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
-local RuneCasting = require("./RuneCasting")
+local GlyphCasting = require("./GlyphCasting")
 local SpellLooks = require("./SpellLooks")
 local StatusFx = require("./StatusFx")
 local StatusVisuals = require("./StatusVisuals")
@@ -146,7 +146,7 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue, reduce: boolean)
 	end
 
 	if cue.effect == "Rune" then
-		local holder = RuneCasting.draw(view, cue, folder)
+		local holder = GlyphCasting.draw(view, cue, folder)
 		if holder then
 			track(holder, cue.duration + 0.1)
 		end
