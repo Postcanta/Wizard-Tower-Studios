@@ -406,7 +406,7 @@ return function(T)
 		T.equal(Glyphs.tierOf("ember_inferno_wyrm"), 4, "a 4-cost summon")
 		T.equal(Glyphs.tierOf("enemy_stormbreak"), 4, "a charged boss attack")
 		T.truthy(Glyphs.phases("Ember", 4).draw > Glyphs.phases("Ember", 1).draw, "stronger spells take longer")
-		T.truthy(Glyphs.phases("Ember", 1).draw <= 0.9, "a basic cast is no slower than the old rune (0.9 s)")
+		T.truthy(Glyphs.phases("Ember", 1).draw <= 1.2, "a basic cast goes off within 1.2 s (P10g: the user's pace)")
 	end)
 
 	T.test("A29: every cast draws its school's rune first; reduce motion shows it at once", function()
