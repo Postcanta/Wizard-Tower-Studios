@@ -230,8 +230,10 @@ return function(T)
 			local len = math.sqrt(look.x ^ 2 + look.z ^ 2) * math.sqrt(d.x ^ 2 + d.z ^ 2)
 			return math.deg(math.acos(math.clamp(dot / len, -1, 1)))
 		end
+		-- P11: 22 (was 20): the outer player seals (3 and 4) sit 21.3 degrees off; the screen test below checks they
+		-- are on screen and clear of the HUD panels.
 		for _, slot in ArenaLayout.Slots do
-			T.truthy(angleTo(slot.position) < 20, `{slot.team} {slot.slot} is in view`)
+			T.truthy(angleTo(slot.position) < 22, `{slot.team} {slot.slot} is in view`)
 		end
 		for _, piece in ArenaBlueprint.Arena do
 			local top = piece.position.y + (if piece.size then piece.size.y / 2 else (piece.height or 0) / 2)
@@ -287,8 +289,8 @@ return function(T)
 			T.truthy(head > limit, `{w}x{h}: enemy head ({head}) below the top bar and log`)
 		end
 
-		-- G24: a pack of three. Each Thornling's body is on screen and not under the party or enemy panels (three
-		-- enemy rows), on every test screen.
+		-- G24: a pack of enemies. Each one's body is on screen and not under the party or enemy panels, on every test
+		-- screen. P11: with a full party and a full pack (four rows each), and the players too.
 		local function screenX(point: { number }, w: number, h: number): number
 			local d = sub(point, from)
 			local halfWidth = math.tan(math.rad(cam.fieldOfView / 2)) * w / h
@@ -299,16 +301,20 @@ return function(T)
 		end
 		for _, screen in { { 667, 375 }, { 844, 390 }, { 1024, 768 }, { 1280, 720 }, { 1920, 1080 }, { 1171, 576 } } do
 			local w, h = screen[1], screen[2]
-			local layout = HudLayout.compute(w, h, { left = 0, top = 58, right = 0, bottom = 0 }, 2, 3)
+			local layout = HudLayout.compute(
+				w,
+				h,
+				{ left = 0, top = 58, right = 0, bottom = 0 },
+				BattleRules.MaxPlayers,
+				BattleRules.MaxEnemies
+			)
 			for _, slot in ArenaLayout.Slots do
-				if slot.team == "Enemies" then
-					local body = { slot.position.x, ArenaBlueprint.DaisHeight + 2.8, slot.position.z }
-					local x, y = screenX(body, w, h), screenY(body, h)
-					local label = `{w}x{h}: enemy {slot.slot} at ({math.floor(x)}, {math.floor(y)})`
-					T.truthy(x > 0 and x < w and y > 0 and y < layout.hand.y, `{label} is on screen above the cards`)
-					T.truthy(not inside(x, y, layout.enemy), `{label} is not under the enemy panel`)
-					T.truthy(not inside(x, y, layout.party), `{label} is not under the party panel`)
-				end
+				local body = { slot.position.x, ArenaBlueprint.DaisHeight + 2.8, slot.position.z }
+				local x, y = screenX(body, w, h), screenY(body, h)
+				local label = `{w}x{h}: {slot.team} {slot.slot} at ({math.floor(x)}, {math.floor(y)})`
+				T.truthy(x > 0 and x < w and y > 0 and y < layout.hand.y, `{label} is on screen above the cards`)
+				T.truthy(not inside(x, y, layout.enemy), `{label} is not under the enemy panel`)
+				T.truthy(not inside(x, y, layout.party), `{label} is not under the party panel`)
 			end
 		end
 	end)

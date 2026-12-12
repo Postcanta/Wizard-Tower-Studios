@@ -196,6 +196,9 @@ return function(T)
 		for seed = 1, 16 do -- P3: 16 (not 12) so a two-player run still sees a revive with 25 spells
 			playOne(T, seed, 1 + seed % 2, if seed % 3 == 0 then "thornling_thicket" else nil)
 		end
+		for seed = 17, 22 do -- P11: three and four players
+			playOne(T, seed, 3 + seed % 2, if seed % 3 == 0 then "thornling_thicket" else nil)
+		end
 		T.truthy(checked >= 50, `compared {checked} rounds`)
 		T.truthy(revives >= 1, `saw {revives} revives`)
 	end)

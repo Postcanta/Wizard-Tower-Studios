@@ -108,7 +108,8 @@ local function runBattle(seed: number, stats: Stats)
 			}
 		end,
 	})
-	local count = rng.int(1, 4)
+	-- P11: from the seed (was rng.int(1, 4), whose first draw is always tiny here, so every soak battle was solo).
+	local count = 1 + seed % BattleRules.MaxPlayers
 	local players: { BattleHub.PlayerRef } = {}
 	for i = 1, count do
 		table.insert(players, { UserId = seed * 10 + i, DisplayName = `P{i}` })

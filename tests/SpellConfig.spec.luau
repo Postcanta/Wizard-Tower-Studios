@@ -131,6 +131,19 @@ return function(T)
 		end
 		T.equal(BattleRules.enemyHealth(1), BattleRules.Enemy.BaseHealth, "solo health")
 		T.equal(BattleRules.enemyHealth(2), BattleRules.Enemy.BaseHealth + BattleRules.Enemy.HealthPerExtraPlayer)
+		-- P11: the third and fourth player add HealthPerPlayerPastTwo.
+		local e = BattleRules.Enemy
+		T.equal(
+			BattleRules.enemyHealth(4),
+			e.BaseHealth + e.HealthPerExtraPlayer + 2 * (e.HealthPerPlayerPastTwo :: number)
+		)
+		local thornling = BattleRules.Enemies.thornling
+		T.equal(
+			BattleRules.enemyHealth(4, thornling),
+			thornling.BaseHealth + 3 * thornling.HealthPerExtraPlayer,
+			"nil: as before"
+		)
+		T.equal(BattleRules.enemyActions(4), 4, "four actions for four players")
 		T.equal(BattleRules.enemyActions(1), 1, "solo actions")
 		T.equal(BattleRules.enemyActions(2), 2, "duo actions")
 	end)
