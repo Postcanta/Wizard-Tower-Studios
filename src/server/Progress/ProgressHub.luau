@@ -170,6 +170,7 @@ function ProgressHub.loadout(hub: Hub, player: PlayerRef): Battle.Loadout?
 		bonusHealth = bonuses.health + ProgressionConfig.levelHealth(data.level),
 		bonusPower = bonuses.power,
 		bonusEnergy = ProgressionConfig.levelEnergy(data.level),
+		school = data.school, -- P10h: their seal's color in the arena
 	}
 end
 

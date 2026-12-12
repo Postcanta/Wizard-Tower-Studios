@@ -13,6 +13,7 @@ local BattleCamera = require("./Presentation/BattleCamera")
 local BattleHud = require("./UI/BattleHud")
 local BattleState = require("./UI/BattleState")
 local CameraSetting = require("@game/ReplicatedStorage/Shared/Progression/CameraSetting")
+local CircleView = require("./Presentation/CircleView")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local GuideHud = require("./UI/GuideHud")
 local GuideTips = require("./UI/GuideTips")
@@ -47,6 +48,7 @@ end)
 local state = BattleState.new()
 local arena = ArenaView.new() -- 3D side of the battle (A10)
 local battleCamera = BattleCamera.new() -- P8e: the battle camera director
+local circle = CircleView.new() -- P10h: the dueling circle on the arena floor
 local progressRequest = remote(ProgressTypes.Remotes.Request)
 local function send(message: CombatTypes.ClientRequest?)
 	if message then
@@ -108,6 +110,7 @@ remote(CombatTypes.Remotes.Presentation).OnClientEvent:Connect(function(batch)
 	local wait = BattleState.applyPresentation(state, batch, now())
 	task.delay(wait, SpellEffects.play, arena, batch, reduce)
 	BattleCamera.play(battleCamera, batch, now() + wait, reduce) -- P8e: the same plan and clock as the effects
+	CircleView.play(circle, batch, now() + wait, reduce) -- P10h: casters' seals flare as they draw
 end)
 remote(CombatTypes.Remotes.Rejected).OnClientEvent:Connect(function(notice)
 	BattleState.applyRejection(state, notice, now())
@@ -206,6 +209,13 @@ RunService.RenderStepped:Connect(function()
 	-- P8e: the camera films what the screen shows, after the HUD has its layout for this frame.
 	BattleCamera.sync(battleCamera, arena, state.snapshot)
 	local selecting = state.selectedCardId ~= nil and not BattleState.isPlaying(state)
+	CircleView.step(circle, { -- P10h: seals light for who stands on them; aimed-at ones pulse
+		now = t,
+		shown = shown,
+		targets = if selecting then BattleState.validTargets(state) else nil,
+		hover = state.holdRowId or state.hoverRowId,
+		reduce = reduceMotion(t),
+	})
 	BattleCamera.step(battleCamera, arena, {
 		now = t,
 		shown = shown,

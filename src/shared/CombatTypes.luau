@@ -118,6 +118,7 @@ export type ParticipantPublic = {
 	slot: number,
 	displayName: string,
 	enemyKind: string?, -- enemies: which kind (BattleRules.Enemies id), so the arena shows the right figure (G24)
+	school: string?, -- P10h: players: their school, so their seal in the dueling circle glows in its color
 	health: number,
 	maxHealth: number,
 	energy: number,

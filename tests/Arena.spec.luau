@@ -3,6 +3,8 @@ local ArenaBlueprint = require("../src/shared/Art/ArenaBlueprint")
 local ArenaLayout = require("../src/shared/Art/ArenaLayout")
 local AssetRegistry = require("../src/shared/Art/AssetRegistry")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local DuelCircle = require("../src/shared/Art/DuelCircle")
+local SchoolConfig = require("../src/shared/Spells/SchoolConfig")
 local CombatFixtures = require("@game/ReplicatedStorage/Shared/CombatFixtures")
 local EffectPlan = require("../src/shared/Art/EffectPlan")
 local HudLayout = require("../src/client/UI/HudLayout")
@@ -80,21 +82,112 @@ return function(T)
 		T.truthy(#ArenaBlueprint.Thornling <= budget.MaxEnemyParts, `{#ArenaBlueprint.Thornling} Thornling parts`)
 	end)
 
-	T.test("A10: every battle slot has a dais under its marker, on the floor", function()
-		for _, slot in ArenaLayout.Slots do
-			local marker = find(ArenaBlueprint.Arena, ArenaBlueprint.slotMarkerName(slot.team, slot.slot))
-			local dais = find(ArenaBlueprint.Arena, `Dais_{slot.team}_{slot.slot}`)
-			T.truthy(marker ~= nil and dais ~= nil, `{slot.team} {slot.slot} has a marker and a dais`)
-			if marker and dais then
-				T.equal(marker.position.x, slot.position.x, "marker x")
-				T.equal(marker.position.z, slot.position.z, "marker z")
-				T.equal(marker.position.y, dais.position.y + (dais.height :: number) / 2, "marker sits on the dais top")
-				T.truthy(not marker.collide and marker.transparency == 1, "marker is invisible and not solid")
-				T.truthy(
-					flatDistance(dais.position, { x = 0, z = 0 }) + footprint(dais) <= ArenaLayout.FloorRadius,
-					"dais is on the floor"
-				)
+	T.test("P10h: eight seals on one ring, evenly spaced, mirrored, clear of the center and of each other", function()
+		T.equal(#ArenaLayout.Seals, 8, "eight combatant seals")
+		local angles = {}
+		local perTeam = { Players = 0, Enemies = 0 }
+		for _, seal in ArenaLayout.Seals do
+			local p = seal.position
+			local key = `{seal.team} {seal.slot}`
+			perTeam[seal.team] += 1
+			local r = flatDistance(p, { x = 0, z = 0 })
+			T.truthy(math.abs(r - ArenaLayout.SealRingRadius) < 0.02, `{key} on the seal ring ({r})`)
+			T.truthy(r - ArenaLayout.SealRadius > ArenaLayout.RuneCircleRadius, `{key} clear of the star's ring`)
+			T.truthy(r + DuelCircle.SealHalf < ArenaLayout.FloorRadius, `{key} on the floor`)
+			T.truthy(if seal.team == "Players" then p.z < 0 else p.z > 0, `{key} on its team's half`)
+			-- Evenly spaced: every seal 22.5 degrees off a multiple of 45, so 45 degrees from its neighbours.
+			local off = (seal.angle - 22.5) % 45
+			T.truthy(math.min(off, 45 - off) < 0.01, `{key} at {seal.angle} degrees`)
+			table.insert(angles, math.floor((seal.angle % 360) + 0.5))
+			-- Mirrored: the other half has a seal at the same x across the line through the center.
+			local mirrored = false
+			for _, other in ArenaLayout.Seals do
+				if other.team ~= seal.team and other.position.x == p.x and other.position.z == -p.z then
+					mirrored = true
+				end
 			end
+			T.truthy(mirrored, `{key} has a mirror image on the other half`)
+		end
+		T.equal(perTeam.Players, 4, "four player seals")
+		T.equal(perTeam.Enemies, 4, "four enemy seals")
+		table.sort(angles)
+		for i = 2, #angles do
+			T.equal(angles[i] - angles[i - 1], 45, "45 degrees between neighbouring seals")
+		end
+		-- Neighbours' art (thorns and glow included) doesn't touch.
+		local chord = 2 * ArenaLayout.SealRingRadius * math.sin(math.rad(22.5))
+		T.truthy(chord > 2 * DuelCircle.SealHalf + 2, `room between seals ({chord})`)
+		T.truthy(DuelCircle.ArtHalf < ArenaLayout.FloorRadius, "the floor art fits on the floor")
+		T.truthy(
+			math.abs(DuelCircle.ArtHalf - 21.75 * ArenaLayout.SealRingRadius / 15) < 0.05,
+			"the floor art is scaled to the ring (build_circle.py)"
+		)
+	end)
+
+	T.test("P10h: battles stand on seals; every seal has a marker on the floor, and there are no other pads", function()
+		for _, slot in ArenaLayout.Slots do
+			local seal = ArenaLayout.seal(slot.team, slot.slot)
+			T.truthy(seal ~= nil, `{slot.team} {slot.slot} has a seal`)
+			if seal then
+				T.equal(slot.position.x, seal.position.x, "slot x on its seal")
+				T.equal(slot.position.z, seal.position.z, "slot z on its seal")
+			end
+		end
+		T.equal(ArenaLayout.ActiveSeals.Players, BattleRules.MaxPlayers, "player seals in use match the party limit")
+		T.equal(ArenaLayout.ActiveSeals.Enemies, BattleRules.MaxEnemies, "enemy seals in use match the enemy limit")
+		for _, seal in ArenaLayout.Seals do
+			local marker = find(ArenaBlueprint.Arena, ArenaBlueprint.slotMarkerName(seal.team, seal.slot))
+			T.truthy(marker ~= nil, `{seal.team} {seal.slot} has a marker`)
+			if marker then
+				T.equal(marker.position.x, seal.position.x, "marker x")
+				T.equal(marker.position.z, seal.position.z, "marker z")
+				T.equal(marker.position.y, 0, "marker on the floor (flat seals, no dais)")
+				T.truthy(not marker.collide and marker.transparency == 1, "marker is invisible and not solid")
+			end
+		end
+		-- Nothing else lies flat on the floor that could pass for a place to stand (no school pads, no daises).
+		for _, piece in ArenaBlueprint.Arena do
+			if piece.shape == "Cylinder" then
+				T.truthy(piece.name == "Floor" or piece.name == "FloorRim", `{piece.name}: no discs but the floor`)
+			end
+		end
+	end)
+
+	T.test("P10h: seals light for who stands on them; enemies are hostile, empty seals dim", function()
+		local empty = DuelCircle.look("Players", nil, nil)
+		T.truthy(empty.alpha < 0.5 and empty.glow < 0.3, "an empty seal is dimmed")
+		local enemy = DuelCircle.look("Enemies", { fallen = false }, nil)
+		T.equal(enemy.ring, "Enemy", "enemies stand on the thorned ring")
+		T.equal(DuelCircle.look("Enemies", nil, nil).ring, "Enemy", "an empty enemy seal keeps its ring")
+		T.truthy(enemy.alpha == 1 and enemy.glow > empty.glow, "an enemy's seal is lit")
+		for _, school in SchoolConfig.All do
+			local look = DuelCircle.look("Players", { school = school.id, fallen = false }, nil)
+			T.equal(look.ring, "Player", `{school.id} stands on the player ring`)
+			T.equal(look.color, school.color, `{school.id}'s seal is its color`)
+			T.truthy(look.color ~= enemy.color, `{school.id} doesn't share the hostile color`)
+		end
+		T.equal(
+			DuelCircle.look("Players", { fallen = false }, nil).color,
+			DuelCircle.Colors.ally,
+			"unknown school: gold"
+		)
+		local fallen = DuelCircle.look("Players", { school = "Ember", fallen = true }, { target = true, cast = 1 })
+		T.truthy(fallen.alpha < 1 and fallen.glow < 0.3 and fallen.pulse == 0, "a fallen fighter's seal fades")
+		local aimed = DuelCircle.look("Enemies", { fallen = false }, { target = true })
+		T.truthy(aimed.pulse > enemy.pulse and aimed.pulseRate > enemy.pulseRate, "a valid target pulses")
+		local pointed = DuelCircle.look("Enemies", { fallen = false }, { target = true, hover = true })
+		T.truthy(pointed.glow > aimed.glow and pointed.scale > 1, "the one pointed at brightens")
+		local casting = DuelCircle.look("Players", { school = "Glacier", fallen = false }, { cast = 1 })
+		T.truthy(casting.glow > 0.75 and math.abs(casting.spin) > 9, "a caster's seal flares and spins up")
+		-- The casting glow: rises, holds while drawing, flashes at release, then dies away.
+		T.equal(DuelCircle.castGlow(-0.1, 2.5), 0, "nothing before the cast")
+		T.equal(DuelCircle.castGlow(1, 2.5), 1, "held while drawing")
+		T.truthy(DuelCircle.castGlow(2.5, 2.5) > 1.5, "a flash as the spell goes off")
+		T.equal(DuelCircle.castGlow(3.2, 2.5), 0, "gone after")
+		T.equal(DuelCircle.mix("#000000", "#FFFFFF", 0.5), "#808080", "colors mix")
+		for _, key in DuelCircle.Textures do
+			local entry = AssetRegistry.get(key)
+			T.truthy(entry ~= nil and entry.kind == "Image", `{key} is a registered image`)
 		end
 	end)
 

@@ -7,12 +7,12 @@ Built by `tools/studio`, Studio-owned (not synced by Rojo), placeholders made fr
 
 | Path | What |
 |---|---|
-| `Workspace/Arena` | Stone floor (radius 30) at (0, 1, 80), ahead of the spawn. Glowing rune circle, two player daises and three enemy daises (E1 in the middle; E2 and E3 for packs, G24), six pillars with school-colored lanterns, and the **Battle Gate**. |
+| `Workspace/Arena` | Stone floor (radius 30) at (0, 1, 80), ahead of the spawn, six pillars with school-colored lanterns, and the **Battle Gate**. P10h: no daises or neon rune circle any more: the dueling circle (below) is laid on the floor on each player's screen. |
 | `Workspace/Arena/Center` | Invisible marker. All arena positions are relative to it. |
-| `Workspace/Arena/Slot_<Team>_<n>` | Invisible markers on top of each dais. The client stands characters and enemies here and aims effects at them. |
+| `Workspace/Arena/Slot_<Team>_<n>` | Invisible markers on the floor, one on each of the eight seals (Players 1-4, Enemies 1-4; battles use Players 1-2 and Enemies 1-3 today). The client stands characters and enemies here, aims effects at them and lines the seals up with them. |
 | `Workspace/Arena/BattleGate` | Pedestal whose ProximityPrompt is tagged `ArcaneBattleStart`. Players who use it within 8 seconds of each other fight together. |
 | `ReplicatedStorage/Assets/Enemies/HollowSentinel` | Placeholder enemy: stone block figure with a lantern, facing the players. |
-| `ReplicatedStorage/Assets/Enemies/Thornling` | Placeholder small enemy (G24): a bramble ball on stubby legs with glowing eyes. Packs of two or three use the E1 to E3 daises. |
+| `ReplicatedStorage/Assets/Enemies/Thornling` | Placeholder small enemy (G24): a bramble ball on stubby legs with glowing eyes. Packs of two or three stand on the E1 to E3 seals. |
 | `ReplicatedStorage/Assets/EnemyArt/HollowSentinel`, `.../Thornling` | The real figures (A22): meshes made with Roblox Studio mesh generation. Each is an invisible `Root` part (2×1×2, centre 0.5 above the ground, the pivot) plus a `Body` mesh standing on the ground; its front is the Body's look direction. In the place both figures' Bodies face +Z, so the arena turns a figure round whenever its Body would look away from the players (P10e, found in the external playtest: their backs were to the players). The arena script does not touch this folder. If a figure is missing, the battle uses its block placeholder above (`fallback` in AssetRegistry). |
 | `ReplicatedStorage/Assets/Vfx/*` | Six effect templates: EmberProjectile, GlacierProjectile, GlacierShield, TempestStrike, Burn, Impact. Particles use Roblox's default texture. |
 
@@ -22,10 +22,17 @@ lune run tools/studio/make-arena-script
 ```
 Then paste `build/studio/build-arena.luau` into Studio's command bar (View → Command Bar) with the place open in Edit mode, and save the place. It replaces only the items above and is one undo step. Anything else built by hand in the arena would be lost on a rebuild, so make lasting art changes in the blueprint, or stop using the script once the arena is hand-built.
 
+## The dueling circle (P10h)
+A symmetrical 4v4 circle, our own design (concept by the user; art rendered in Blender by `art/arena/duel-circle/build_circle.py`; data and rules in `src/shared/Art/DuelCircle.luau`, built and animated by `src/client/Presentation/CircleView.luau`):
+- **Eight combatant seals** on one ring 16 studs from the Center, 45 degrees apart: four on the players' half, four on the enemies' half, mirror images across the line through the center (`ArenaLayout.Seals`). P1 and E1 face each other through the center; E2 takes the outer seal on the far side and E3 the inner one between (chosen with the camera tests: other orders left an enemy in the foreground of casting and hit shots, filmed from the stage side). Battles use the seals the party limits allow (`ArenaLayout.ActiveSeals`, equal to `BattleRules.MaxPlayers` and `MaxEnemies`); the rest stay dim until four-player battles (P11). A lone enemy stands on E1, 6 studs off the middle.
+- **The floor:** an eight-pointed gold star over a violet field, crossed squares and an eight-pointed star polygon beneath it, gold and violet rings, spokes and gems between the seals, and an outer band of our own runes (sixteen glyphs). Nothing stands inside the star's ring (`ArenaLayout.RuneCircleRadius`): spells meet there. No other pads lie on the floor.
+- **How it is drawn:** transparent textures on SurfaceGuis (unlit, so they glow) on invisible parts this client makes: one quarter of the floor shown four times turned, the rune band under it, and per seal three layers from one sheet (ring, star, glow) tinted in the game. The textures are `DuelCircleBase`, `DuelCircleRunes` and `DuelSeals` in `AssetRegistry`; until they are uploaded the circle isn't drawn.
+- **States:** at rest (no battle) the floor is a little dimmer and every seal dim. As a battle opens the floor brightens, the rune band spins up and settles, and the seals light one after another. A player's seal glows in their school's color (the snapshot carries each player's school, shown only), an enemy's is a thorned ring in hostile crimson, an empty seal stays dim grey, a fallen fighter's fades. While a card is being aimed its valid targets' seals pulse and the one pointed at brightens; a caster's seal flares and spins up while they draw their glyph and flashes as the spell goes off. Each seal turns and breathes on its own. Reduce motion stops the turning and breathing; the colors still change. When the battle ends the seals go back to rest.
+
 ## During a battle (on each player's screen)
-- The camera is the battle camera's (P8e, docs/CAMERA.md): an opening shot, the planning overview behind the players (fitted so every dais stands above the hand of cards and below the top bar on every tested screen size), and shots of each spell. `ArenaLayout.Camera` remains the reference overview the arena's sight-line tests use. The character is placed on its dais and can't walk or jump until the battle ends. P10d (external playtest): placing waits for a living character and the slot marker and is retried every 0.25 s until it works; a character that respawns mid-battle is placed again; Reset Character is turned off in the Roblox menu.
+- The camera is the battle camera's (P8e, docs/CAMERA.md): an opening shot, the planning overview behind the players (fitted so every dais stands above the hand of cards and below the top bar on every tested screen size), and shots of each spell. `ArenaLayout.Camera` remains the reference overview the arena's sight-line tests use. The character is placed on its seal and can't walk or jump until the battle ends. P10d (external playtest): placing waits for a living character and the slot marker and is retried every 0.25 s until it works; a character that respawns mid-battle is placed again; Reset Character is turned off in the Roblox menu.
 - The Battle Gate is hidden on the player's screen during the battle (on wide screens it showed at the edge of the view).
-- Each enemy figure is placed on its dais (a local copy). Which figure comes from the snapshot's `enemyKind` (`BattleRules.Enemies[kind].Model`); unknown kinds fall back to the Hollow Sentinel.
+- Each enemy figure is placed on its seal (a local copy). Which figure comes from the snapshot's `enemyKind` (`BattleRules.Enemies[kind].Model`); unknown kinds fall back to the Hollow Sentinel.
 - **Casting runes (A29):** before each spell goes off, its caster draws their school's rune in the air above and in front of them, in the school's color: a flame for Ember, a crystal for Glacier, a lightning bolt for Tempest (`src/shared/Art/Runes.luau`, our own shapes). A glowing tip traces the rune in one stroke over 0.9 seconds and leaves a line of light. A player's right hand reaches for the tip (an IKControl, which works with both kinds of avatar joints; R6 avatars don't move their arm), with a thin thread of light from the hand. Then the spell flies while the rune flares and fades. Enemies draw their runes too. With the player's "reduce motion" setting on, the rune appears whole for a moment instead (`EffectPlan.Timing`, `src/client/Presentation/RuneCasting.luau`).
 - Each round's events play in order: Cinder Bolt and Flame Serpent fly as fireballs (the serpent is twice the size), Frost Lance as an ice shard, Static Strike and Thunder Drake as lightning from above, Crystal Barrier as a growing bubble. Every hit flashes in the school's color; burns flare.
 - G29 spells (A31 looks, built in code from parts and particles: `src/client/Presentation/StatusVisuals.luau`, no Studio template or asset id):
@@ -60,7 +67,7 @@ Then paste `build/studio/build-arena.luau` into Studio's command bar (View → C
 ## Performance budget
 | Item | Limit | Now |
 |---|---|---|
-| Arena parts | 60 | 29 |
+| Arena parts | 60 | 25 |
 | Arena lights | 12 | 8 |
 | Enemy parts | 15 | 8 |
 | Effects alive at once (per player) | 12 | capped in `SpellEffects` |
@@ -71,5 +78,5 @@ Parts are anchored. Effects don't collide, can't be hit by raycasts or touches, 
 ## Not done yet
 - **Sounds:** cast, impact, shield-break and arena ambience sounds are wired up but silent until each gets a real asset ID in `AssetRegistry`. How to add them: docs/SOUNDS.md (A21). IDs are never made up.
 - **Tapping targets in the arena:** targets are still picked from the HUD panel (docs/HUD.md).
-- **One arena:** two separate battles at the same time would share the same daises. Fine for the first playtests; more arenas or instancing come later.
+- **One arena:** two separate battles at the same time would share the same seals. Fine for the first playtests; more arenas or instancing come later.
 - Final models, card art and animations (later). The A20 world is in docs/WORLD.md; the Sentinel Stone and the Thornling Thicket there are more start points, and players are put back where they started a battle when it ends.

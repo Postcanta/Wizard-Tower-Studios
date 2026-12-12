@@ -191,6 +191,17 @@ return function(T)
 		T.equal(#h.hands[1].hand.cards, 3)
 	end)
 
+	T.test("P10h: a player's school is in the snapshot (their seal's color); enemies have none", function()
+		local h = makeBattle(1, stubRules(), {
+			players = { { id = "P1", userId = 1, displayName = "Player 1", loadout = { school = "Glacier" } } },
+		})
+		Battle.start(h.battle)
+		local snapshot = h.snapshots[#h.snapshots]
+		for _, p in snapshot.participants do
+			T.equal(p.school, if p.kind == "Player" then "Glacier" else nil, `{p.id} school`)
+		end
+	end)
+
 	T.test("card ids are unique and do not follow deck order", function()
 		local h = makeBattle(2, stubRules())
 		Battle.start(h.battle)
