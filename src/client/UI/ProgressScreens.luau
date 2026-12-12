@@ -493,19 +493,23 @@ local function drawPicker(screens: Screens)
 		end)
 	end)
 	local choice = state.picker.choice
+	local waiting = ProgressState.choosingSchool(state, os.clock()) -- P10j: sent; waiting for the server
 	local confirm = button({
 		Parent = footer,
 		Name = "ConfirmButton",
-		Text = if choice then `Become a {choice} wizard` else "Pick a school",
+		Text = if waiting
+			then "Joining..."
+			elseif choice then `Become {ProgressState.wizardOf(choice)}`
+			else "Pick a school",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
 		Size = UDim2.fromOffset(240, 44),
-		BackgroundTransparency = if choice then 0 else 0.5,
+		BackgroundTransparency = if choice and not waiting then 0 else 0.5,
 		ZIndex = 13,
 	}, function()
-		send(screens, ProgressState.confirmSchool(state))
+		send(screens, ProgressState.confirmSchool(state, os.clock()))
 	end)
-	confirm.Active = choice ~= nil
+	confirm.Active = choice ~= nil and not waiting
 end
 
 local function drawSpellbook(screens: Screens)
@@ -1022,6 +1026,7 @@ function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean
 		return
 	end
 	local state = screens.state
+	ProgressState.expireSchoolWait(state, now) -- P10j
 	local toastCount = #ProgressState.toasts(state, now)
 	if state.version ~= screens.drawnVersion then
 		screens.drawnVersion = state.version

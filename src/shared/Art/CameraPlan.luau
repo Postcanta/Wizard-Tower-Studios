@@ -1057,6 +1057,17 @@ function CameraPlan.bossMoment(before: CombatTypes.BattleSnapshot?, after: Comba
 	return nil
 end
 
+-- P10j: a rematch restarts the same battle (same battleId) once its outcome has been shown. The camera treats it as a
+-- new fight: the outcome shot ends and the opening plays again. (Playtest: after a defeat and a rematch the camera
+-- stayed on the defeat shot of the player for the whole new fight.)
+function CameraPlan.isRematch(before: CombatTypes.BattleSnapshot?, after: CombatTypes.BattleSnapshot?): boolean
+	return before ~= nil
+		and after ~= nil
+		and before.battleId == after.battleId
+		and before.phase == "Finished"
+		and after.phase ~= "Finished"
+end
+
 -- The outcome: the players from low (won) or from high above (lost), held until the battle closes.
 function CameraPlan.outcomeShot(snapshot: CombatTypes.BattleSnapshot): Shot?
 	if snapshot.phase ~= "Finished" or not snapshot.outcome then

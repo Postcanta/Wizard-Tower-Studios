@@ -25,7 +25,7 @@ export type State = {
 	seq: number,
 	version: number, -- bumps on every change, so the screens redraw only when needed
 	toasts: { Toast },
-	picker: { open: boolean, choice: string?, dismissed: boolean },
+	picker: { open: boolean, choice: string?, dismissed: boolean, sentAt: number? }, -- sentAt: P10j
 	spellbook: { open: boolean, tab: "Deck" | "Items", draft: { [string]: number } },
 	-- Talking to an NPC: what they said (from the server), the quest picked from their list, and the page of its lines.
 	dialogue: { open: boolean, data: ProgressTypes.Dialogue?, questId: string?, page: number },
@@ -455,6 +455,7 @@ function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, n
 		)
 	end
 	-- First visit: open the school picker once, until the player picks or puts it off.
+	state.picker.sentAt = nil -- P10j: the server has answered (a refusal says why in a toast)
 	local view = update.view
 	if view and view.school == nil and not state.picker.dismissed then
 		state.picker.open = true
@@ -495,12 +496,45 @@ function ProgressState.chooseSchoolCard(state: State, school: string)
 	end
 end
 
-function ProgressState.confirmSchool(state: State): Request?
+-- P10j: how long the picker waits for the server's answer before the button can send again (a lost request).
+ProgressState.PickerWaitSeconds = 5
+
+-- True while a school request is on its way (the button shows it and sends nothing more).
+function ProgressState.choosingSchool(state: State, now: number): boolean
+	local sentAt = state.picker.sentAt
+	return sentAt ~= nil and now - sentAt < ProgressState.PickerWaitSeconds
+end
+
+-- P10j: sends once, then waits for the server's answer (playtest: an autoclicker spamming this button left the picker
+-- stuck). `now` is os.clock(); without it (tests) there is no wait.
+function ProgressState.confirmSchool(state: State, now: number?): Request?
 	local choice = state.picker.choice
 	if not (state.picker.open and choice and state.view and state.view.school == nil) then
 		return nil
 	end
+	if now then
+		if ProgressState.choosingSchool(state, now) then
+			return nil
+		end
+		state.picker.sentAt = now
+		changed(state)
+	end
 	return { kind = "ChooseSchool", school = choice }
+end
+
+-- Call every frame: no answer in time (the request was lost), so the button can send again.
+function ProgressState.expireSchoolWait(state: State, now: number)
+	if state.picker.sentAt and not ProgressState.choosingSchool(state, now) then
+		state.picker.sentAt = nil
+		changed(state)
+	end
+end
+
+-- "a Glacier wizard", "an Ember wizard".
+function ProgressState.wizardOf(school: string): string
+	local first = string.lower(string.sub(school, 1, 1))
+	local article = if string.find("aeiou", first, 1, true) then "an" else "a"
+	return `{article} {school} wizard`
 end
 
 function ProgressState.decideLater(state: State)

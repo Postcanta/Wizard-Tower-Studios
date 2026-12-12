@@ -771,6 +771,17 @@ return function(T)
 		T.truthy(won ~= nil and won.kind == "Victory", "a win is filmed")
 		local lost = CameraPlan.outcomeShot(CombatFixtures.finishedSnapshot("Defeat"))
 		T.truthy(lost ~= nil and lost.kind == "Defeat", "so is a loss")
+		-- P10j: a rematch restarts the same battle: the camera sees Finished, then Planning, and starts a new fight.
+		local finished = CombatFixtures.finishedSnapshot("Defeat")
+		local again = CombatFixtures.planningSnapshot()
+		T.equal(again.battleId, finished.battleId, "a rematch keeps the battle id")
+		T.truthy(CameraPlan.isRematch(finished, again), "Finished, then Planning: a rematch")
+		T.truthy(not CameraPlan.isRematch(finished, finished), "still finished: no")
+		T.truthy(not CameraPlan.isRematch(again, again), "mid-fight: no")
+		T.truthy(not CameraPlan.isRematch(nil, again), "nothing before: no")
+		local other = table.clone(again)
+		other.battleId = "another"
+		T.truthy(not CameraPlan.isRematch(finished, other), "a different battle is handled as a new battle")
 	end)
 
 	T.test("P8e: the camera setting saves with progress and takes only its three modes", function()
