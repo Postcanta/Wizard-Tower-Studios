@@ -2,8 +2,10 @@
 -- Writes build/studio/build-arena.luau: one self-contained script that builds the A10 arena in Studio.
 -- Run from the repo root: `lune run tools/studio/make-arena-script`, then paste the file into Studio's command bar
 -- (or run it through the Studio MCP). Re-run after changing ArenaBlueprint or the palette.
+-- `lune run tools/studio/make-arena-script --arena-only` (P10h) builds Workspace.Arena alone.
 
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 local ArenaBlueprint = require("../../src/shared/Art/ArenaBlueprint")
@@ -16,6 +18,7 @@ local data = {
 	enemyRoot = ArenaBlueprint.EnemyRoot,
 	thornling = ArenaBlueprint.Thornling,
 	palette = Palette.Hex,
+	arenaOnly = table.find(process.args, "--arena-only") ~= nil,
 }
 
 local builder = fs.readFile("tools/studio/ArenaBuilder.luau")

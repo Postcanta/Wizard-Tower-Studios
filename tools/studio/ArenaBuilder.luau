@@ -16,6 +16,7 @@ type Data = {
 	enemyRoot: string,
 	thornling: { any }?,
 	palette: { [string]: string },
+	arenaOnly: boolean?, -- P10h: rebuild Workspace.Arena alone (the enemies and effect templates are left as they are)
 }
 
 return function(data: Data): string
@@ -99,6 +100,9 @@ return function(data: Data): string
 	end
 	arena.PrimaryPart = arena:FindFirstChild("Center") :: BasePart
 	replace(Workspace, arena)
+	if data.arenaOnly then
+		return `built Arena ({#arena:GetChildren()} parts) only`
+	end
 
 	-- Enemy placeholder ---------------------------------------------------------------------------------------
 	local assets = folder(ReplicatedStorage, "Assets")

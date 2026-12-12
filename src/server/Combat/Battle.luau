@@ -140,6 +140,7 @@ export type Loadout = {
 	bonusHealth: number?, -- added to max health (equipment and levels, G26)
 	bonusPower: number?, -- percent added to spell damage (equipment)
 	bonusEnergy: number?, -- added to starting energy in round 1 (levels, G26)
+	school: string?, -- P10h: shown only (the color of the player's seal in the arena); never changes the fight
 }
 
 export type PlayerSpec = { id: string, userId: number?, displayName: string, loadout: Loadout? }
@@ -484,6 +485,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			slot = p.slot,
 			displayName = p.displayName,
 			enemyKind = p.enemyKind,
+			school = if p.kind == "Player" and p.loadout then p.loadout.school else nil, -- P10h
 			health = p.health,
 			maxHealth = p.maxHealth,
 			energy = p.energy,

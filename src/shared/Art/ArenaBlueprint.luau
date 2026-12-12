@@ -1,7 +1,9 @@
 --!strict
 -- The prototype arena and placeholder enemy as plain data (A10). Owner: A.
--- Built from ArenaLayout so the daises always sit under the battle slots. Studio-owned parts are made from this
--- by tools/studio (see docs/ARENA.md); the game code only reads the named markers.
+-- Built from ArenaLayout so a marker sits on every seal. Studio-owned parts are made from this by tools/studio (see
+-- docs/ARENA.md); the game code only reads the named markers. P10h: the dueling circle's art (the rings, star and
+-- the eight seals) is not parts: each player's screen lays it on the floor (DuelCircle, CircleView), so the daises
+-- and the neon rune circle are gone and fighters stand on the floor.
 --
 -- Positions are in studs relative to the arena's Center marker (the top of the floor), +Z toward the enemy.
 -- Cylinders are flat discs: `radius` across, `height` up.
@@ -45,8 +47,8 @@ ArenaBlueprint.StartTag = "ArcaneBattleStart" -- read by src/server/CombatServer
 -- On a start point's prompt: which BattleRules.Encounters fight it starts (G24). None: BattleRules.DefaultEncounter.
 ArenaBlueprint.EncounterAttribute = "EncounterId"
 
-local DAIS_RADIUS = 3
-local DAIS_HEIGHT = 1
+local DAIS_RADIUS = ArenaLayout.SealRadius -- P10h: the seal a fighter stands on (the name stays for the effects)
+local DAIS_HEIGHT = 0 -- P10h: flat seals, no raised daises: fighters stand on the floor
 local PILLAR_RING = 27
 -- Pillar angles in degrees from +Z (the enemy side). None behind the players, so the battle camera sees past them.
 local PILLAR_ANGLES = { 30, -30, 75, -75, 120, -120 }
@@ -81,6 +83,7 @@ local function buildArena(): { Piece }
 		material = "SmoothPlastic",
 		transparency = 1,
 		collide = false,
+		light = { color = "Gold", range = 12, brightness = 1 }, -- P10h: was the neon rune core's
 	})
 
 	-- Floor: stone disc with a darker rim, top at y = 0.
@@ -106,74 +109,19 @@ local function buildArena(): { Piece }
 		collide = true,
 	})
 
-	-- Rune circle: a glowing ring (gold disc under a slightly smaller stone disc) with a lit core.
-	local rune = ArenaLayout.RuneCircleRadius
-	add({
-		name = "RuneGlow",
-		shape = "Cylinder",
-		radius = rune,
-		height = 0.1,
-		position = v(0, 0.05, 0),
-		color = "Gold",
-		material = "Neon",
-		collide = false,
-	})
-	add({
-		name = "RuneInner",
-		shape = "Cylinder",
-		radius = rune - 0.6,
-		height = 0.12,
-		position = v(0, 0.06, 0),
-		color = "Slate",
-		material = "Slate",
-		collide = false,
-	})
-	add({
-		name = "RuneCore",
-		shape = "Cylinder",
-		radius = 1.2,
-		height = 0.14,
-		position = v(0, 0.07, 0),
-		color = "Gold",
-		material = "Neon",
-		collide = false,
-		light = { color = "Gold", range = 12, brightness = 1 },
-	})
-
-	-- A dais and an invisible marker for every battle slot.
-	for _, slot in ArenaLayout.Slots do
-		local p = slot.position
-		local trim = if slot.team == "Players" then "Gold" else "Enemy"
+	-- An invisible marker on every seal (P10h: all eight, used or not, so the circle's art lines up with them).
+	for _, seal in ArenaLayout.Seals do
+		local p = seal.position
 		add({
-			name = `Dais_{slot.team}_{slot.slot}`,
-			shape = "Cylinder",
-			radius = DAIS_RADIUS,
-			height = DAIS_HEIGHT,
-			position = v(p.x, DAIS_HEIGHT / 2, p.z),
-			color = "SlateLight",
-			material = "Slate",
-			collide = true,
-		})
-		add({
-			name = `DaisTrim_{slot.team}_{slot.slot}`,
-			shape = "Cylinder",
-			radius = DAIS_RADIUS + 0.3,
-			height = 0.2,
-			position = v(p.x, 0.1, p.z),
-			color = trim,
-			material = "Neon",
-			collide = false,
-		})
-		add({
-			name = ArenaBlueprint.slotMarkerName(slot.team, slot.slot),
+			name = ArenaBlueprint.slotMarkerName(seal.team, seal.slot),
 			shape = "Block",
 			size = v(1, 1, 1),
 			position = v(p.x, DAIS_HEIGHT, p.z),
-			color = trim,
+			color = if seal.team == "Players" then "Gold" else "Enemy",
 			material = "SmoothPlastic",
 			transparency = 1,
 			collide = false,
-			attributes = { Team = slot.team, Slot = slot.slot },
+			attributes = { Team = seal.team, Slot = seal.slot },
 		})
 	end
 
