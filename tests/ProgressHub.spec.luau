@@ -6,6 +6,7 @@ local Inventory = require("@game/ReplicatedStorage/Shared/Progression/Inventory"
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
 local ProgressHub = require("@game/ServerScriptService/Server/Progress/ProgressHub")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
+local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 
 type Sent = { userId: number, remote: string, payload: any }
@@ -251,6 +252,36 @@ return function(T)
 		end
 		local ok = ProgressTypes.validateRequest({ kind = "Unequip", slot = "Wand" })
 		T.equal(ok and (ok :: any).slot, "Wand", "valid unequip")
+	end)
+
+	T.test("P10i: a full deck of all different spells is accepted (16 cards, 16 spells)", function()
+		T.truthy(
+			ProgressTypes.Limits.MaxDeckEntries >= ProgressionConfig.Deck.MaxSize,
+			"a request can list every spell a full deck can hold"
+		)
+		local w = makeWorld()
+		local data = student("Ember")
+		data.level = 10
+		w.profiles[1] = data
+		local deck = {}
+		local count = 0
+		for _, id in Profile.unlockedSpells(data) do
+			if count < ProgressionConfig.Deck.MaxSize then
+				deck[id] = 1
+				count += 1
+			end
+		end
+		T.equal(count, ProgressionConfig.Deck.MaxSize, "enough spells unlocked for the test")
+		w.now += 1
+		ProgressHub.onRequest(w.progress, player(1), { kind = "SetDeck", deck = deck })
+		local list = updates(w, 1)
+		local u = list[#list]
+		T.equal(u.reason, nil, "accepted")
+		local saved = 0
+		for _ in u.view.deck do
+			saved += 1
+		end
+		T.equal(saved, ProgressionConfig.Deck.MaxSize, "all 16 spells saved")
 	end)
 
 	T.test("G28: loading a save sends the view, with the missed level rewards as a reward message", function()

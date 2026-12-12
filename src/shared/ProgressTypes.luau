@@ -88,7 +88,9 @@ ProgressTypes.Remotes = table.freeze({
 
 ProgressTypes.Limits = table.freeze({
 	MaxIdLength = 40,
-	MaxDeckEntries = 12, -- distinct spells in a SetDeck request
+	-- Distinct spells in a SetDeck request: as many as a full deck can hold (ProgressionConfig.Deck.MaxSize), since every
+	-- spell in it has at least one copy. P10i: was 12, which refused legal decks of 13-16 different spells.
+	MaxDeckEntries = 16,
 	MaxRequestFields = 4,
 	RequestLimit = 6, -- requests per player per RequestWindow seconds
 	RequestWindow = 2,
