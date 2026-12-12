@@ -53,6 +53,27 @@ return function(T)
 		Profile.chooseSchool(data, "Glacier")
 		ProgressState.applyUpdate(s, update(3, data), 2)
 		T.truthy(not s.picker.open, "closes once the server has the school")
+		-- P10j: an autoclicker on the button sends one request, then waits for the answer (or 5 s if it was lost).
+		local p = ProgressState.new()
+		local fresh = Profile.new(0)
+		ProgressState.applyUpdate(p, update(1, fresh), 0)
+		ProgressState.chooseSchoolCard(p, "Ember")
+		local sent = 0
+		for i = 0, 99 do
+			if ProgressState.confirmSchool(p, 10 + i * 0.02) then
+				sent += 1
+			end
+		end
+		T.equal(sent, 1, "100 clicks in 2 s send one request")
+		T.truthy(ProgressState.choosingSchool(p, 12), "the button shows it is waiting")
+		ProgressState.expireSchoolWait(p, 14.9)
+		T.truthy(ProgressState.choosingSchool(p, 14.9), "still waiting before 5 s")
+		ProgressState.expireSchoolWait(p, 15.1)
+		T.truthy(ProgressState.confirmSchool(p, 15.1) ~= nil, "no answer in 5 s: the button can send again")
+		ProgressState.applyUpdate(p, update(2, fresh, { reason = "school already chosen" }), 15.2)
+		T.truthy(not ProgressState.choosingSchool(p, 15.3), "any answer ends the wait")
+		T.equal(ProgressState.wizardOf("Ember"), "an Ember wizard", "an Ember")
+		T.equal(ProgressState.wizardOf("Glacier"), "a Glacier wizard", "a Glacier")
 		T.equal(#ProgressState.starterSpells("Tempest"), 3, "Tempest starter spells listed")
 		local ember = ProgressState.schoolSpells("Ember")
 		T.equal(

@@ -7,8 +7,10 @@ it on the screen), `src/shared/Progression/CameraSetting.luau` (the saved settin
 ## How it works
 - **One director.** `BattleCamera` is the only code that moves the camera during a battle. ArenaView no longer sets
   it. When a battle appears it saves the camera (type, subject, field of view) and takes it; when the battle goes
-  (won, lost, left, disconnected, a rematch's new battle) it gives it back. After repeated errors in one battle it
-  gives the camera back too and stops filming that battle.
+  (won, lost, left, disconnected) it gives it back. After repeated errors in one battle it gives the camera back too
+  and stops filming that battle. A rematch restarts the same battle (same id): when the screen goes from the finished
+  fight back to planning, the director drops the outcome shot and plays the opening again (P10j; a playtester's
+  camera stayed on the defeat shot through the whole rematch).
 - **The effects' clock.** Each round's shots come from the same `EffectPlan.plan` as its effects, with the same reduce
   motion setting, and start when the effects start. A shot starts on a beat (the cast, the spell leaving the hand,
   the manifestation, the first hit) and ends on the next. The camera never adds a second to a round, never waits for

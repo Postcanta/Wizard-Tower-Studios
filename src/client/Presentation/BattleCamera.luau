@@ -54,6 +54,7 @@ export type Director = {
 	school: string?,
 	lastNow: number,
 	gaveUp: string?, -- a battle the camera stopped filming after errors (the player keeps their own camera)
+	seen: CombatTypes.BattleSnapshot?, -- P10j: the snapshot shown last frame (a rematch shows Finished, then Planning)
 	fellBack: string?, -- why the shot on now shows the overview instead (diagnostics: "crowded", "blocked by <part>")
 }
 
@@ -111,6 +112,7 @@ function BattleCamera.new(): Director
 		errors = 0,
 		school = nil,
 		lastNow = 0,
+		seen = nil,
 		gaveUp = nil,
 		fellBack = nil,
 	}
@@ -536,6 +538,7 @@ local function enter(d: Director, battleId: string)
 	d.queue, d.entry, d.moment, d.outcome, d.last = {}, {}, nil, nil, nil
 	d.playbackEnd, d.round, d.before, d.key = 0, nil, nil, -1
 	d.looks, d.swing, d.nudge, d.errors = {}, nil, nil, 0
+	d.seen = nil
 	if camera then
 		d.saved = { cameraType = camera.CameraType, subject = camera.CameraSubject, fov = camera.FieldOfView }
 		d.pose = poseOfCamera(camera) -- the entry blends out of the exploration view
@@ -544,6 +547,7 @@ end
 
 local function leave(d: Director)
 	d.battleId = nil
+	d.seen = nil
 	d.queue, d.entry, d.moment, d.outcome, d.last = {}, {}, nil, nil, nil
 	d.pose, d.blendFrom, d.swing, d.nudge = nil, nil, nil, nil
 	restore(d)
@@ -583,8 +587,23 @@ function BattleCamera.play(d: Director, batch: CombatTypes.PresentationBatch, st
 	d.entry = {} -- a round playing ends the opening
 end
 
+-- P10j: a rematch (the same battle again): drop the last fight's shots, the outcome above all, and open again.
+local function newFight(d: Director, shown: CombatTypes.BattleSnapshot, now: number)
+	d.queue, d.entry, d.moment, d.outcome, d.last = {}, {}, nil, nil, nil
+	d.playbackEnd, d.round, d.before = 0, nil, nil
+	for _, shot in CameraPlan.entryShots(shown) do
+		table.insert(d.entry, timed(d, now + shot.at, shot, d.battleId :: string))
+	end
+end
+
 local function frameStep(d: Director, view: ArenaView.ArenaView, frame: Frame, camera: Camera)
 	local shown = frame.shown
+	if shown and shown.battleId == d.battleId then
+		if CameraPlan.isRematch(d.seen, shown) then
+			newFight(d, shown, frame.now)
+		end
+		d.seen = shown
+	end
 	local scene = sceneOf(view, shown)
 	if not scene then
 		return

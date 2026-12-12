@@ -13,6 +13,7 @@ require("./SpellConfig.spec")(TestKit)
 require("./SpellDetails.spec")(TestKit) -- P8a
 require("./StatusChips.spec")(TestKit) -- P8b
 require("./SchoolConfig.spec")(TestKit)
+require("./SchoolSelect.spec")(TestKit) -- P10k
 require("./Art.spec")(TestKit)
 require("./HudLayout.spec")(TestKit)
 require("./Battle.spec")(TestKit)
