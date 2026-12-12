@@ -25,6 +25,14 @@ export type Entry = {
 	displayName: string,
 	description: string, -- one line for the school picker (original copy)
 	role: string, -- what the school is for, in a few words (design notes and future tooltips)
+	-- P10k: the school selection screen. `archetype` is its role in one word, `focus` the rating it stands for
+	-- (SchoolProfile counts the school's spells; SchoolConfig.spec checks the two agree), `traits` three things it
+	-- does with a StatusIcons icon each, `showcase` three of its spells to show as cards.
+	archetype: string,
+	element: string,
+	focus: "Damage" | "Defense" | "Support" | "Control",
+	traits: { { icon: string, label: string } },
+	showcase: { string },
 	color: string, -- hex, the school's signature color (Palette name = id)
 	glow: string, -- hex, a lighter tint for glows and text (Palette name = id .. "Glow")
 	title: string, -- shown next to the level at MaxLevel (G27). Placeholder names.
@@ -42,6 +50,15 @@ local ALL: { Entry } = {
 	{
 		id = "Ember",
 		displayName = "Ember",
+		archetype = "Destruction",
+		element = "Fire",
+		focus = "Damage",
+		traits = {
+			{ icon = "IntentAttack", label = "Sustained damage" },
+			{ icon = "Burn", label = "Burns" },
+			{ icon = "Charm", label = "Offensive buffs" },
+		},
+		showcase = { "ember_flame_serpent", "ember_kindle", "ember_stoke" },
 		description = "Fire that keeps burning. Hit hard, then let the flames finish the job.",
 		role = "damage over time and burst",
 		color = "#F2643A", -- warm orange-red
@@ -54,6 +71,15 @@ local ALL: { Entry } = {
 	{
 		id = "Glacier",
 		displayName = "Glacier",
+		archetype = "Protection",
+		element = "Ice",
+		focus = "Defense",
+		traits = {
+			{ icon = "Shield", label = "Shields" },
+			{ icon = "IntentWard", label = "Defense" },
+			{ icon = "Freeze", label = "Freeze" },
+		},
+		showcase = { "glacier_crystal_barrier", "glacier_frost_lance", "glacier_rime_shackle" },
 		description = "Ice and crystal. Heavy single hits, and shields to protect your friends.",
 		role = "control and protection",
 		color = "#5EC8E8", -- cold cyan
@@ -66,6 +92,15 @@ local ALL: { Entry } = {
 	{
 		id = "Tempest",
 		displayName = "Tempest",
+		archetype = "Power",
+		element = "Lightning",
+		focus = "Damage",
+		traits = {
+			{ icon = "IntentAttack", label = "Burst damage" },
+			{ icon = "Storm", label = "Lightning" },
+			{ icon = "TargetAllEnemies", label = "Area attacks" },
+		},
+		showcase = { "tempest_static_strike", "tempest_chain_surge", "tempest_thunder_drake" },
 		description = "Wild lightning. Big swings, and storms that strike every enemy.",
 		role = "swingy damage, hitting every enemy and tempo",
 		color = "#9A6CF0", -- electric violet
@@ -79,6 +114,15 @@ local ALL: { Entry } = {
 	{
 		id = "Verdant",
 		displayName = "Verdant",
+		archetype = "Restoration",
+		element = "Nature",
+		focus = "Support",
+		traits = {
+			{ icon = "IntentHeal", label = "Healing" },
+			{ icon = "Regen", label = "Regeneration" },
+			{ icon = "Bond", label = "Team support" },
+		},
+		showcase = { "verdant_bloom", "verdant_renewal", "verdant_life_bond" },
 		description = "Living magic. Heal and shield your friends, and grow stronger with every life you mend.",
 		role = "healing, restoration and team support; little burst damage",
 		color = "#2FBF71", -- emerald
@@ -93,6 +137,15 @@ local ALL: { Entry } = {
 	{
 		id = "Zephyr",
 		displayName = "Zephyr",
+		archetype = "Control",
+		element = "Air",
+		focus = "Control",
+		traits = {
+			{ icon = "Hasted", label = "Speed" },
+			{ icon = "Interrupt", label = "Disruption" },
+			{ icon = "Delayed", label = "Initiative" },
+		},
+		showcase = { "zephyr_wind_blade", "zephyr_tailwind", "zephyr_headwind" },
 		description = "Air magic. Speed your friends, slow your foes, and turn their attacks aside.",
 		role = "initiative, disruption and tactical control; fragile and timing-dependent",
 		color = "#4FD8C8", -- turquoise
@@ -111,6 +164,11 @@ for _, entry in ALL do
 	assert(not byId[entry.id], `school {entry.id} listed twice`)
 	table.freeze(entry.starterDeck)
 	table.freeze(entry.attack)
+	for _, trait in entry.traits do
+		table.freeze(trait)
+	end
+	table.freeze(entry.traits)
+	table.freeze(entry.showcase)
 	if entry.resource then
 		table.freeze(entry.resource)
 	end

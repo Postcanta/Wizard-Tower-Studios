@@ -25,7 +25,16 @@ export type State = {
 	seq: number,
 	version: number, -- bumps on every change, so the screens redraw only when needed
 	toasts: { Toast },
-	picker: { open: boolean, choice: string?, dismissed: boolean, sentAt: number? }, -- sentAt: P10j
+	-- sentAt: P10j. hover, confirming, exploring: P10k (a school pointed at, the "are you sure" step, its spell list)
+	picker: {
+		open: boolean,
+		choice: string?,
+		dismissed: boolean,
+		sentAt: number?,
+		hover: string?,
+		confirming: boolean,
+		exploring: boolean,
+	},
 	spellbook: { open: boolean, tab: "Deck" | "Items", draft: { [string]: number } },
 	-- Talking to an NPC: what they said (from the server), the quest picked from their list, and the page of its lines.
 	dialogue: { open: boolean, data: ProgressTypes.Dialogue?, questId: string?, page: number },
@@ -86,7 +95,7 @@ function ProgressState.new(): State
 		seq = 0,
 		version = 0,
 		toasts = {},
-		picker = { open = false, choice = nil, dismissed = false },
+		picker = { open = false, choice = nil, dismissed = false, confirming = false, exploring = false },
 		spellbook = { open = false, tab = "Deck", draft = {} },
 		dialogue = { open = false, data = nil, questId = nil, page = 1 },
 		questLog = { open = false },
@@ -540,7 +549,43 @@ end
 function ProgressState.decideLater(state: State)
 	state.picker.open = false
 	state.picker.dismissed = true
+	state.picker.confirming, state.picker.exploring, state.picker.hover = false, false, nil
 	changed(state)
+end
+
+-- P10k: previewing a school (pointed at, or picked) is separate from choosing it (the confirm step).
+function ProgressState.hoverSchool(state: State, school: string?)
+	local valid = if school and table.find(ProgressionConfig.Schools, school :: any) then school else nil
+	if state.picker.hover ~= valid then
+		state.picker.hover = valid
+		changed(state)
+	end
+end
+
+-- The school the screen shows: the one pointed at, else the one picked, else the first.
+function ProgressState.previewSchool(state: State): string
+	return state.picker.hover or state.picker.choice or ProgressionConfig.Schools[1]
+end
+
+function ProgressState.askToConfirm(state: State)
+	if state.picker.choice and not state.picker.confirming then
+		state.picker.confirming, state.picker.exploring = true, false
+		changed(state)
+	end
+end
+
+function ProgressState.cancelConfirm(state: State)
+	if state.picker.confirming then
+		state.picker.confirming = false
+		changed(state)
+	end
+end
+
+function ProgressState.exploreSpells(state: State, on: boolean)
+	if state.picker.exploring ~= on then
+		state.picker.exploring = on
+		changed(state)
+	end
 end
 
 -- From the badge's "Choose school" button.

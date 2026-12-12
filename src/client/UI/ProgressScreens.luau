@@ -6,10 +6,11 @@
 -- with a max size), so the same layout works on phones and desktops.
 
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
-local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SpellCard = require("./SpellCard")
 local ProgressState = require("./ProgressState")
+local SchoolLayout = require("./SchoolLayout")
+local SchoolSelect = require("./SchoolSelect")
 
 type State = ProgressState.State
 
@@ -25,6 +26,7 @@ export type Screens = {
 	badge: Frame,
 	toastList: Frame,
 	pickerBackdrop: Frame,
+	schoolSelect: SchoolSelect.Select?, -- P10k: while the picker is open
 	spellbookBackdrop: Frame,
 	dialogueBackdrop: Frame,
 	questBackdrop: Frame,
@@ -234,7 +236,7 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 	make("UISizeConstraint", { Parent = toastList, MinSize = Vector2.new(260, 0), MaxSize = Vector2.new(460, 140) })
 	list(toastList, nil, 6)
 
-	local pickerBackdrop = modal(gui, "SchoolPicker", 760, 420)
+	local pickerBackdrop = modal(gui, "SchoolPicker", SchoolLayout.MaxPanel.w, SchoolLayout.MaxPanel.h) -- P10k
 	local spellbookBackdrop = modal(gui, "Spellbook", 720, 520)
 	local dialogueBackdrop = modal(gui, "Dialogue", 680, 300)
 	local questBackdrop = modal(gui, "QuestLog", 640, 440)
@@ -247,6 +249,7 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		badge = badge,
 		toastList = toastList,
 		pickerBackdrop = pickerBackdrop,
+		schoolSelect = nil,
 		spellbookBackdrop = spellbookBackdrop,
 		dialogueBackdrop = dialogueBackdrop,
 		questBackdrop = questBackdrop,
@@ -376,140 +379,62 @@ local function drawToasts(screens: Screens, now: number)
 	end
 end
 
+-- P10k: the school selection screen (SchoolSelect), built when the picker opens and removed when it closes.
+local function pickerHandlers(screens: Screens): SchoolSelect.Handlers
+	local state = screens.state
+	local function act(f: () -> ())
+		return function()
+			local_(screens, f)
+		end
+	end
+	return {
+		hover = function(school: string?)
+			local_(screens, function()
+				ProgressState.hoverSchool(state, school)
+			end)
+		end,
+		select = function(school: string)
+			local_(screens, function()
+				ProgressState.chooseSchoolCard(state, school)
+			end)
+		end,
+		explore = function(on: boolean)
+			local_(screens, function()
+				ProgressState.exploreSpells(state, on)
+			end)
+		end,
+		ask = act(function()
+			ProgressState.askToConfirm(state)
+		end),
+		cancel = act(function()
+			ProgressState.cancelConfirm(state)
+		end),
+		confirm = function()
+			send(screens, ProgressState.confirmSchool(state, os.clock()))
+		end,
+		later = act(function()
+			ProgressState.decideLater(state)
+		end),
+	}
+end
+
 local function drawPicker(screens: Screens)
 	local state = screens.state
 	local backdrop = screens.pickerBackdrop
 	backdrop.Visible = state.picker.open
-	local panel = backdrop:FindFirstChild("Panel") :: Frame
-	clear(panel)
 	if not state.picker.open then
+		if screens.schoolSelect then
+			SchoolSelect.destroy(screens.schoolSelect)
+			screens.schoolSelect = nil
+		end
 		return
 	end
-	text({
-		Parent = panel,
-		Name = "Title",
-		Size = UDim2.new(1, 0, 0, 26),
-		Text = "Choose your school",
-		Font = Enum.Font.GothamBold,
-		TextSize = 22,
-		ZIndex = 12,
-	})
-	text({
-		Parent = panel,
-		Name = "Subtitle",
-		Position = UDim2.fromOffset(0, 26),
-		Size = UDim2.new(1, 0, 0, 18),
-		Text = "Your school decides your first spells. You can't change it later.",
-		TextColor3 = color("Mist"),
-		ZIndex = 12,
-	})
-	local row: Frame = make("Frame", {
-		Parent = panel,
-		Name = "Schools",
-		Position = UDim2.fromOffset(0, 50),
-		Size = UDim2.new(1, 0, 1, -104),
-		BackgroundTransparency = 1,
-		ZIndex = 12,
-	})
-	list(row, Enum.FillDirection.Horizontal, 8)
-	local schools = SchoolConfig.Ids -- P4: as many cards as there are schools
-	for index, school in schools do
-		local chosen = state.picker.choice == school
-		local schoolCard: TextButton = make("TextButton", {
-			Parent = row,
-			Name = school,
-			LayoutOrder = index,
-			Text = "",
-			AutoButtonColor = false,
-			Size = UDim2.new(1 / #schools, -6, 1, 0),
-			BackgroundColor3 = color(if chosen then "SlateLight" else "Night"),
-			ZIndex = 12,
-		}, { corner(10) })
-		make("UIStroke", {
-			Parent = schoolCard,
-			Thickness = 3,
-			Color = color("Gold"),
-			Enabled = chosen,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		})
-		make("Frame", {
-			Parent = schoolCard,
-			Name = "Stripe",
-			Size = UDim2.new(1, 0, 0, 8),
-			BackgroundColor3 = color(school),
-			ZIndex = 13,
-		}, { corner(10) })
-		text({
-			Parent = schoolCard,
-			Name = "Name",
-			Position = UDim2.fromOffset(10, 12),
-			Size = UDim2.new(1, -20, 0, 24),
-			Text = SchoolConfig.ById[school].displayName,
-			Font = Enum.Font.GothamBold,
-			TextSize = 20,
-			TextColor3 = color(Palette.Schools[school].glow),
-			ZIndex = 13,
-		})
-		local blurb = text({
-			Parent = schoolCard,
-			Name = "Blurb",
-			Position = UDim2.fromOffset(10, 38),
-			Size = UDim2.new(1, -20, 1, -44),
-			Text = `{ProgressState.SchoolBlurbs[school]}\n\nSooner for you: {table.concat(
-				ProgressState.schoolSpells(school),
-				", "
-			)}`,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			TextScaled = true,
-			ZIndex = 13,
-		})
-		make("UITextSizeConstraint", { Parent = blurb, MinTextSize = 14, MaxTextSize = 16 })
-		schoolCard.Activated:Connect(function()
-			local_(screens, function()
-				ProgressState.chooseSchoolCard(state, school)
-			end)
-		end)
+	local select = screens.schoolSelect
+	if not select then
+		select = SchoolSelect.new(backdrop:FindFirstChild("Panel") :: Frame, pickerHandlers(screens))
+		screens.schoolSelect = select
 	end
-	local footer: Frame = make("Frame", {
-		Parent = panel,
-		Name = "Footer",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 44),
-		BackgroundTransparency = 1,
-		ZIndex = 12,
-	})
-	button({
-		Parent = footer,
-		Name = "LaterButton",
-		Text = "Decide later",
-		Size = UDim2.fromOffset(140, 44),
-		BackgroundColor3 = color("SlateLight"),
-		TextColor3 = color("Parchment"),
-		ZIndex = 13,
-	}, function()
-		local_(screens, function()
-			ProgressState.decideLater(state)
-		end)
-	end)
-	local choice = state.picker.choice
-	local waiting = ProgressState.choosingSchool(state, os.clock()) -- P10j: sent; waiting for the server
-	local confirm = button({
-		Parent = footer,
-		Name = "ConfirmButton",
-		Text = if waiting
-			then "Joining..."
-			elseif choice then `Become {ProgressState.wizardOf(choice)}`
-			else "Pick a school",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(240, 44),
-		BackgroundTransparency = if choice and not waiting then 0 else 0.5,
-		ZIndex = 13,
-	}, function()
-		send(screens, ProgressState.confirmSchool(state, os.clock()))
-	end)
-	confirm.Active = choice ~= nil and not waiting
+	SchoolSelect.update(select :: SchoolSelect.Select, state, os.clock())
 end
 
 local function drawSpellbook(screens: Screens)
@@ -1040,6 +965,9 @@ function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean
 	elseif toastCount ~= screens.toastCount then
 		screens.toastCount = toastCount
 		drawToasts(screens, now)
+	end
+	if screens.schoolSelect then
+		SchoolSelect.step(screens.schoolSelect, now) -- P10k
 	end
 end
 
