@@ -31,25 +31,28 @@ local ENTRIES: { Entry } = {
 		source = "Original, built in Studio from ArenaBlueprint by tools/studio (A10)",
 		note = "Floor, seal markers, pillars, Battle Gate, Center marker (P10h: the circle's art is DuelCircle*)",
 	},
-	-- P10h: the dueling circle's textures, laid on the arena floor by CircleView (DuelCircle).
+	-- P10h: the dueling circle's textures, laid on the arena floor by CircleView (DuelCircle). Approved by the user and uploaded 2026-12-11.
 	{
 		key = "DuelCircleBase",
 		kind = "Image",
-		status = "Needed",
+		assetId = 91424452203453,
+		status = "Final",
 		source = "Original, rendered in Blender by art/arena/duel-circle/build_circle.py (P10h)",
 		note = "One quarter of the circle's floor (rings, star, spokes, gems), 1024 x 1024, shown four times turned",
 	},
 	{
 		key = "DuelCircleRunes",
 		kind = "Image",
-		status = "Needed",
+		assetId = 100277211782082,
+		status = "Final",
 		source = "Original, rendered in Blender by art/arena/duel-circle/build_circle.py (P10h)",
 		note = "The outer band of our own runes, 1024 x 1024, turned slowly",
 	},
 	{
 		key = "DuelSeals",
 		kind = "Image",
-		status = "Needed",
+		assetId = 133151560253519,
+		status = "Final",
 		source = "Original, rendered in Blender by art/arena/duel-circle/build_circle.py (P10h)",
 		note = "Seal sheet, 4 cells of 512 px in white to tint: player ring, enemy ring, star, glow (DuelCircle.SealCells)",
 	},
