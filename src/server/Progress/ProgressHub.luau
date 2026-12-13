@@ -14,6 +14,7 @@
 --     (the prompt's distance is the proximity check), so a client cannot accept or complete a quest from afar.
 
 local Battle = require("../Combat/Battle")
+local DevTools = require("./DevTools")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CameraSetting = require("@game/ReplicatedStorage/Shared/Progression/CameraSetting")
 local GuideConfig = require("@game/ReplicatedStorage/Shared/Progression/GuideConfig")
@@ -135,6 +136,10 @@ function ProgressHub.sendUpdate(
 	if not data then
 		return
 	end
+	local view = ProgressHub.view(data, ProgressHub.guidePreview(hub))
+	if DevTools.allowed(player.UserId) then
+		view.dev = true -- P10m: only listed players learn the panel exists
+	end
 	local seq = (hub.seq[player.UserId] or 0) + 1
 	hub.seq[player.UserId] = seq
 	hub.config.net.fire(
@@ -143,7 +148,7 @@ function ProgressHub.sendUpdate(
 		{
 			protocolVersion = ProgressTypes.ProtocolVersion,
 			seq = seq,
-			view = ProgressHub.view(data, ProgressHub.guidePreview(hub)),
+			view = view,
 			reward = reward,
 			reason = reason,
 			dialogue = dialogue,
@@ -274,6 +279,12 @@ function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 	elseif r.kind == "SetQuestArrow" then -- P10l
 		ok = QuestNav.setArrow(data.claimed, r.mode)
 		reason = if ok then nil else "unknown arrow setting"
+	elseif r.kind == "Dev" then -- P10m: the owner's developer panel; checked here on every request
+		if DevTools.allowed(player.UserId) then
+			ok, reason, reward = DevTools.run(data, r.action, r.questId, os.time())
+		else
+			ok, reason = false, "not allowed"
+		end
 	elseif r.kind == "AcceptQuest" or r.kind == "TurnIn" then
 		talkingTo = talkingNow(hub, player)
 		local quest = QuestConfig.get(r.questId)

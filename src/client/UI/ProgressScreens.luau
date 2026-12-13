@@ -9,6 +9,7 @@ local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SpellCard = require("./SpellCard")
 local ProgressState = require("./ProgressState")
+local DevActions = require("@game/ReplicatedStorage/Shared/Progression/DevActions")
 local HudLayout = require("./HudLayout")
 local SchoolLayout = require("./SchoolLayout")
 local SchoolSelect = require("./SchoolSelect")
@@ -31,6 +32,7 @@ export type Screens = {
 	spellbookBackdrop: Frame,
 	dialogueBackdrop: Frame,
 	questBackdrop: Frame,
+	devBackdrop: Frame, -- P10m: the owner's developer panel
 	drawnVersion: number,
 	toastCount: number,
 	inspectSpellId: string?, -- P8f: the deck card whose details are open (tap a card; tap the details to close)
@@ -254,6 +256,7 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 	local spellbookBackdrop = modal(gui, "Spellbook", 720, 520)
 	local dialogueBackdrop = modal(gui, "Dialogue", 680, 300)
 	local questBackdrop = modal(gui, "QuestLog", 640, 440)
+	local devBackdrop = modal(gui, "DevPanel", 560, 340) -- P10m
 
 	gui.Parent = playerGui
 	local screens: Screens = {
@@ -267,6 +270,7 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		spellbookBackdrop = spellbookBackdrop,
 		dialogueBackdrop = dialogueBackdrop,
 		questBackdrop = questBackdrop,
+		devBackdrop = devBackdrop,
 		drawnVersion = -1,
 		toastCount = -1,
 	}
@@ -358,6 +362,22 @@ local function drawBadge(screens: Screens)
 		}, function()
 			local_(screens, function()
 				ProgressState.reopenPicker(state)
+			end)
+		end)
+	end
+	if ProgressState.isDev(state) then
+		-- P10m: the developer panel, for the game's owner only (the server decides who: ProgressView.dev).
+		button({
+			Parent = buttons,
+			Name = "DevButton",
+			Text = "Dev",
+			Size = UDim2.fromOffset(56, 44),
+			LayoutOrder = 3,
+			BackgroundColor3 = color("Night"),
+			TextColor3 = color("Gold"),
+		}, function()
+			local_(screens, function()
+				ProgressState.openDev(state)
 			end)
 		end)
 	end
@@ -1003,6 +1023,87 @@ local function drawQuestLog(screens: Screens)
 	end
 end
 
+-- P10m: the developer panel: a grid of shortcuts that change the real save (the server checks who is asking).
+local function drawDevPanel(screens: Screens)
+	local state = screens.state
+	local backdrop = screens.devBackdrop
+	local open = state.dev.open and ProgressState.isDev(state)
+	backdrop.Visible = open
+	local panel = backdrop:FindFirstChild("Panel") :: Frame
+	clear(panel)
+	if not open then
+		return
+	end
+	local view = state.view :: any
+	text({
+		Parent = panel,
+		Name = "Title",
+		Size = UDim2.new(1, -52, 0, 26),
+		Text = "Developer",
+		Font = Enum.Font.GothamBold,
+		TextSize = 22,
+		ZIndex = 12,
+	})
+	local followed = ProgressState.tracked(state)
+	text({
+		Parent = panel,
+		Name = "Status",
+		Position = UDim2.fromOffset(0, 26),
+		Size = UDim2.new(1, -52, 0, 18),
+		Text = `Level {view.level}  ·  {view.currency} Glimmer  ·  Following: {if followed
+			then followed.title
+			else "nothing"}`,
+		TextColor3 = color("Mist"),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 12,
+	})
+	closeButton(screens, panel, function()
+		ProgressState.closeDev(state)
+	end)
+	local grid: Frame = make("Frame", {
+		Parent = panel,
+		Name = "Actions",
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 1, -76),
+		BackgroundTransparency = 1,
+		ZIndex = 12,
+	})
+	make("UIGridLayout", {
+		Parent = grid,
+		CellSize = UDim2.new(0.5, -4, 0, 44),
+		CellPadding = UDim2.fromOffset(8, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+	for index, action in DevActions.List do
+		local armed = state.dev.armed == action.id
+		button({
+			Parent = grid,
+			Name = action.id,
+			Text = ProgressState.devLabel(state, action.id),
+			LayoutOrder = index,
+			BackgroundColor3 = color(if armed then "Ember" elseif action.confirm then "Night" else "SlateLight"),
+			TextColor3 = color("Parchment"),
+			TextSize = 15,
+			ZIndex = 13,
+		}, function()
+			send(screens, ProgressState.devPress(state, action.id, os.clock()))
+			screens.handlers.onChanged()
+		end)
+	end
+	text({
+		Parent = panel,
+		Name = "Note",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 18),
+		Text = "Only you see this. It changes your real save; red buttons need a second tap.",
+		TextColor3 = color("Mist"),
+		TextSize = 13,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 12,
+	})
+end
+
 -- Call every frame. Redraws only what changed. `inBattle`: the battle HUD is showing, so stay out of its way.
 function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean)
 	screens.gui.Enabled = not inBattle
@@ -1017,6 +1118,7 @@ function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean
 	end
 	local state = screens.state
 	ProgressState.expireSchoolWait(state, now) -- P10j
+	ProgressState.expireDevArm(state, now) -- P10m (now is os.clock, as in devPress)
 	local toastCount = #ProgressState.toasts(state, now)
 	if state.version ~= screens.drawnVersion then
 		screens.drawnVersion = state.version
@@ -1025,6 +1127,7 @@ function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean
 		drawSpellbook(screens)
 		drawDialogue(screens)
 		drawQuestLog(screens)
+		drawDevPanel(screens) -- P10m
 		drawToasts(screens, now)
 		screens.toastCount = toastCount
 	elseif toastCount ~= screens.toastCount then

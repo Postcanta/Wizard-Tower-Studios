@@ -18,6 +18,7 @@ export type Request =
 	| { kind: "SkipGuide" } -- P10c: "Skip tips": no more tips, and no guided battle
 	| { kind: "SetCamera", mode: string } -- P8e: the battle camera setting (CameraSetting: Full, Minimal, Off)
 	| { kind: "SetQuestArrow", mode: string } -- P10l: the quest navigation arrow (QuestNav.Modes: On, Off)
+	| { kind: "Dev", action: string, questId: string? } -- P10m: developer panel (server: DevTools; owner only)
 
 export type QuestView = {
 	id: string,
@@ -48,6 +49,7 @@ export type ProgressView = {
 	guide: { tipsOn: boolean, seen: { string }, done: boolean },
 	camera: string, -- P8e: the battle camera setting (CameraSetting)
 	questArrow: boolean, -- P10l: the quest navigation arrow is on (QuestNav)
+	dev: boolean?, -- P10m: this player may use the developer panel (DevTools.UserIds); nil for everyone else
 }
 
 -- What an NPC says when a player talks to them (sent with the update that follows the talk, an accept or a
@@ -114,6 +116,7 @@ local ALLOWED: { [string]: { [string]: boolean } } = {
 	SkipGuide = { kind = true }, -- P10c
 	SetCamera = { kind = true, mode = true }, -- P8e
 	SetQuestArrow = { kind = true, mode = true }, -- P10l
+	Dev = { kind = true, action = true, questId = true }, -- P10m
 }
 
 -- Shape check only. Returns a fresh copy, or nil and a reason. Game rules are checked by the server afterwards.
@@ -139,6 +142,12 @@ function ProgressTypes.validateRequest(payload: unknown): (Request?, string?)
 	end
 	if kind == "SkipGuide" then
 		return { kind = "SkipGuide" }, nil
+	end
+	if kind == "Dev" then -- P10m: who may run it is the server's check (DevTools.allowed)
+		if not isId(fields.action) or (fields.questId ~= nil and not isId(fields.questId)) then
+			return nil, "bad dev action"
+		end
+		return { kind = "Dev", action = fields.action :: string, questId = fields.questId :: string? }, nil
 	end
 	local single = if kind == "ChooseSchool"
 		then "school"
