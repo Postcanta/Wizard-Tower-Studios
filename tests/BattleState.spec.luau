@@ -530,7 +530,7 @@ return function(T)
 			)
 			T.equal(BattleState.view(state, NOW).enemies[1].intent, "Next: Frost Lance at Player Two (fast)")
 			local view = BattleState.view(state, NOW)
-			T.truthy(string.find(view.hint, "Order: Hollow Sentinel ▸ You", 1, true), "projected order in the hint")
+			T.truthy(string.find(view.hint, "Order: Hollow Sentinel » You", 1, true), "projected order in the hint")
 			local line = BattleState.describe(
 				state,
 				{
@@ -538,7 +538,7 @@ return function(T)
 					slots = { { participantId = "P1", speed = 2 }, { participantId = "E1", speed = 0 } },
 				} :: any
 			)
-			T.equal(line, "Turn order: You ▸ Hollow Sentinel")
+			T.equal(line, "Turn order: You » Hollow Sentinel")
 		end
 	)
 
@@ -570,6 +570,9 @@ return function(T)
 		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
 		BattleState.hoverCard(state, "gone")
 		T.equal(zoomed().name, "Cinder Bolt", "a hover on a card no longer in the hand doesn't count")
+		state.submitted = true -- P10l: the spell is in: the hand sinks and nothing stays enlarged
+		T.equal(zoomed(), nil, "locked in: no enlarged card")
+		state.submitted = false
 		T.equal(BattleState.view(state, NOW).inspect, nil, "cards no longer use the details panel")
 	end)
 

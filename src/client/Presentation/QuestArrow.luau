@@ -183,7 +183,7 @@ function QuestArrow.new(parent: Instance): Arrow
 	local distance = line("Distance", 0, 22, 17, Color3.fromRGB(255, 236, 190))
 	local note = line("Note", 22, 18, 13, Color3.fromRGB(235, 220, 200))
 	local marker = line("Marker", -20, 20, 16, QuestArrow.GoldReady)
-	marker.Text = "✦ Ready to turn in"
+	marker.Text = "✓ Ready to turn in" -- ✓ draws on iPhones (seen in the battle HUD); other symbols may not
 
 	model.Parent = parent
 	return {

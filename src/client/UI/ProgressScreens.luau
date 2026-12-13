@@ -9,6 +9,7 @@ local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SpellCard = require("./SpellCard")
 local ProgressState = require("./ProgressState")
+local HudLayout = require("./HudLayout")
 local SchoolLayout = require("./SchoolLayout")
 local SchoolSelect = require("./SchoolSelect")
 
@@ -38,6 +39,9 @@ export type Screens = {
 local ProgressScreens = {}
 
 ProgressScreens.DeckCard = Vector2.new(124, 172) -- P8f: a deck card's size in the spellbook (px)
+-- P10l: the badge (level, buttons, tracker) on phones (HudLayout's phone layout: under CompactHeight). 220 x 140 took
+-- a fifth of an iPhone's screen.
+ProgressScreens.PhoneBadgeScale = 0.72
 
 local function color(name: string): Color3
 	return Palette.color(name)
@@ -158,6 +162,10 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.fromOffset(220, 140),
 		BackgroundTransparency = 1,
+	}, {
+		-- P10l (iOS playtest: the badge took too much of a phone's screen): ProgressScreens.render scales it down on
+		-- short screens.
+		make("UIScale", { Name = "Scale" }),
 	})
 	local card: Frame = make("Frame", {
 		Parent = badge,
@@ -1000,6 +1008,12 @@ function ProgressScreens.render(screens: Screens, now: number, inBattle: boolean
 	screens.gui.Enabled = not inBattle
 	if inBattle then
 		return
+	end
+	local badgeScale = screens.badge:FindFirstChild("Scale") :: UIScale
+	local phone = screens.gui.AbsoluteSize.Y < HudLayout.Rules.CompactHeight
+	local wantScale = if phone then ProgressScreens.PhoneBadgeScale else 1
+	if badgeScale.Scale ~= wantScale then
+		badgeScale.Scale = wantScale
 	end
 	local state = screens.state
 	ProgressState.expireSchoolWait(state, now) -- P10j

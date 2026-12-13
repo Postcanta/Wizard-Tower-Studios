@@ -566,7 +566,7 @@ and global enabling is approved.
 - First enemy-specific priority: Thornlings' Static Strike is quick (+1).
 - Shown to players: cards say "Fast." / "Slow." in initiative battles; an enemy plan ahead of players' ordinary
   spells reads "(fast)", one behind everything "(slow)"; after you choose, the hint shows the projected order so far
-  ("Order: Hollow Sentinel ▸ You"); each round's log starts with "Turn order: ...".
+  ("Order: Hollow Sentinel » You"); each round's log starts with "Turn order: ...".
 
 Comparison, same seeds (legacy -> initiative):
 - Full matrix (60 rows, 1000 battles each): average +0.05 points, worst -3 (Ember solo vs Thornlings, level 10),

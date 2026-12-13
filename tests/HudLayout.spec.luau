@@ -101,6 +101,11 @@ return function(T)
 				local zoom = HudLayout.zoomRect(layout, i)
 				T.truthy(inside(zoom, safe), `card {i} inside`)
 				T.truthy(zoom.w > card.w and zoom.h > card.h, `card {i} grows ({zoom.w}x{zoom.h})`)
+				-- P10l (iOS playtest): on phones it no longer covers the fight.
+				T.truthy(
+					not layout.compact or zoom.h <= screen.h * HudLayout.Rules.ZoomPhoneMaxShare,
+					`card {i}: {zoom.h} px tall on a {screen.h} px phone`
+				)
 				-- P8f: grown cards take the standard card's portrait shape (phones' resting cards are square).
 				local shape = if layout.compact then HudLayout.Rules.CardAspect else card.w / card.h
 				T.truthy(math.abs(zoom.w / zoom.h - shape) < 0.02, `card {i} grows in the card's shape`)
