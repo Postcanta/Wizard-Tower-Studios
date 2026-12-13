@@ -36,5 +36,6 @@ require("./Playthrough.spec")(TestKit)
 require("./Soak.spec")(TestKit) -- P10a
 require("./Guide.spec")(TestKit) -- P10c
 require("./Camera.spec")(TestKit) -- P8e
+require("./QuestNav.spec")(TestKit) -- P10l
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

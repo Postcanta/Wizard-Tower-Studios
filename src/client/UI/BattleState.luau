@@ -373,7 +373,7 @@ local function orderText(state: State, slots: { CombatTypes.TurnSlot }): string
 	for _, slot in slots do
 		table.insert(names, nameOf(state, slot.participantId))
 	end
-	return table.concat(names, " ▸ ")
+	return table.concat(names, " » ") -- P10l: » (iPhones drew ▸ as a box)
 end
 
 local function targetName(state: State, id: string?): string
@@ -1309,9 +1309,11 @@ function BattleState.view(state: State, now: number): View
 
 	local hand = state.hand
 	if hand and hand.battleId == snapshot.battleId then
-		-- P8a2: the enlarged card: the hovered one if it is still in the hand, else the selected one.
+		-- P8a2: the enlarged card: the hovered one if it is still in the hand, else the selected one. P10l (iOS
+		-- playtest): only while the player can still act: once their spell is in, the hand sinks out of the way and a
+		-- grown card stood over the middle of the fight until the round played.
 		local zoomId = nil
-		if snapshot.phase ~= "Finished" then
+		if snapshot.phase ~= "Finished" and BattleState.canAct(state) then
 			for _, id in { state.hoverCardId, state.selectedCardId } do
 				for _, card in hand.cards do
 					if zoomId == nil and card.cardId == id then

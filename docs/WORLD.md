@@ -21,6 +21,29 @@ Heights are studs above the ground (y = 0). The spawn is at (0, 0, 0); the arena
 - The Hollow Altar (P9) works the same way with `EncounterId` `hollow_sentinel_boss`: the Hollow Sentinel as a three-phase boss. It is not on a path yet; it stands at (128, 32), clear of the routes.
 - The Storm Spire (P9) has `EncounterId` `stormbound_colossus`: the Stormbound Colossus, a boss that alternates attacking and guarding and builds to Stormbreak. A slate pillar with a glowing Tempest crown at (130, -32), off the paths too.
 
+## Quest navigation arrow (P10l)
+
+From external playtest feedback (a new player didn't know where to go). A golden arrow floats in front of the player
+and points toward the followed quest's objective (`src/client/Presentation/QuestNavigation.luau` and `QuestArrow.luau`;
+rules in `src/shared/Progression/QuestNav.luau`):
+- **Where it points**: a quest to start leads to its giver, an active step to its NPC, zone or the nearest battle start
+  point for the enemy, and a quest ready to hand in to its turn-in NPC (a little brighter, with "✦ Ready to turn in").
+  Positions are the registered anchors in WorldBlueprint (NPC spots, zone boxes) and every start point in
+  WorldBlueprint and ArenaBlueprint, so streaming never leaves it without a target; a streamed-in NPC's live position
+  wins.
+- **How**: straight at the objective when it is near (140 studs) and in clear sight, else along a PathfindingService
+  route that it re-asks for only when the objective changes or moves, the player wanders 14 studs off, the route is
+  blocked, or after 8 seconds, and never more than once every 1.5 seconds. With no route it still points straight
+  and says "No clear path". It floats 1.5 studs over the floor 5 studs ahead (a downward ray, so it rides stairs).
+- **States**: the distance shows under it; the glow softens inside 32 studs; reaching the objective plays a short
+  pulse and hides it until the objective changes or the player walks away. Hidden in battle, while dead, with nothing
+  to follow, or with the setting off. Reduce motion: no bob, no sparks, no pulse growth.
+- **Tracker**: the line under the badge now shows quests to start too (a new player sees "First Lesson: Talk to
+  Professor Sorrel to start"); clicking it follows the next quest; the quest log has Track buttons and an
+  "Arrow: On/Off" setting saved with progress (`Profile.claimed["setting:quest_arrow_off"]`).
+- **Art**: `art/quest-arrow/build_arrow.py` (Blender, headless) builds the arrow and a preview. Until it is uploaded
+  and placed at ReplicatedStorage/Assets/QuestArrow (AssetRegistry `QuestArrow`), a stand-in built from parts shows.
+
 ## Terrain and generated art (A24)
 - **Terrain** (`WorldBlueprint.Terrain`): grass everywhere, a leafy forest floor in the wood, a cobblestone path to the library, dirt paths through the wood, a stream with sandy banks and water about a stud below the ground, and hills around the edge. The builder clears all terrain and fills it in order. The old baseplate is hidden and moved down to y = -14 as a safety floor.
 - **Paving (A30):** grass terrain grows blades up through any part lying on it, so the ground under every floor is cobblestone: an octagon under the arena (and its apron), the plaza and the ruins, and blocks under the library and each school hall. A test checks that no floor has grass under it.

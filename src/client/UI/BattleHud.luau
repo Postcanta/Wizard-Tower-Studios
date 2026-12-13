@@ -929,8 +929,9 @@ end
 
 local function drawRow(hud: Hud, row: RowUi, data: any)
 	hud.rowIds[row.button] = data.id
-	-- P8d: a valid target says so in words too ("▸"), not only with the gold outline.
-	row.name.Text = (if data.targetable then "▸ " else "")
+	-- P8d: a valid target says so in words too ("»"), not only with the gold outline. P10l: "»" (was "▸", which
+	-- iPhones drew as an empty box: their fallback font has no geometric shapes; Latin-1 is in every font).
+	row.name.Text = (if data.targetable then "» " else "")
 		.. data.name
 		.. (if data.ready then "  ✓" else "")
 		.. (if data.connected then "" else "  (away)")
@@ -957,7 +958,7 @@ function BattleHud.render(hud: Hud, view: View)
 	hud.logPanel.BackgroundTransparency = backdrop(0.05)
 	hud.banner.BackgroundTransparency = backdrop(0.05)
 	local timer = if view.secondsLeft then `  ·  {view.secondsLeft}s` else ""
-	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}  ·  Log {if view.logOpen then "▴" else "▾"}` -- P8c
+	hud.topBar.Text = `{view.roundText}  ·  {view.phaseText}{timer}  ·  Log {if view.logOpen then "×" else "+"}` -- P8c; P10l: + and × (iPhones drew ▾ ▴ as boxes)
 	hud.topBar.TextColor3 = color(if view.urgency == "Normal" then "Parchment" else "Gold")
 	local motion = motionAllowed()
 	hud.topBar.TextTransparency = if motion and view.urgency == "Critical" and os.clock() % 1 < 0.5 then 0.35 else 0

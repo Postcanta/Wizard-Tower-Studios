@@ -177,7 +177,13 @@ local function ensureModel(p: Preview)
 		end
 	end
 	for _, d in copy:GetDescendants() do
-		if d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("ForceField") or d:IsA("IKControl") then
+		if
+			d:IsA("BaseScript")
+			or d:IsA("Sound")
+			or d:IsA("ForceField")
+			or d:IsA("IKControl")
+			or d:IsA("BallSocketConstraint")
+		then
 			d:Destroy()
 		elseif d:IsA("AnimationConstraint") or d:IsA("RigidConstraint") then
 			-- Newer avatars hold together with physics constraints, which a ViewportFrame doesn't solve (the copy fell
@@ -191,8 +197,6 @@ local function ensureModel(p: Preview)
 				j.C0, j.C1 = a0.CFrame, a1.CFrame
 				j.Parent = p1
 			end
-			d:Destroy()
-		elseif d:IsA("BallSocketConstraint") then
 			d:Destroy()
 		end
 	end

@@ -222,7 +222,8 @@ return function(T)
 			return ids
 		end
 		ProgressHub.sendUpdate(hub, me, nil, nil)
-		T.equal(ProgressState.tracker(s), nil, "nothing under way yet")
+		-- P10l: a quest to start shows too (was nil until accepted): new players had nothing to follow.
+		T.equal(ProgressState.tracker(s), "First Lesson: Talk to Professor Sorrel to start", "how to start")
 		T.equal(ProgressState.questRows(s)[1].objective, "Talk to Professor Sorrel to start", "log says how to start")
 
 		ProgressHub.talkTo(hub, me, "professor_sorrel")

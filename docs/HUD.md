@@ -5,13 +5,13 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 ## Regions
 | Region | Shows | Input |
 |---|---|---|
-| Top bar | Round number, phase, countdown from `phaseDeadline`, "Log ▾" (P8c) | tap to open or close the full battle log (its tap area is at least 44 px tall) |
+| Top bar | Round number, phase, countdown from `phaseDeadline`, "Log +" (P8c; "×" while open, P10l: iPhones drew ▾ ▴ as boxes) | tap to open or close the full battle log (its tap area is at least 44 px tall) |
 | Full log (P8c) | Every log line this battle (up to 200), newest at the bottom, scrolled there as lines land; "— Rematch —" between fights. Bigger screens: the middle of the battle view; phones: everything above the hand | scroll; Close (or the top bar) closes it |
 | Party panel (left) | Each player: name with "Energy N", "ready" tick once acted, away badge; health bar; a line of status chips (P8b) | tap a row to target an ally; hover (desktop) or hold (touch) for that player's details |
 | Enemy panel (right) | Each enemy (up to 3, G24): name, health bar, then status chips with its telegraph first and "Weak to X" last (G29, P9) | tap a row to target; hover or hold for its details |
 | Battle view | The 3D arena, with a short battle log (last 4 lines) at the top. HUD never draws over the rest of it, except the panels in its top corners | tap or click a figure to target it, like its panel row (U22) |
 | Hint | One line telling the player what to do next ("Pick a card", "Choose a target for Frost Lance", "Waiting for Player Two…") | none |
-| Hand | Up to 5 spell cards (P8f, `docs/CARDS.md`): name, cost badge, art, target marks, effect icons and numbers. Unplayable cards dimmed with a grey cost badge, with the reason on tap ("Needs 3 energy"); the hand sinks while spells play out | tap to select, tap again to deselect |
+| Hand | Up to 5 spell cards (P8f, `docs/CARDS.md`): name, cost badge, art, target marks, effect icons and numbers. Unplayable cards dimmed with a grey cost badge, with the reason on tap ("Needs 3 energy"); the hand sinks while spells play out. A picked card grows over the hand until the player's spell is in (P10l: it no longer stays big while the round resolves); on phones it is at most 56% of the screen's height | tap to select, tap again to deselect |
 | Pass | Ends your turn without casting | tap |
 | Status chips (P8b) | Short labels with a color bar, most important first: telegraph, burn, frozen, weak, mark, vulnerable, shield, veil/deflect, reflect, taunt, guard, boost, regen, bond, haste/delay, Momentum, Vitality, storm, weak-to (`StatusChips.forRow`). What doesn't fit becomes "+N". Rows under 240 px (phones) use shorter words ("Mom 2", "Veil 1") | none of their own (the row's) |
 | Fighter details (P8b) | The details panel for a row: name (gold for players, red for enemies), health (and energy for players), the enemy's full plan, one sentence per status, and team-ups its statuses allow ("Burning: an ally's Glacier spell can set off Thermal Shatter") | desktop: hover a row; touch: hold a row, let go to close; a hold doesn't target |
@@ -31,7 +31,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 - **Accessibility (P8d):**
   - Roblox's **Text Size** setting (`GuiService.PreferredTextSize`) gives the battle HUD more room: rows, top bar, hint, chips and the details panel grow by `HudLayout.TextScales` (our estimates: 1, 1.15, 1.3, 1.5), as far as the screen allows. The side panels must stay above the hand and the hint at least 240 px wide, so at the largest setting: 705x338 gets 1.05, 667x375 1.1, 844x390 1.3, tablets and desktops 1.5. Shrink-to-fit labels (top bar, hint, details text) may grow to the same factor, never below 14 px.
   - Roblox's **Background Transparency** setting (`PreferredTransparency`) makes the rows, top bar, details, log and banner more solid.
-  - Not by color alone: valid targets show "▸" before the name as well as the gold outline; cards on bigger screens start with their school's name; chips and telegraphs ("⚠") are words.
+  - Not by color alone: valid targets show "»" before the name (P10l: was "▸", a box on iPhones) as well as the gold outline; cards on bigger screens start with their school's name; chips and telegraphs ("⚠") are words.
   - Every text color on the background it's drawn on is at least 4.5:1 (Art.spec). Enemy names use EnemyLight; Enemy was 2.4:1 on the rows.
 - Nothing in the HUD decides outcomes: it only shows server snapshots and sends `ClientRequest`s.
 
@@ -57,6 +57,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H18 | Any | Play a few rounds, tap the top bar, scroll, tap Close; then win and lose a fight | The full log opens with every line, newest at the bottom, and closes; the banner shows the rounds and each player's numbers, and Rematch / Leave sit under them (P8c) |
 | H19 | Desktop, then phone | In Roblox Settings set Text Size to Largest and Background Transparency to opaque | Rows, top bar, hint and details grow (desktop by half); no text clipped or overlapping; panels go solid (P8d) |
 | H15 | Phone | Hold a card for half a second, then let go; then tap it | Held: its details cover the screen above the hand and nothing is selected; let go: they close; a tap selects as before and shows no panel, so targets stay visible (P8a) |
+| H21 | New save, desktop then phone | Pick a school, then walk around without talking to anyone | The tracker says "First Lesson: Talk to Professor Sorrel to start"; a gold arrow in front of you points at him with the distance under it; it pulses and goes when you reach him; it hides in battle and comes back after (P10l) |
+| H22 | Two or more quests | Click the tracker; open Quests, press Track on another, then Arrow: Off | The tracker and arrow switch quests; Off hides the arrow and stays off after rejoining (P10l) |
 | H20 | 4 players, desktop then phone | Four friends use the Battle Gate together | Four party rows fit beside the arena without covering a fighter or the hand; every player stands on a lit seal; the Sentinel's health is 2400 (P11) |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 
@@ -64,7 +66,7 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 
 `src/client/UI/ProgressState.luau` holds the screen state and all the rules (pure, tested in `tests/ProgressState.spec.luau`). `src/client/UI/ProgressScreens.luau` draws it in the `ArcaneProgress` ScreenGui. `src/client/ProgressClient.client.luau` connects it to `Progress_Request` / `Progress_Update`.
 
-- **Progress badge** (top left, inside the safe area): level, Glimmer, XP bar, a Spellbook button, and a "Choose school" button while no school is picked.
+- **Progress badge** (top left, inside the safe area): level, Glimmer, XP bar, a Spellbook button, and a "Choose school" button while no school is picked. On phones (under 500 px tall) it is drawn at 72% size (P10l, from an iOS playtest).
 - **Toasts** (top center, 4 s): rewards ("+45 XP, +12 Glimmer, Hollow Shard"), level-ups, and the server's reason when a request is refused.
 - **School picker**: opens by itself when the player has no school, unless they chose "Decide later". Tapping a card only selects it; the choice is saved only after "Confirm", because it cannot be changed.
   - P10k (`SchoolSelect`, one component for every school in `SchoolConfig`): a banner per school (its glyph as the emblem, `CardTheme` colors, role underneath); a preview where the player's own avatar casts the school's glyph every few seconds over a light school ambience (`SchoolPreview`: embers, snow and crystals, storm clouds and lightning, leaves and blossoms, wind ribbons; the glyph is traced flat because ViewportFrames don't draw beams); the school's name, role and element, one line, three traits with status icons, four ratings worked out from its spells (`SchoolProfile.ratings`), and three of its spells as `SpellCard`s.
