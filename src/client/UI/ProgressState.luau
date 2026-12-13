@@ -11,6 +11,7 @@ local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
+local QuestNav = require("@game/ReplicatedStorage/Shared/Progression/QuestNav")
 local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
@@ -41,6 +42,7 @@ export type State = {
 	questLog: { open: boolean },
 	-- Spells unlocked since the player last looked at their deck: marked "New" until they close the Deck tab (U21).
 	newSpells: { [string]: boolean },
+	tracking: string?, -- P10l: the quest the player chose to follow (QuestNav.pick falls back to the first)
 }
 
 export type DialogueChoice = { id: string, label: string, primary: boolean }
@@ -100,6 +102,7 @@ function ProgressState.new(): State
 		dialogue = { open = false, data = nil, questId = nil, page = 1 },
 		questLog = { open = false },
 		newSpells = {},
+		tracking = nil,
 	}
 end
 
@@ -225,11 +228,50 @@ function ProgressState.questRows(state: State): { QuestRow }
 	return rows
 end
 
--- One line under the badge for the quest to do next, or nil.
+-- P10l: the quests the arrow can lead to, in tracker order (hand-ins, under way, to start).
+function ProgressState.navEntries(state: State): { QuestNav.Entry }
+	return if state.view then QuestNav.entries(state.view.quests) else {}
+end
+
+-- P10l: the followed quest: the chosen one while it still leads somewhere, else the first.
+function ProgressState.tracked(state: State): QuestNav.Entry?
+	return QuestNav.pick(ProgressState.navEntries(state), state.tracking)
+end
+
+-- P10l: follow this quest (the quest log's Track button).
+function ProgressState.track(state: State, questId: string)
+	state.tracking = questId
+	changed(state)
+end
+
+-- P10l: follow the next quest (a click on the tracker).
+function ProgressState.trackNext(state: State)
+	state.tracking = QuestNav.nextAfter(ProgressState.navEntries(state), state.tracking)
+	changed(state)
+end
+
+-- P10l: whether the quest arrow is on (the server's setting; on until the view says otherwise).
+function ProgressState.questArrowOn(state: State): boolean
+	return not (state.view and state.view.questArrow == false)
+end
+
+-- P10l: the request that flips the arrow setting.
+function ProgressState.toggleQuestArrow(state: State): ProgressTypes.Request
+	return { kind = "SetQuestArrow", mode = if ProgressState.questArrowOn(state) then "Off" else "On" }
+end
+
+-- One line under the badge for the followed quest, or nil. P10l: quests to start count too (a new player's first
+-- quest shows here before they have talked to anyone), and "(1/2)" says there is another to switch to.
 function ProgressState.tracker(state: State): string?
-	for _, row in ProgressState.questRows(state) do
-		if row.status == "ReadyToTurnIn" or row.status == "Active" then
-			return `{row.title}: {row.objective}`
+	local entries = ProgressState.navEntries(state)
+	local entry = QuestNav.pick(entries, state.tracking)
+	if not entry or not state.view then
+		return nil
+	end
+	for _, quest in state.view.quests do
+		if quest.id == entry.questId then
+			local count = if #entries > 1 then `  ({table.find(entries, entry)}/{#entries})` else ""
+			return `{entry.title}: {ProgressState.objectiveText(quest)}{count}`
 		end
 	end
 	return nil

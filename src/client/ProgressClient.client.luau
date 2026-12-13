@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ProgressScreens = require("./UI/ProgressScreens")
+local QuestNavigation = require("./Presentation/QuestNavigation")
 local ProgressState = require("./UI/ProgressState")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 
@@ -36,6 +37,22 @@ local function inBattle(): boolean
 	return hud ~= nil and hud:IsA("ScreenGui") and hud.Enabled
 end
 
-RunService.RenderStepped:Connect(function()
-	ProgressScreens.render(screens, os.clock(), inBattle())
+-- P10l: the quest arrow, toward the followed quest's objective (hidden in battle).
+local navigation = QuestNavigation.new()
+local last = os.clock()
+
+local stepped = RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	local battle = inBattle()
+	ProgressScreens.render(screens, now, battle)
+	QuestNavigation.step(navigation, {
+		entry = ProgressState.tracked(state),
+		enabled = state.view ~= nil and ProgressState.questArrowOn(state),
+		inBattle = battle,
+	}, now, math.min(now - last, 0.1))
+	last = now
+end)
+script.Destroying:Connect(function()
+	stepped:Disconnect()
+	QuestNavigation.destroy(navigation)
 end)

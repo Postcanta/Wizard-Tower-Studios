@@ -102,6 +102,16 @@ local ENTRIES: { Entry } = {
 		note = "Bramble ball block rig",
 	},
 
+	-- P10l: the quest navigation arrow (QuestArrow). A Model pointing along -Z, pivoted at its center; parts named
+	-- Glow* glow. Until it is uploaded and placed here, QuestArrow builds a stand-in from parts.
+	{
+		key = "QuestArrow",
+		kind = "Model",
+		path = "ReplicatedStorage/Assets/QuestArrow",
+		status = "Needed",
+		source = "Original, modelled by art/quest-arrow/build_arrow.py (Blender, P10l); awaiting upload approval",
+		note = "Golden arrowhead with a raised bevel and glowing inlay, an arcane ring with four points and a gem",
+	},
 	-- World art (A24): templates the world builder places over the plain parts (WorldBlueprint.Art). Each is a Model
 	-- pivoted at its bottom center, front along -Z, nothing collides. Missing ones leave the plain parts showing.
 	{

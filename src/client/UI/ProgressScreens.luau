@@ -211,13 +211,19 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		BackgroundTransparency = 1,
 	})
 	list(buttons, Enum.FillDirection.Horizontal, 6)
-	local tracker = text({
+	-- P10l: a button: a click follows the next quest (the arrow points at the followed one).
+	local tracker: TextButton = make("TextButton", {
 		Parent = badge,
 		Name = "Tracker",
 		Position = UDim2.fromOffset(0, 116),
 		Size = UDim2.fromOffset(300, 24),
+		AutoButtonColor = true,
 		BackgroundTransparency = 0.25,
 		BackgroundColor3 = color("Night"),
+		Font = Enum.Font.Gotham,
+		TextColor3 = color("Parchment"),
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextWrapped = false,
 		Visible = false,
@@ -242,7 +248,7 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 	local questBackdrop = modal(gui, "QuestLog", 640, 440)
 
 	gui.Parent = playerGui
-	return {
+	local screens: Screens = {
 		gui = gui,
 		state = state,
 		handlers = handlers,
@@ -256,6 +262,11 @@ function ProgressScreens.new(playerGui: Instance, state: State, handlers: Handle
 		drawnVersion = -1,
 		toastCount = -1,
 	}
+	tracker.Activated:Connect(function()
+		ProgressState.trackNext(state)
+		handlers.onChanged()
+	end)
+	return screens
 end
 
 local function local_(screens: Screens, action: () -> ())
@@ -342,7 +353,7 @@ local function drawBadge(screens: Screens)
 			end)
 		end)
 	end
-	local tracker = screens.badge:FindFirstChild("Tracker") :: TextLabel
+	local tracker = screens.badge:FindFirstChild("Tracker") :: TextButton
 	local next_ = ProgressState.tracker(state)
 	tracker.Visible = next_ ~= nil
 	tracker.Text = next_ or ""
@@ -854,15 +865,32 @@ local function drawQuestLog(screens: Screens)
 	text({
 		Parent = panel,
 		Name = "Title",
-		Size = UDim2.new(1, -52, 0, 44),
+		Size = UDim2.new(1, -184, 0, 44),
 		Text = "Quests",
 		Font = Enum.Font.GothamBold,
 		TextSize = 22,
 		ZIndex = 12,
 	})
+	-- P10l: the quest arrow setting, beside Close (saved with progress).
+	local arrowOn = ProgressState.questArrowOn(state)
+	button({
+		Parent = panel,
+		Name = "ArrowSetting",
+		Text = if arrowOn then "Arrow: On" else "Arrow: Off",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -52, 0, 0),
+		Size = UDim2.fromOffset(124, 44),
+		BackgroundColor3 = color(if arrowOn then "Gold" else "SlateLight"),
+		TextColor3 = color(if arrowOn then "Night" else "Parchment"),
+		TextSize = 15,
+		ZIndex = 13,
+	}, function()
+		send(screens, ProgressState.toggleQuestArrow(state))
+	end)
 	closeButton(screens, panel, function()
 		ProgressState.closeQuestLog(state)
 	end)
+	local followed = ProgressState.tracked(state)
 	local body: ScrollingFrame = make("ScrollingFrame", {
 		Parent = panel,
 		Name = "Body",
@@ -921,11 +949,34 @@ local function drawQuestLog(screens: Screens)
 			TextColor3 = color(if row.status == "ReadyToTurnIn" then "Gold" else "Mist"),
 			ZIndex = 13,
 		})
+		-- P10l: Track follows this quest with the arrow and the tracker.
+		local trackable = row.status ~= "Complete"
+		if trackable then
+			local following = followed ~= nil and followed.questId == row.id
+			button({
+				Parent = r,
+				Name = "Track",
+				Text = if following then "Tracking" else "Track",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -12, 0, 30),
+				Size = UDim2.fromOffset(96, 36),
+				AutoButtonColor = not following,
+				BackgroundColor3 = color(if following then "Gold" else "SlateLight"),
+				TextColor3 = color(if following then "Night" else "Parchment"),
+				TextSize = 14,
+				ZIndex = 13,
+			}, function()
+				local_(screens, function()
+					ProgressState.track(state, row.id)
+				end)
+			end)
+		end
+		local textWidth = if trackable then -124 else -24
 		text({
 			Parent = r,
 			Name = "Objective",
 			Position = UDim2.fromOffset(12, 27),
-			Size = UDim2.new(1, -24, 0, 20),
+			Size = UDim2.new(1, textWidth, 0, 20),
 			Text = row.objective,
 			TextSize = 15,
 			ZIndex = 13,
@@ -934,7 +985,7 @@ local function drawQuestLog(screens: Screens)
 			Parent = r,
 			Name = "Summary",
 			Position = UDim2.fromOffset(12, 49),
-			Size = UDim2.new(1, -24, 0, 20),
+			Size = UDim2.new(1, textWidth, 0, 20),
 			Text = row.summary,
 			TextColor3 = color("Mist"),
 			TextTruncate = Enum.TextTruncate.AtEnd,

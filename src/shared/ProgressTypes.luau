@@ -17,6 +17,7 @@ export type Request =
 	| { kind: "SeenTip", tipId: string } -- P10c: a battle tip was read (GuideConfig)
 	| { kind: "SkipGuide" } -- P10c: "Skip tips": no more tips, and no guided battle
 	| { kind: "SetCamera", mode: string } -- P8e: the battle camera setting (CameraSetting: Full, Minimal, Off)
+	| { kind: "SetQuestArrow", mode: string } -- P10l: the quest navigation arrow (QuestNav.Modes: On, Off)
 
 export type QuestView = {
 	id: string,
@@ -46,6 +47,7 @@ export type ProgressView = {
 	-- P10c: onboarding (GuideConfig): whether tips may show, which were seen, and whether the guided battle is done.
 	guide: { tipsOn: boolean, seen: { string }, done: boolean },
 	camera: string, -- P8e: the battle camera setting (CameraSetting)
+	questArrow: boolean, -- P10l: the quest navigation arrow is on (QuestNav)
 }
 
 -- What an NPC says when a player talks to them (sent with the update that follows the talk, an accept or a
@@ -111,6 +113,7 @@ local ALLOWED: { [string]: { [string]: boolean } } = {
 	SeenTip = { kind = true, tipId = true }, -- P10c
 	SkipGuide = { kind = true }, -- P10c
 	SetCamera = { kind = true, mode = true }, -- P8e
+	SetQuestArrow = { kind = true, mode = true }, -- P10l
 }
 
 -- Shape check only. Returns a fresh copy, or nil and a reason. Game rules are checked by the server afterwards.
@@ -143,7 +146,7 @@ function ProgressTypes.validateRequest(payload: unknown): (Request?, string?)
 		elseif kind == "Unequip" then "slot"
 		elseif kind == "AcceptQuest" or kind == "TurnIn" then "questId"
 		elseif kind == "SeenTip" then "tipId"
-		elseif kind == "SetCamera" then "mode"
+		elseif kind == "SetCamera" or kind == "SetQuestArrow" then "mode"
 		else nil
 	if single then
 		local value = fields[single]

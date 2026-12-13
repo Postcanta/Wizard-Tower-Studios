@@ -22,6 +22,7 @@ local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
+local QuestNav = require("@game/ReplicatedStorage/Shared/Progression/QuestNav")
 local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 local Rewards = require("@game/ReplicatedStorage/Shared/Progression/Rewards")
 
@@ -105,6 +106,7 @@ function ProgressHub.view(data: ProfileData, guidePreview: boolean?): ProgressTy
 				done = data.claimed[GuideConfig.DoneKey] == true,
 			},
 		camera = CameraSetting.modeOf(data), -- P8e
+		questArrow = QuestNav.arrowOn(data.claimed), -- P10l
 	}
 end
 
@@ -269,6 +271,9 @@ function ProgressHub.onRequest(hub: Hub, player: PlayerRef, payload: unknown)
 	elseif r.kind == "SetCamera" then -- P8e
 		ok = CameraSetting.set(data, r.mode)
 		reason = if ok then nil else "unknown camera setting"
+	elseif r.kind == "SetQuestArrow" then -- P10l
+		ok = QuestNav.setArrow(data.claimed, r.mode)
+		reason = if ok then nil else "unknown arrow setting"
 	elseif r.kind == "AcceptQuest" or r.kind == "TurnIn" then
 		talkingTo = talkingNow(hub, player)
 		local quest = QuestConfig.get(r.questId)

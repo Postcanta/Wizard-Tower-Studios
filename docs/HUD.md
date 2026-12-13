@@ -57,6 +57,8 @@ Owner: U. Code: `src/client/UI/HudLayout.luau` (layout math, diagram at the top)
 | H18 | Any | Play a few rounds, tap the top bar, scroll, tap Close; then win and lose a fight | The full log opens with every line, newest at the bottom, and closes; the banner shows the rounds and each player's numbers, and Rematch / Leave sit under them (P8c) |
 | H19 | Desktop, then phone | In Roblox Settings set Text Size to Largest and Background Transparency to opaque | Rows, top bar, hint and details grow (desktop by half); no text clipped or overlapping; panels go solid (P8d) |
 | H15 | Phone | Hold a card for half a second, then let go; then tap it | Held: its details cover the screen above the hand and nothing is selected; let go: they close; a tap selects as before and shows no panel, so targets stay visible (P8a) |
+| H21 | New save, desktop then phone | Pick a school, then walk around without talking to anyone | The tracker says "First Lesson: Talk to Professor Sorrel to start"; a gold arrow in front of you points at him with the distance under it; it pulses and goes when you reach him; it hides in battle and comes back after (P10l) |
+| H22 | Two or more quests | Click the tracker; open Quests, press Track on another, then Arrow: Off | The tracker and arrow switch quests; Off hides the arrow and stays off after rejoining (P10l) |
 | H20 | 4 players, desktop then phone | Four friends use the Battle Gate together | Four party rows fit beside the arena without covering a fighter or the hand; every player stands on a lit seal; the Sentinel's health is 2400 (P11) |
 | H14 | Phone | Turn on large text / reduce motion (if available) | Text stays inside its boxes; with reduce motion on, the timer doesn't pulse and cards don't shake (U22) |
 
