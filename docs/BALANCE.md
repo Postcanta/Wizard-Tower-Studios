@@ -790,3 +790,50 @@ health left in won battles.
 Still as before: neither boss scales with level, so level-1 parties beat the Colossus more often than level-10 ones
 (their decks hold fewer support cards, which the bots play whatever the stance); both bosses are meant for level 5+.
 The bots don't answer telegraphs or save burst for Vulnerable rounds, so real players should do better.
+
+## P11: Four-player battles
+
+Battles take up to four players and four enemies (`BattleRules.MaxPlayers`, `MaxEnemies`; was 2 and 3). Raising the
+limits alone made big parties trivial: four players beat the Hollow Sentinel 100% of the time in about 4 rounds,
+because a party of N deals about N players' damage while a scaling enemy only gained +250-350 health per extra player.
+
+Enemies that scale with the party now grow by `HealthPerPlayerPastTwo` for the third and fourth player (the second
+player still adds `HealthPerExtraPlayer`, so solo and duo fights are unchanged): about half their two-player health.
+
+| Enemy | Base | 2nd player | 3rd and 4th | Health at 1 / 2 / 3 / 4 players |
+|---|---|---|---|---|
+| Hollow Sentinel | 850 | +250 | +650 | 850 / 1100 / 1750 / 2400 |
+| Hollow Sentinel boss | 900 | +300 | +650 | 900 / 1200 / 1850 / 2500 |
+| Stormbound Colossus | 1150 | +350 | +700 | 1150 / 1500 / 2200 / 2900 |
+
+Thornlings are unchanged: the pack already grows by one Thornling per extra player, up to four.
+
+`lune run tests/balance/sizes [battles]` prints win rate and average rounds by party size. Each cell averages the five
+school rotations (Ember+Glacier+..., Glacier+Tempest+..., ...), 200 battles each, seed 1234; the last row is the
+guard-rail test's prototype deck (1000 battles, seed 42):
+
+| Encounter | Level | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| hollow_sentinel | 1 | 77% 9.2r | 90% 6.2r | 86% 7.3r | 75% 7.9r |
+| hollow_sentinel | 5 | 80% 10.5r | 92% 6.3r | 90% 6.8r | 91% 6.8r |
+| hollow_sentinel | 10 | 85% 10.8r | 95% 6.2r | 94% 6.6r | 96% 6.7r |
+| thornling_thicket | 1 | 74% 8.1r | 95% 10.1r | 95% 12.4r | 100% 10.1r |
+| thornling_thicket | 5 | 83% 7.1r | 98% 6.9r | 100% 6.9r | 100% 5.9r |
+| thornling_thicket | 10 | 88% 7.5r | 98% 6.9r | 100% 6.7r | 100% 5.9r |
+| hollow_sentinel_boss | 1 | 15% 7.3r | 45% 6.7r | 37% 7.6r | 40% 8.1r |
+| hollow_sentinel_boss | 5 | 29% 9.0r | 71% 6.8r | 76% 7.1r | 86% 7.3r |
+| hollow_sentinel_boss | 10 | 37% 9.4r | 76% 6.9r | 84% 7.2r | 92% 7.1r |
+| stormbound_colossus | 1 | 84% 11.8r | 89% 8.6r | 85% 8.6r | 73% 8.7r |
+| stormbound_colossus | 5 | 68% 14.9r | 81% 9.7r | 87% 9.2r | 84% 8.8r |
+| stormbound_colossus | 10 | 71% 15.3r | 87% 9.7r | 89% 9.2r | 92% 8.6r |
+
+Notes:
+- Three- and four-player fights now last about as long as duos (6-9 rounds) with similar win rates at levels 5 and 10.
+- At level 1, big parties find the Sentinel and the Colossus a little harder than duos (75-86% against 90%): starter
+  decks hold few heals, and the enemy gets one action per player. New players usually start alone or in pairs.
+- Bosses: four level-10 players win 92% (duos 76-87%). Both bosses are meant for level 5+.
+- **Thornlings are easy at 3-4 players (95-100%), as they already were for duos (95-98%).** More Thornling health
+  only made the fights longer (14.7 rounds at level 1, 3 players) without making them harder, because Thornlings get
+  one action each whatever the party size. Left for the playtest; a fix would give the pack more damage, not health.
+- Tried: 550 / 600 / 650 for the Sentinel (550 and 600 left three players above the 93% guard rail with the prototype
+  deck), 600 / 650 for the boss and 700 / 750 for the Colossus.

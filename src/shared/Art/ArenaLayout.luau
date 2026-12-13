@@ -36,7 +36,7 @@ ArenaLayout.SealRadius = 3 -- P10h: a seal's rim (the art's thorns and glow reac
 ArenaLayout.SealsPerTeam = 4 -- P10h: a symmetrical 4v4 circle
 
 -- P10h: how many of each team's seals battles use today (BattleRules.MaxPlayers and MaxEnemies; tests keep them equal).
-ArenaLayout.ActiveSeals = table.freeze({ Players = 2, Enemies = 3 })
+ArenaLayout.ActiveSeals = table.freeze({ Players = 4, Enemies = 4 })
 
 local function round2(n: number): number
 	return math.floor(n * 100 + 0.5) / 100

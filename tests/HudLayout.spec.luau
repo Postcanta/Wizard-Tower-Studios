@@ -163,7 +163,7 @@ return function(T)
 		function()
 			for _, screen in SCREENS do
 				for _, wanted in { 1, 1.15, 1.3, 1.5 } do
-					for _, counts in { { 2, 1 }, { 2, 3 }, { 3, 2 } } do
+					for _, counts in { { 2, 1 }, { 2, 3 }, { 3, 2 }, { 4, 4 } } do -- P11: { 4, 4 }
 						local layout =
 							HudLayout.compute(screen.w, screen.h, screen.insets, counts[1], counts[2], wanted)
 						local s = layout.textScale

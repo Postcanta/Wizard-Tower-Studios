@@ -141,7 +141,7 @@ BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
 BattleRules.ShieldCap = 300
 BattleRules.MaxBurnsPerTarget = 3 -- per caster (G25)
-BattleRules.MaxPlayers = 2
+BattleRules.MaxPlayers = 4 -- P11: was 2 (ArenaLayout.ActiveSeals, enemy health past two players)
 
 -- P9: a boss phase. It starts at the start of the first round the boss is below `below` percent of its health (phases
 -- go in order; a big hit can start two at once). `summon`: an enemy kind it calls in, `summonPerPlayer` of them per
@@ -174,7 +174,10 @@ export type EnemyKind = {
 	Id: string,
 	DisplayName: string,
 	BaseHealth: number,
-	HealthPerExtraPlayer: number,
+	HealthPerExtraPlayer: number, -- the second player
+	-- P11: each player past two (the third and fourth); nil: HealthPerExtraPlayer. A party of N deals about N players'
+	-- damage, so this is about half its two-player health to keep 3-4 player fights as long as duos.
+	HealthPerPlayerPastTwo: number?,
 	HandSize: number,
 	Deck: { [string]: number }, -- spell id -> copies (times the player count when ScalesWithPlayers)
 	-- true: one action per player each round, with energy, hand and deck multiplied by the player count.
@@ -211,6 +214,7 @@ BattleRules.Enemy = table.freeze({
 	DisplayName = "Hollow Sentinel",
 	BaseHealth = 850,
 	HealthPerExtraPlayer = 250,
+	HealthPerPlayerPastTwo = 650, -- P11
 	HandSize = 4,
 	-- Enemy deck: spell id -> copies per player in the battle. Enemies use their own spells (SpellConfig.Enemy, G33).
 	Deck = table.freeze({
@@ -270,6 +274,7 @@ local SENTINEL_BOSS: EnemyKind = table.freeze({
 	DisplayName = "Hollow Sentinel",
 	BaseHealth = 900,
 	HealthPerExtraPlayer = 300,
+	HealthPerPlayerPastTwo = 650, -- P11
 	HandSize = 4,
 	Deck = table.freeze({
 		enemy_cinder_bolt = 2,
@@ -303,6 +308,7 @@ local COLOSSUS: EnemyKind = table.freeze({
 	DisplayName = "Stormbound Colossus",
 	BaseHealth = 1150, -- P10b: was 1250 (fights ran into the round limit)
 	HealthPerExtraPlayer = 350,
+	HealthPerPlayerPastTwo = 700, -- P11
 	HandSize = 4,
 	Deck = table.freeze({
 		enemy_static_strike = 3,
@@ -358,7 +364,7 @@ BattleRules.Enemies = table.freeze({
 	training_sentinel = TRAINING, -- P10c
 } :: { [string]: EnemyKind })
 
-BattleRules.MaxEnemies = 3 -- enemy slots in the arena (ArenaLayout)
+BattleRules.MaxEnemies = 4 -- enemy slots in the arena (ArenaLayout)
 
 -- What a battle start point can start (its prompt's EncounterId attribute; none: the Hollow Sentinel).
 BattleRules.Encounters = table.freeze({
@@ -401,8 +407,11 @@ end
 
 function BattleRules.enemyHealth(playerCount: number, kind: EnemyKind?): number
 	local k = kind or BattleRules.Enemy
-	local extra = math.max(0, playerCount - 1)
-	return k.BaseHealth + extra * k.HealthPerExtraPlayer
+	local second = math.clamp(playerCount - 1, 0, 1)
+	local pastTwo = math.max(0, playerCount - 2)
+	return k.BaseHealth
+		+ second * k.HealthPerExtraPlayer
+		+ pastTwo * (k.HealthPerPlayerPastTwo or k.HealthPerExtraPlayer)
 end
 
 -- Number of spells an enemy may cast per round (and the multiplier for its energy, hand and deck).

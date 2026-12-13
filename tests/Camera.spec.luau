@@ -132,7 +132,7 @@ local function battles(count: number): { CombatTypes.PresentationBatch }
 			end,
 		})
 		local players = {}
-		for i = 1, rng.int(1, 3) do
+		for i = 1, 1 + seed % BattleRules.MaxPlayers do -- P11: 1-4 by seed (rng.int's first draw was always 1)
 			table.insert(players, { UserId = seed * 10 + i, DisplayName = `P{i}` })
 		end
 		local battle = BattleHub.startBattle(hub, players, ENCOUNTERS[(seed - 1) % #ENCOUNTERS + 1]) :: any
