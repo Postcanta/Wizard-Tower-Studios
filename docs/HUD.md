@@ -90,6 +90,12 @@ Same files as the progress screens. The server sends a `dialogue` with the updat
 - **Dialogue panel** (middle of the screen): the character's name and greeting on the left; on the right one button per quest they have for you ("First Lesson", "... (under way)", "... (done!)") and Goodbye. Picking a quest shows its lines page by page (Next), then Accept / Not now for an offer or Hand in / Back for a finished quest. After accepting or handing in, the panel goes back to the character's list, which the server has just updated.
 - **Quest log** (Quests button on the badge, once a school is picked): ready to hand in first, then under way, new, and done. Each row: title, status, what to do next ("Talk to Archivist Quill", "Go to Hollowmere Wood", "Defeat Hollow Sentinel (1/3)", "Return to Professor Sorrel") and the summary.
 - **Tracker**: one line under the badge for the quest to do next.
+- **Developer panel** (P10m, the game's owner only: Fuused, `DevTools.UserIds`): a "Dev" button on the badge opens a
+  grid of test shortcuts that change the real save: +100 / +1000 XP, Max level, +500 / +5000 Glimmer, Quest: next
+  step (starts, finishes or hands in the followed quest), Reset quests, Replay tutorial (tips unseen, guided battle
+  back, wins set to 0), Reset school, Start over (a new save, settings kept). The last four need a second tap within
+  3 s. The server tells only listed players the panel exists and checks the UserId on every request
+  (`src/server/Progress/DevTools.luau`); rewards go through the usual rules.
 - **Quest messages**: "Quest accepted", each step done, "Quest complete!" (with the reward message).
 - Opening the dialogue closes the spellbook and the quest log; only one panel at a time.
 

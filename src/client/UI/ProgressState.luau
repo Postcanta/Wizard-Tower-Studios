@@ -11,6 +11,7 @@ local ProgressTypes = require("@game/ReplicatedStorage/Shared/ProgressTypes")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
+local DevActions = require("@game/ReplicatedStorage/Shared/Progression/DevActions")
 local QuestNav = require("@game/ReplicatedStorage/Shared/Progression/QuestNav")
 local Quests = require("@game/ReplicatedStorage/Shared/Progression/Quests")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
@@ -43,6 +44,8 @@ export type State = {
 	-- Spells unlocked since the player last looked at their deck: marked "New" until they close the Deck tab (U21).
 	newSpells: { [string]: boolean },
 	tracking: string?, -- P10l: the quest the player chose to follow (QuestNav.pick falls back to the first)
+	-- P10m: the developer panel (owner only: ProgressView.dev): open, and the confirm action waiting for its second tap.
+	dev: { open: boolean, armed: string?, armedUntil: number },
 }
 
 export type DialogueChoice = { id: string, label: string, primary: boolean }
@@ -103,6 +106,7 @@ function ProgressState.new(): State
 		questLog = { open = false },
 		newSpells = {},
 		tracking = nil,
+		dev = { open = false, armed = nil, armedUntil = 0 },
 	}
 end
 
@@ -905,6 +909,64 @@ function ProgressState.badge(state: State): { level: string, xpFraction: number,
 		xpText = if need then `{view.xp} / {need} XP` else ProgressState.title(view) or "Max level",
 		currency = `{view.currency} {ProgressionConfig.Currency.Name}`,
 	}
+end
+
+-- P10m: the developer panel. Only shown when the server says this player may use it (ProgressView.dev); the server
+-- checks again on every request, so this is convenience, not security.
+function ProgressState.isDev(state: State): boolean
+	return state.view ~= nil and state.view.dev == true
+end
+
+function ProgressState.openDev(state: State)
+	if ProgressState.isDev(state) and not state.dev.open then
+		state.dev.open = true
+		changed(state)
+	end
+end
+
+function ProgressState.closeDev(state: State)
+	if state.dev.open or state.dev.armed then
+		state.dev.open, state.dev.armed = false, nil
+		changed(state)
+	end
+end
+
+-- A tap on an action. Confirm actions only arm on the first tap and send on a second within ConfirmSeconds.
+-- "Quest: next step" works on the followed quest (the one the tracker and arrow show).
+function ProgressState.devPress(state: State, actionId: string, now: number): ProgressTypes.Request?
+	local action = DevActions.get(actionId)
+	if not (action and ProgressState.isDev(state)) then
+		return nil
+	end
+	if action.confirm and not (state.dev.armed == actionId and now <= state.dev.armedUntil) then
+		state.dev.armed, state.dev.armedUntil = actionId, now + DevActions.ConfirmSeconds
+		changed(state)
+		return nil
+	end
+	if state.dev.armed then
+		state.dev.armed = nil
+		changed(state)
+	end
+	local followed = ProgressState.tracked(state)
+	return {
+		kind = "Dev",
+		action = actionId,
+		questId = if actionId == "QuestStep" and followed then followed.questId else nil,
+	}
+end
+
+-- The waiting second tap ran out: the button reads as usual again.
+function ProgressState.expireDevArm(state: State, now: number)
+	if state.dev.armed and now > state.dev.armedUntil then
+		state.dev.armed = nil
+		changed(state)
+	end
+end
+
+function ProgressState.devLabel(state: State, actionId: string): string
+	local action = DevActions.get(actionId)
+	local label = if action then action.label else actionId
+	return if state.dev.armed == actionId then `Tap again: {label}` else label
 end
 
 return table.freeze(ProgressState)
