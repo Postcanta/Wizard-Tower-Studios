@@ -98,11 +98,17 @@ export type Participant = {
 	wantsRematch: boolean,
 	loadout: Loadout?, -- players: what they bring from their profile (T20)
 	enemyKind: string?, -- enemies: their BattleRules.Enemies id (nil: the Hollow Sentinel)
+	joinedRound: number?, -- P12: players who walked in mid-battle: the round they joined in (their first energy)
+	reinforcement: boolean?, -- P12: an enemy that came in when a player joined (it stays for rematches)
 }
 
 export type Rules = {
 	-- Fresh battle (also on rematch): set health, energy, decks and hands. Shields, burns and piles start empty.
 	setup: (battle: Battle) -> (),
+	-- P12: a player walked in and joins now (start of a round, before startRound): set them up, grow the enemies the
+	-- way a party of this size starts (health added, not reset; actions), and bring in `reinforcements` (enemy kinds)
+	-- while enemy seals are free. Returns events to show. Battles whose rules have none can't be joined.
+	join: ((battle: Battle, player: Participant, reinforcements: { string }) -> { PresentationEvent })?,
 	-- Start of each round: energy gain, draws. Returns events to show.
 	startRound: (battle: Battle) -> { PresentationEvent },
 	-- Can this caster cast this card at this target right now? nil = yes.
@@ -132,6 +138,7 @@ export type Callbacks = {
 	presentation: (batch: PresentationBatch) -> (), -- to every player in the battle
 	finished: ((outcome: Outcome) -> ())?, -- rewards hook (P2)
 	cleanup: (() -> ())?, -- free the arena, return players to the world
+	joinsDropped: ((dropped: { PendingJoin }) -> ())?, -- P12: the battle ended before these players joined
 }
 
 -- What a player brings into battle from their saved profile (T20). Missing fields use the prototype defaults.
@@ -160,6 +167,9 @@ export type Config = {
 	rateLimitCount: number?, -- requests allowed per player per rateLimitWindow seconds
 	rateLimitWindow: number?,
 	initiative: boolean?, -- G42: opt this battle in to (or out of) initiative order
+	circleId: string?, -- P12: the dueling circle it is fought in (DuelCircles), sent in snapshots
+	joinable: boolean?, -- P12: players may walk in mid-battle (needs Rules.join)
+	reinforcements: { string }?, -- P12: enemy kinds that come in with each player who joins (the encounter's)
 	-- U23: how long clients take to play these events (spell effects). Added to the next deadline, so the planning
 	-- timer and the rematch window only start once the round has been shown. Defaults to 0.
 	playbackSeconds: ((events: { PresentationEvent }) -> number)?,
@@ -187,7 +197,14 @@ export type Battle = {
 	playbackSeconds: (events: { PresentationEvent }) -> number,
 	usedCardIds: { [string]: boolean },
 	initiative: boolean?, -- G42: this battle orders actions by initiative (nil: BattleRules.Initiative.Enabled)
+	circleId: string?, -- P12
+	joinable: boolean, -- P12
+	reinforcements: { string }, -- P12
+	pending: { PendingJoin }, -- P12: players who walked in, joining at the start of the next round (their seal held)
 }
+
+-- P12: a player waiting to join at the next round's start.
+export type PendingJoin = { spec: PlayerSpec, slot: number, since: number }
 
 local Battle = {}
 
@@ -261,6 +278,10 @@ function Battle.new(config: Config): Battle
 		end,
 		usedCardIds = {},
 		initiative = config.initiative,
+		circleId = config.circleId,
+		joinable = config.joinable == true and config.rules.join ~= nil,
+		reinforcements = config.reinforcements or {},
+		pending = {},
 	}
 	local function add(participant: Participant)
 		assert(not battle.byId[participant.id], `duplicate participant id {participant.id}`)
@@ -301,6 +322,27 @@ function Battle.summon(battle: Battle, summoner: Participant, kindId: string, di
 	local participant = newParticipant(id, "Enemy", "Enemies", count + 1, displayName, nil)
 	participant.enemyKind = kindId
 	participant.summonerId = summoner.id
+	battle.byId[id] = participant
+	table.insert(battle.order, participant)
+	return participant
+end
+
+-- P12: an enemy that comes in when a player joins (no summoner: it stays when others fall, and for rematches), in
+-- the next free enemy seal (nil when there is none: a defeated enemy keeps its seal, so nobody comes back).
+function Battle.reinforce(battle: Battle, kindId: string, displayName: string): Participant?
+	local count = 0
+	for _, p in battle.order do
+		if p.team == "Enemies" then
+			count += 1
+		end
+	end
+	local id = `E{count + 1}`
+	if count >= BattleRules.MaxEnemies or battle.byId[id] then
+		return nil
+	end
+	local participant = newParticipant(id, "Enemy", "Enemies", count + 1, displayName, nil)
+	participant.enemyKind = kindId
+	participant.reinforcement = true
 	battle.byId[id] = participant
 	table.insert(battle.order, participant)
 	return participant
@@ -418,6 +460,137 @@ local function planned(p: Participant): CombatTypes.PlannedCast?
 		end
 	end
 	return nil
+end
+
+-- P12: who is waiting to join, for everyone's screens (the seal they hold, the arrival).
+local function joiningList(battle: Battle): { CombatTypes.JoiningPlayer }?
+	if #battle.pending == 0 then
+		return nil
+	end
+	local list = {}
+	for _, join in battle.pending do
+		table.insert(list, { userId = join.spec.userId, displayName = join.spec.displayName, slot = join.slot })
+	end
+	return list
+end
+
+-- P12: the players' seals nobody holds (a fallen or disconnected player keeps theirs), lowest first.
+function Battle.freeSlots(battle: Battle): { number }
+	local taken: { [number]: boolean } = {}
+	for _, p in battle.order do
+		if p.kind == "Player" then
+			taken[p.slot] = true
+		end
+	end
+	for _, join in battle.pending do
+		taken[join.slot] = true
+	end
+	local free = {}
+	for slot = 1, BattleRules.MaxPlayers do
+		if not taken[slot] then
+			table.insert(free, slot)
+		end
+	end
+	return free
+end
+
+-- P12: why nobody can join now (nil: they can). Closed: not a joinable battle (the guided one, test rules);
+-- Over: it has ended or is ending; Full: every seal is held.
+function Battle.canJoin(battle: Battle): ("Closed" | "Over" | "Full")?
+	if not battle.joinable then
+		return "Closed"
+	elseif
+		battle.phase ~= "Planning"
+		and battle.phase ~= "Resolve"
+		and battle.phase ~= "EndRound"
+		and battle.phase ~= "Setup"
+	then
+		return "Over"
+	elseif #Battle.freeSlots(battle) == 0 then
+		return "Full"
+	end
+	return nil
+end
+
+-- P12: a player walked into the circle. Holds the lowest free seal for them; they join at the start of the next
+-- round (never mid-round: nothing chosen or resolving changes). Returns the seal, or nil and why not.
+function Battle.queueJoin(battle: Battle, spec: PlayerSpec): (number?, string?)
+	local why = Battle.canJoin(battle)
+	if why then
+		return nil, why
+	end
+	for _, p in battle.order do
+		if p.kind == "Player" and spec.userId ~= nil and p.userId == spec.userId then
+			return nil, "AlreadyIn"
+		end
+	end
+	for _, join in battle.pending do
+		if spec.userId ~= nil and join.spec.userId == spec.userId then
+			return nil, "AlreadyIn"
+		end
+	end
+	local slot = Battle.freeSlots(battle)[1]
+	table.insert(battle.pending, { spec = spec, slot = slot, since = battle.clock() })
+	battle.callbacks.snapshot(Battle.snapshot(battle))
+	return slot, nil
+end
+
+-- P12: a waiting player left (disconnected, or the battle closed first). Their seal is free again.
+function Battle.cancelJoin(battle: Battle, userId: number): boolean
+	for i, join in battle.pending do
+		if join.spec.userId == userId then
+			table.remove(battle.pending, i)
+			if battle.phase ~= "Cleanup" then
+				battle.callbacks.snapshot(Battle.snapshot(battle))
+			end
+			return true
+		end
+	end
+	return false
+end
+
+-- P12: the participant id a joiner gets: P and their seal, unless taken (never in practice: ids follow seals).
+local function joinerId(battle: Battle, slot: number): string
+	local id, n = `P{slot}`, slot
+	while battle.byId[id] do
+		n += 10
+		id = `P{n}`
+	end
+	return id
+end
+
+-- P12: brings in everyone waiting, at the start of a round, before its energy and draws. Players stay in seal
+-- order ahead of the enemies (the legacy turn order: players by seal, then enemies).
+local function admitJoins(battle: Battle, events: { PresentationEvent })
+	local join = battle.rules.join
+	if #battle.pending == 0 or not join then
+		return
+	end
+	local waiting = battle.pending
+	battle.pending = {}
+	for _, entry in waiting do
+		local spec = entry.spec
+		local p =
+			newParticipant(joinerId(battle, entry.slot), "Player", "Players", entry.slot, spec.displayName, spec.userId)
+		p.loadout = spec.loadout
+		p.joinedRound = battle.round
+		battle.byId[p.id] = p
+		local players, enemies = {}, {}
+		for _, q in battle.order do
+			table.insert(if q.kind == "Player" then players else enemies, q)
+		end
+		table.insert(players, p)
+		table.sort(players, function(a, b)
+			return a.slot < b.slot
+		end)
+		table.clear(battle.order)
+		table.move(players, 1, #players, 1, battle.order)
+		table.move(enemies, 1, #enemies, #battle.order + 1, battle.order)
+		table.insert(events, { kind = "Joined", participantId = p.id })
+		for _, event in join(battle, p, battle.reinforcements) do
+			table.insert(events, event)
+		end
+	end
 end
 
 function Battle.snapshot(battle: Battle): BattleSnapshot
@@ -542,6 +715,9 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		outcome = battle.outcome,
 		initiative = if battle.rules.initiativeOn and battle.rules.initiativeOn(battle) then true else nil, -- G42
 		turnOrder = if battle.phase == "Planning" then turnOrder(battle) else nil, -- G42
+		circleId = battle.circleId, -- P12
+		joinable = if Battle.canJoin(battle) == nil then true else nil, -- P12: a seal is free and joining is open
+		joining = joiningList(battle), -- P12
 	}
 end
 
@@ -653,6 +829,7 @@ local function startPlanning(battle: Battle, shownBefore: number?)
 	battle.phase = "Planning"
 	local phaseChanged = { kind = "PhaseChanged", phase = "Planning", round = battle.round, deadline = 0 }
 	local events: { PresentationEvent } = { phaseChanged :: PresentationEvent }
+	admitJoins(battle, events) -- P12
 	append(events, battle.rules.startRound(battle))
 	-- P9: enemies commit to this round's actions now, so the snapshot can telegraph them while players plan.
 	for _, p in battle.order do
@@ -674,6 +851,12 @@ end
 local function finish(battle: Battle, outcome: Outcome, events: { PresentationEvent })
 	battle.phase = "Finished"
 	battle.outcome = outcome
+	-- P12: nobody joins a battle that has ended; those still waiting were never in it (no reward).
+	local dropped = battle.pending
+	battle.pending = {}
+	if #dropped > 0 and battle.callbacks.joinsDropped then
+		(battle.callbacks.joinsDropped :: any)(dropped)
+	end
 	for _, p in battle.order do
 		p.wantsRematch = false
 		table.clear(p.actions)

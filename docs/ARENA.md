@@ -29,6 +29,16 @@ A symmetrical 4v4 circle, our own design (concept by the user; art rendered in B
 - **How it is drawn:** transparent textures on SurfaceGuis (unlit, so they glow) on invisible parts this client makes: one quarter of the floor shown four times turned, the rune band under it, and per seal three layers from one sheet (ring, star, glow) tinted in the game. The textures are `DuelCircleBase`, `DuelCircleRunes` and `DuelSeals` in `AssetRegistry` (uploaded 2026-12-11); a texture without an id leaves the circle undrawn.
 - **States:** at rest (no battle) the floor is a little dimmer and every seal dim. As a battle opens the floor brightens, the rune band spins up and settles, and the seals light one after another. A player's seal glows in their school's color (the snapshot carries each player's school, shown only), an enemy's is a thorned ring in hostile crimson, an empty seal stays dim grey, a fallen fighter's fades. While a card is being aimed its valid targets' seals pulse and the one pointed at brightens; a caster's seal flares and spins up while they draw their glyph and flashes as the spell goes off. Each seal turns and breathes on its own. Reduce motion stops the turning and breathing; the colors still change. When the battle ends the seals go back to rest.
 
+## Dueling circles in the world (P12)
+
+`src/shared/Art/DuelCircles.luau` lists the circles: the Battle Gate's (the arena), North Wood (88, 66; turned 180
+degrees so the camera stands in the open, not in the trees) and Academy South (20, -82). South of the wood the ground
+is hilly (bumps of 4-7 studs inside the seals), so no circle there. A fight starts in the free circle nearest its
+start point (start points are unchanged, so Thornling and Colossus fights travel to the nearest free circle). Each
+client lays every circle's markers (`ArenaView.circleRoot`) and art (`CircleView`, one per circle) itself; no new
+Studio parts or assets. Free players' seals pulse gold while a battle takes joiners; "Battle Full" shows to onlookers
+when all four are held.
+
 ## During a battle (on each player's screen)
 - The camera is the battle camera's (P8e, docs/CAMERA.md): an opening shot, the planning overview behind the players (fitted so every dais stands above the hand of cards and below the top bar on every tested screen size), and shots of each spell. `ArenaLayout.Camera` remains the reference overview the arena's sight-line tests use. The character is placed on its seal and can't walk or jump until the battle ends. P10d (external playtest): placing waits for a living character and the slot marker and is retried every 0.25 s until it works; a character that respawns mid-battle is placed again; Reset Character is turned off in the Roblox menu.
 - The Battle Gate is hidden on the player's screen during the battle (on wide screens it showed at the edge of the view).
