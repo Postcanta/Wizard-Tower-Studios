@@ -49,6 +49,36 @@ local function ember(): Profile.ProfileData
 	return data
 end
 
+-- A save as text, keys sorted, to compare before and after.
+local function dump(value: any): string
+	if type(value) ~= "table" then
+		return tostring(value)
+	end
+	local keys = {}
+	for k in value do
+		table.insert(keys, k)
+	end
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	local parts = {}
+	for _, k in keys do
+		table.insert(parts, `{tostring(k)}={dump(value[k])}`)
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- A save partway through the game: a school, a quest under way, a few claims and wins.
+local function busy(): Profile.ProfileData
+	local data = ember()
+	Quests.accept(data, "first_lesson")
+	data.claimed[GuideConfig.DoneKey] = true
+	data.claimed[GuideConfig.tipKey("hand")] = true
+	data.claimed["camera:Classic"] = true
+	data.stats.battlesWon = 3
+	return data
+end
+
 return function(T)
 	T.test("P10m: only the owner is told about the panel, and only the owner's requests run", function()
 		T.truthy(DevTools.allowed(OWNER.UserId))
@@ -163,5 +193,56 @@ return function(T)
 		ProgressState.devPress(s, "NewSave", 20)
 		ProgressState.expireDevArm(s, 20 + DevActions.ConfirmSeconds + 1)
 		T.equal(ProgressState.devPress(s, "NewSave", 30), nil, "too slow: arms again instead of sending")
+	end)
+
+	T.test("P10m: no request from anyone else changes their save, however it is shaped", function()
+		local data = busy()
+		local before = dump(data)
+		local hub, sent = setup(data)
+		local payloads: { any } = {}
+		for _, action in DevActions.List do
+			table.insert(payloads, { kind = "Dev", action = action.id })
+			table.insert(payloads, { kind = "Dev", action = action.id, questId = "first_lesson" })
+		end
+		for _, odd in { "", "xp100", "XP100", string.rep("a", 65), "Hack" } do
+			table.insert(payloads, { kind = "Dev", action = odd })
+		end
+		table.insert(payloads, { kind = "Dev" })
+		table.insert(payloads, { kind = "Dev", action = "MaxLevel", userId = OWNER.UserId })
+		table.insert(payloads, { kind = "dev", action = "MaxLevel" })
+		table.insert(payloads, "Dev")
+		table.insert(payloads, 42)
+		for _, payload in payloads do
+			ProgressHub.onRequest(hub, OTHER, payload)
+		end
+		T.equal(dump(data), before, "their save is exactly as it was")
+		for _, update in sent do
+			T.equal(update.view.dev, nil, "and no update ever offers them the panel")
+			T.equal(update.reward, nil, "or pays them anything")
+		end
+	end)
+
+	T.test("P10m: every action, pressed twice over, leaves a save that loads", function()
+		for _, action in DevActions.List do
+			local data = busy()
+			for _ = 1, 2 do
+				DevTools.run(data, action.id, "first_lesson", 50)
+			end
+			local loaded, reason = Profile.migrate(data, 60)
+			T.truthy(loaded, `{action.id}: {tostring(reason)}`)
+			T.truthy(data.level >= 1 and data.xp >= 0 and data.currency >= 0, `{action.id}: numbers in range`)
+		end
+	end)
+
+	T.test("P10m: Quest: next step refuses a quest that is missing, unknown or already done", function()
+		local data = busy()
+		T.equal(select(2, DevTools.run(data, "QuestStep", nil, 0)), "follow a quest first")
+		T.equal(select(2, DevTools.run(data, "QuestStep", "no_such_quest", 0)), "follow a quest first")
+		for _ = 1, 3 do
+			DevTools.run(data, "QuestStep", "first_lesson", 0)
+		end
+		T.equal(Quests.status(data, "first_lesson"), "Complete")
+		local ok = DevTools.run(data, "QuestStep", "first_lesson", 0)
+		T.equal(ok, false, "a finished quest stays finished")
 	end)
 end
