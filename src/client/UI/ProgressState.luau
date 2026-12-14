@@ -37,7 +37,7 @@ export type State = {
 		confirming: boolean,
 		exploring: boolean,
 	},
-	spellbook: { open: boolean, tab: "Deck" | "Items", draft: { [string]: number } },
+	spellbook: { open: boolean, tab: "Deck" | "Items" | "Reactions", draft: { [string]: number } },
 	-- Talking to an NPC: what they said (from the server), the quest picked from their list, and the page of its lines.
 	dialogue: { open: boolean, data: ProgressTypes.Dialogue?, questId: string?, page: number },
 	questLog: { open: boolean },
@@ -676,7 +676,7 @@ end
 
 -- Spellbook ----------------------------------------------------------------------------------------------------
 
-function ProgressState.openSpellbook(state: State, tab: ("Deck" | "Items")?)
+function ProgressState.openSpellbook(state: State, tab: ("Deck" | "Items" | "Reactions")?)
 	local view = state.view
 	if not view then
 		return
@@ -702,7 +702,7 @@ function ProgressState.hasNewSpells(state: State): boolean
 	return next(state.newSpells) ~= nil
 end
 
-function ProgressState.setTab(state: State, tab: "Deck" | "Items")
+function ProgressState.setTab(state: State, tab: "Deck" | "Items" | "Reactions")
 	state.spellbook.tab = tab
 	changed(state)
 end

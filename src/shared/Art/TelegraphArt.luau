@@ -33,7 +33,7 @@ export type Marker = {
 export type Callout = {
 	text: string,
 	colors: { string }, -- Palette names: the two schools of a team-up, or the boss's
-	style: "TeamUp" | "Boss",
+	style: "TeamUp" | "Solo" | "Enemy" | "Boss", -- P10p: Solo (elemental, a caster's own setup) and Enemy reactions
 }
 
 local TelegraphArt = {}
@@ -167,17 +167,24 @@ function TelegraphArt.markers(snapshot: BattleSnapshot?): { Marker }
 	return list
 end
 
--- The HUD callout for a team-up reaction, in its two schools' colors.
-function TelegraphArt.teamUp(reaction: string): Callout?
+-- The HUD callout for a reaction, in its two schools' colors (P10p: an enemy's in the enemy's color, and named for
+-- what it is: a team-up, an elemental reaction from one caster's own setup, or an enemy reaction).
+function TelegraphArt.reaction(reaction: string, category: string?): Callout?
 	local entry = ReactionConfig.ById[reaction]
 	if not entry then
 		return nil
 	end
-	return {
-		text = `Team-up! {entry.displayName}`,
-		colors = { entry.trigger, entry.setup },
-		style = "TeamUp",
-	}
+	if category == "Enemy" then
+		return { text = `Enemy reaction! {entry.displayName}`, colors = { "Enemy", entry.trigger }, style = "Enemy" }
+	elseif category == "Solo" then
+		return { text = `Elemental! {entry.displayName}`, colors = { entry.trigger, entry.setup }, style = "Solo" }
+	end
+	return { text = `Team-up! {entry.displayName}`, colors = { entry.trigger, entry.setup }, style = "TeamUp" }
+end
+
+-- A team-up's callout (before P10p's categories).
+function TelegraphArt.teamUp(reaction: string): Callout?
+	return TelegraphArt.reaction(reaction, "TeamUp")
 end
 
 -- The school each boss's phases surge in (by enemy kind, phase 1 first); others surge in Tempest.

@@ -13,6 +13,7 @@ local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
+local ReactionHints = require("./ReactionHints")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 local SpellDetails = require("@game/ReplicatedStorage/Shared/Spells/SpellDetails")
 local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
@@ -72,6 +73,7 @@ export type State = {
 	closed: boolean, -- battle cleaned up: hide the HUD
 	-- A batch 7: team-up and boss phase callouts, each shown in turn from the moment its event lands.
 	callouts: { { callout: TelegraphArt.Callout, from: number } },
+	reactions: any, -- P10p: the reaction hints worked out for this planning moment (reactionsFor)
 }
 
 export type RowView = {
@@ -120,6 +122,15 @@ export type RowView = {
 	connected: boolean,
 	defeated: boolean,
 	targetable: boolean,
+	-- P10p: reactions. On a target row while a card is chosen: what the spell would set off on it (chip words, and
+	-- whether it is Ready now, Potential (a teammate's spell first) or an Enemy reaction coming at a player). Lines for
+	-- the details panel. A teammate's chosen spell (`plan`) and what it sets up for your hand.
+	reaction: string?,
+	reactionStatus: string?,
+	reactionLines: { string },
+	plan: string?,
+	planLines: { string },
+	burnFromEnemy: boolean, -- a player burning from an enemy: other enemies' lightning can set off Overcharge
 	chips: { StatusChips.Chip }, -- P8b: its statuses as short chips, most important first
 }
 
@@ -139,6 +150,8 @@ export type CardView = {
 	face: SpellDetails.Face?, -- P8a2: what the card says, in short (nil for an unknown spell)
 	-- P8f: its full details are shown beside it: under the mouse (desktop) or held down (touch). Never selects it.
 	inspected: boolean,
+	-- P10p: the reactions this card would set off now (Ready) or could (Potential), names and a line each.
+	reaction: ReactionHints.CardHint?,
 }
 
 export type View = {
@@ -180,6 +193,8 @@ BattleState.NoticeSeconds = 3
 BattleState.ShakeSeconds = 0.4 -- a refused or unaffordable card shakes this long (U22)
 BattleState.CalloutSeconds = 1.8 -- A batch 7: how long a team-up or boss phase callout shows
 BattleState.MaxCallouts = 3 -- waiting to show at once; more in one round are dropped (the log has them all)
+
+local reactionLine: (state: any, e: any) -> string? -- P10p: below BattleState.describe's helpers
 
 local REJECT_TEXT: { [string]: string } = {
 	NotEnoughEnergy = "Not enough energy for that spell",
@@ -223,6 +238,7 @@ function BattleState.new(): State
 		lastCasterId = nil,
 		closed = false,
 		callouts = {},
+		reactions = nil,
 	}
 end
 
@@ -385,6 +401,67 @@ local function possessive(name: string): string
 	return if name == "You" then "Your" else `{name}'s`
 end
 
+-- P10p: whether a participant is an enemy (for reaction damage in the log).
+local function fromEnemy(state: State, id: string?): boolean
+	local p = participant(state, id)
+	return p ~= nil and p.kind == "Enemy"
+end
+
+-- What each reaction looks like in words (P10p: after who set it off and with whom).
+local REACTION_FLAVOR: { [string]: (state: State, e: any) -> string } = {
+	ThermalShatter = function(state, e)
+		return `frost shatters {possessive(nameOf(state, e.targetId))} flames` -- G40
+	end,
+	Overcharge = function(state, e)
+		return `lightning flares through {possessive(nameOf(state, e.targetId))} flames` -- P7
+	end,
+	Stormguard = function(state, e)
+		return `{possessive(nameOf(state, e.targetId))} ice shield charges the storm (+{ReactionConfig.ById.Stormguard.percent}%)`
+	end,
+	LivingBastion = function(state, e)
+		return `life thickens {possessive(nameOf(state, e.targetId))} ice`
+	end,
+	Wildfire = function(state, e)
+		return `wind fans {possessive(nameOf(state, e.targetId))} flames (+{ReactionConfig.ById.Wildfire.percent}%)`
+	end,
+	Thunderstorm = function(state, e)
+		return `lightning arcs from {nameOf(state, e.targetId)} through the wind`
+	end,
+	SecondWind = function(state, e)
+		return `{possessive(nameOf(state, e.targetId))} momentum lifts the heal (+{ReactionConfig.ById.SecondWind.percent}%)`
+	end,
+}
+
+-- P10p: a reaction in the log, named for what it is: "Team-up! Overcharge (Ana + Bo): ...", "Elemental! Thermal
+-- Shatter: ...", "Enemy reaction! Overcharge from Thornling: ...".
+function reactionLine(state: State, e: any): string?
+	local entry = ReactionConfig.ById[e.reaction]
+	local flavor = REACTION_FLAVOR[e.reaction]
+	if not entry or not flavor then
+		return nil
+	end
+	local name = entry.displayName
+	local head
+	if e.category == "Enemy" then
+		head = `Enemy reaction! {name} from {nameOf(state, e.sourceId)}`
+	elseif e.category == "Solo" then
+		head = `Elemental! {name}`
+	elseif e.category == "TeamUp" and e.partners then
+		local who = { nameOf(state, e.sourceId) }
+		for _, id in e.partners do
+			table.insert(who, nameOf(state, id))
+		end
+		head = `Team-up! {name} ({table.concat(who, " + ")})`
+	else
+		-- Before P10p servers sent no category: the old line.
+		local words = flavor(state, e)
+		return `{name}! {string.upper(string.sub(words, 1, 1))}{string.sub(words, 2)}`
+	end
+	local words = string.gsub(flavor(state, e), "^Your ", "your ")
+	words = string.gsub(words, " Your ", " your ")
+	return `{head}: {words}`
+end
+
 -- One readable line per event worth showing; nil for events that need no text.
 function BattleState.describe(state: State, event: CombatTypes.PresentationEvent): string?
 	local e = event :: any
@@ -394,7 +471,12 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		local blocked = if e.absorbed > 0 then ` ({e.absorbed} blocked)` else ""
 		local source = if e.spellId
 			then ""
-			elseif e.reaction then ` ({ReactionConfig.ById[e.reaction].displayName})`
+			elseif e.reaction then ` ({ReactionConfig.ById[e.reaction].displayName}{if fromEnemy(
+					state,
+					e.sourceId
+				)
+				then ", enemy reaction"
+				else ""})`
 			elseif e.sourceId then " (reflected)"
 			else " from burning" -- G38, G40
 		return `{nameOf(state, e.targetId)} took {e.amount} damage{source}{blocked}`
@@ -470,20 +552,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{who} {if who == "You" then "spend" else "spends"} {e.amount} Vitality` -- P5
 	elseif e.kind == "StatusTick" and e.status == "Mark" then
 		return `{possessive(nameOf(state, e.targetId))} mark went off (+{e.amount}%)`
-	elseif e.kind == "Reaction" and e.reaction == "ThermalShatter" then
-		return `Thermal Shatter! Frost shatters {possessive(nameOf(state, e.targetId))} flames` -- G40
-	elseif e.kind == "Reaction" and e.reaction == "Overcharge" then
-		return `Overcharge! Lightning flares through {possessive(nameOf(state, e.targetId))} flames` -- P7
-	elseif e.kind == "Reaction" and e.reaction == "Stormguard" then
-		return `Stormguard! {possessive(nameOf(state, e.targetId))} ice shield charges the storm (+{ReactionConfig.ById.Stormguard.percent}%)` -- P7
-	elseif e.kind == "Reaction" and e.reaction == "LivingBastion" then
-		return `Living Bastion! Life thickens {possessive(nameOf(state, e.targetId))} ice` -- P7
-	elseif e.kind == "Reaction" and e.reaction == "Wildfire" then
-		return `Wildfire! Wind fans {possessive(nameOf(state, e.targetId))} flames (+{ReactionConfig.ById.Wildfire.percent}%)` -- P7b
-	elseif e.kind == "Reaction" and e.reaction == "Thunderstorm" then
-		return `Thunderstorm! Lightning arcs from {nameOf(state, e.targetId)} through the wind` -- P7b
-	elseif e.kind == "Reaction" and e.reaction == "SecondWind" then
-		return `Second Wind! {possessive(nameOf(state, e.targetId))} momentum lifts the heal (+{ReactionConfig.ById.SecondWind.percent}%)` -- P7b
+	elseif e.kind == "Reaction" then
+		return reactionLine(state, e)
 	elseif e.kind == "Revived" then
 		return `{nameOf(state, e.targetId)} {if e.targetId == state.myId then "rise" else "rises"} from the ashes with {e.health} health` -- G44
 	elseif e.kind == "EnergyGained" then
@@ -585,7 +655,7 @@ local function tally(state: State, event: PresentationEvent)
 		if t then
 			t.shielding += e.amount
 		end
-	elseif e.kind == "Reaction" then
+	elseif e.kind == "Reaction" and e.category ~= "Solo" then -- P10p: a player's own elemental isn't a team-up
 		local t = of(e.sourceId)
 		if t then
 			t.teamUps += 1
@@ -674,7 +744,7 @@ end
 local function callout(state: State, event: PresentationEvent, now: number)
 	local made: TelegraphArt.Callout? = nil
 	if event.kind == "Reaction" then
-		made = TelegraphArt.teamUp(event.reaction)
+		made = TelegraphArt.reaction(event.reaction, (event :: any).category) -- P10p
 	elseif event.kind == "BossPhase" then
 		local boss = participant(state, event.participantId)
 		made = TelegraphArt.bossPhase(event.name, TelegraphArt.phaseSchool(boss and boss.enemyKind, event.phase))
@@ -1090,10 +1160,13 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local momentum, ward, wardTurns = 0, nil :: string?, 0 -- P6
 	local guard, storm, vulnerable, vulnerableTurns = 0, nil :: string?, 0, 0
 	local haste, hasteTurns, delay, delayTurns = 0, 0, 0, 0 -- G42
+	local burnFromEnemy = false
 	for _, status in p.statuses do
 		if status.kind == "Shield" then
 			shield += status.amount
 		elseif status.kind == "Burn" then
+			local by = if status.sourceId then participant(state, status.sourceId) else nil
+			burnFromEnemy = burnFromEnemy or (p.kind == "Player" and by ~= nil and by.kind == "Enemy") -- P10p
 			burnTurns = math.max(burnTurns, status.turnsLeft or 1)
 			burnDamage += status.amount -- P8b
 			burnStacks += 1
@@ -1229,10 +1302,92 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		connected = p.connected,
 		defeated = p.health <= 0,
 		targetable = targets[p.id] == true,
+		reactionLines = {},
+		planLines = {},
+		burnFromEnemy = burnFromEnemy,
 		chips = {},
 	}
-	row.chips = StatusChips.forRow(row)
 	return row
+end
+
+-- P10p: the reaction hints for this planning moment: each card's, the chosen card's per target, enemies' reactions
+-- coming at players, and teammates' chosen spells. Worked out again only when the snapshot, hand or choice changes.
+type Reactions = {
+	key: string,
+	cards: { [string]: ReactionHints.CardHint },
+	targets: { [string]: { ReactionHints.Hint } },
+	threats: { [string]: { ReactionHints.Hint } },
+}
+local function reactionsFor(state: State): Reactions?
+	local snapshot, hand, myId = state.snapshot, state.hand, state.myId
+	if not snapshot or not myId or snapshot.phase ~= "Planning" then
+		return nil
+	end
+	local key = `{snapshot.battleId}|{snapshot.seq}|{if hand then hand.seq else 0}|{state.selectedCardId or ""}`
+	local cached = state.reactions
+	if cached and cached.key == key then
+		return cached
+	end
+	local made: Reactions =
+		{ key = key, cards = {}, targets = {}, threats = ReactionHints.enemyThreats(snapshot, myId) }
+	if hand and hand.battleId == snapshot.battleId then
+		for _, card in hand.cards do
+			local spell = SpellConfig.get(card.spellId)
+			if spell then
+				local hints = ReactionHints.forSpell(snapshot, myId, spell, nil)
+				made.cards[card.cardId] = ReactionHints.card(hints) :: any
+				if card.cardId == state.selectedCardId then
+					for _, h in hints do
+						-- Stormguard rides on the whole spell: it shows on every target.
+						local ids = if h.targetId then { h.targetId } else {}
+						if not h.targetId then
+							for id in BattleState.validTargets(state) do
+								table.insert(ids, id)
+							end
+						end
+						for _, id in ids do
+							local list = made.targets[id] or {}
+							made.targets[id] = list
+							table.insert(list, h)
+						end
+					end
+				end
+			end
+		end
+	end
+	state.reactions = made
+	return made
+end
+
+-- P10p: adds the reaction hints and a teammate's chosen spell to a row, then its chips.
+local function finishRow(state: State, row: RowView, p: ParticipantPublic, reactions: Reactions?, handSpells: { any })
+	local snapshot = state.snapshot :: BattleSnapshot
+	if reactions then
+		local list = reactions.targets[row.id]
+		local threats = reactions.threats[row.id]
+		if list and #list > 0 then
+			local ready = false
+			for _, h in list do
+				ready = ready or h.status == "Ready"
+				table.insert(row.reactionLines, h.line)
+			end
+			row.reaction = list[1].chip .. (if #list > 1 then ` +{#list - 1}` else "")
+			row.reactionStatus = if ready then "Ready" else "Potential"
+		end
+		if threats and #threats > 0 then
+			for _, h in threats do
+				table.insert(row.reactionLines, h.line)
+			end
+			if not row.reaction then
+				row.reaction, row.reactionStatus = threats[1].chip, "Enemy"
+			end
+		end
+		if p.kind == "Player" and p.id ~= state.myId and state.myId then
+			row.plan = ReactionHints.planText(snapshot, state.myId, p)
+			row.planLines = ReactionHints.planHelps(snapshot, state.myId, p, handSpells)
+		end
+	end
+	row.chips = StatusChips.forRow(row)
 end
 
 local function waitingFor(state: State): string
@@ -1300,11 +1455,22 @@ function BattleState.view(state: State, now: number): View
 		view.urgency = if left <= 5 then "Critical" elseif left <= 10 then "Warning" else "Normal"
 	end
 
+	local reactions = if BattleState.canAct(state) or (snapshot.phase == "Planning" and #state.playing == 0)
+		then reactionsFor(state)
+		else nil -- P10p: only while planning (not while a round is still being shown)
+	local handSpells = {}
+	if state.hand then
+		for _, card in state.hand.cards do
+			local spell = SpellConfig.get(card.spellId)
+			if spell then
+				table.insert(handSpells, spell)
+			end
+		end
+	end
 	for _, p in snapshot.participants do
-		table.insert(
-			if p.team == "Players" then view.party else view.enemies,
-			rowView(state, shownParticipant(state, p, now), targets)
-		)
+		local row = rowView(state, shownParticipant(state, p, now), targets)
+		finishRow(state, row, p, reactions, handSpells)
+		table.insert(if p.team == "Players" then view.party else view.enemies, row)
 	end
 
 	local hand = state.hand
@@ -1343,6 +1509,7 @@ function BattleState.view(state: State, now: number): View
 				shaking = card.cardId == state.shakeCardId and now < state.shakeUntil,
 				zoomed = card.cardId == zoomId,
 				face = if spell then faceOf(spell, snapshot.initiative == true) else nil,
+				reaction = if reactions and BattleState.canAct(state) then reactions.cards[card.cardId] else nil, -- P10p
 			})
 		end
 	end

@@ -75,6 +75,9 @@ local SHORT: { [string]: (row: Row) -> string } = {
 	Momentum = function(row)
 		return `Mom {row.momentum}`
 	end,
+	Plan = function(row) -- P10p: just the spell
+		return string.match(row.plan, "^(.-) at ") or string.match(row.plan, "^(.-) on ") or row.plan
+	end,
 	Vitality = function(row)
 		return `Vit {row.vitality}`
 	end,
@@ -116,6 +119,19 @@ function StatusChips.forRow(row: Row): { Chip }
 			row.intent,
 			{ icon = if row.intentKind then (TelegraphArt.Icons :: any)[row.intentKind] else nil } -- A batch 7
 		)
+	end
+	-- P10p: what the chosen card would set off on this row (or an enemy reaction coming at it), then a teammate's plan.
+	if row.reaction then
+		local status = row.reactionStatus
+		add(
+			"Reaction",
+			row.reaction,
+			if status == "Ready" then "Gold" elseif status == "Enemy" then "HealthLow" else "Mist",
+			row.reactionLines[1] or row.reaction
+		)
+	end
+	if row.plan then
+		add("Plan", `Plans {row.plan}`, "Parchment", `Chose {row.plan} this round.`)
 	end
 	if row.burnTurns > 0 then
 		local stacks = row.burnStacks or 1
@@ -334,8 +350,27 @@ local function teamUps(row: Row): { string }
 			elseif not row.isEnemy and (row.momentum or 0) > 0 and reaction.id == "SecondWind" then "Momentum"
 			else nil
 		if needs then
-			table.insert(hints, `{needs}: an ally's {reaction.trigger} spell can set off {reaction.displayName}`)
+			local who = if reaction.category == "Elemental" then "a" else "a teammate's"
+			table.insert(hints, `{needs}: {who} {reaction.trigger} spell can set off {reaction.displayName}`)
 		end
+	end
+	-- P10p: enemy reactions: a player burning from one enemy can be Overcharged by another enemy's lightning.
+	if not row.isEnemy and row.burnFromEnemy then
+		for _, reaction in ReactionConfig.All do
+			if reaction.enemies and reaction.category == "TeamUp" and reaction.status == "Burn" then
+				table.insert(
+					hints,
+					`Burning from an enemy: another enemy's {reaction.trigger} spell can set off {reaction.displayName} on them`
+				)
+			end
+		end
+	end
+	-- P10p: what the chosen card would set off here, or an enemy reaction coming; a teammate's plan and what it sets up.
+	for _, line in row.reactionLines or {} do
+		table.insert(hints, line)
+	end
+	for _, line in row.planLines or {} do
+		table.insert(hints, line)
 	end
 	return hints
 end

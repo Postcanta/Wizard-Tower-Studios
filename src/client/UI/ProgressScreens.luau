@@ -7,6 +7,7 @@
 
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local SpellDetails = require("@game/ReplicatedStorage/Shared/Spells/SpellDetails")
 local SpellCard = require("./SpellCard")
 local ProgressState = require("./ProgressState")
 local DevActions = require("@game/ReplicatedStorage/Shared/Progression/DevActions")
@@ -490,14 +491,14 @@ local function drawSpellbook(screens: Screens)
 		{ Parent = panel, Name = "Tabs", Size = UDim2.new(1, -52, 0, 44), BackgroundTransparency = 1, ZIndex = 12 }
 	)
 	list(tabs, Enum.FillDirection.Horizontal, 6)
-	for index, tab in { "Deck", "Items" } do
+	for index, tab in { "Deck", "Items", "Reactions" } do -- P10p: Reactions
 		local active = state.spellbook.tab == tab
 		button({
 			Parent = tabs,
 			Name = `{tab}Tab`,
 			LayoutOrder = index,
 			Text = tab,
-			Size = UDim2.fromOffset(100, 44),
+			Size = UDim2.fromOffset(if tab == "Reactions" then 120 else 100, 44),
 			BackgroundColor3 = color(if active then "Gold" else "SlateLight"),
 			TextColor3 = color(if active then "Night" else "Parchment"),
 			ZIndex = 13,
@@ -714,6 +715,52 @@ local function drawSpellbook(screens: Screens)
 			send(screens, ProgressState.saveDeck(state))
 		end)
 		save.Active = status.canSave
+	elseif state.spellbook.tab == "Reactions" then
+		-- P10p: the reaction guide, from the registry.
+		for index, entry in SpellDetails.reactionGuide() do
+			local r: Frame = make("Frame", {
+				Parent = body,
+				Name = entry.id,
+				LayoutOrder = index,
+				Size = UDim2.new(1, -10, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = color("Night"),
+				ZIndex = 12,
+			}, { corner(8) })
+			make("UIPadding", {
+				Parent = r,
+				PaddingTop = UDim.new(0, 6),
+				PaddingBottom = UDim.new(0, 8),
+				PaddingLeft = UDim.new(0, 12),
+				PaddingRight = UDim.new(0, 12),
+			})
+			list(r, nil, 2)
+			text({
+				Parent = r,
+				Name = "Title",
+				LayoutOrder = 1,
+				Size = UDim2.new(1, 0, 0, 22),
+				Text = `{entry.title}  ·  {entry.kind}`,
+				Font = Enum.Font.GothamBold,
+				TextSize = 16,
+				TextColor3 = color("Gold"),
+				ZIndex = 13,
+			})
+			for i, line in entry.lines do
+				text({
+					Parent = r,
+					Name = `Line{i}`,
+					LayoutOrder = 1 + i,
+					Size = UDim2.fromScale(1, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					TextWrapped = true,
+					Text = line,
+					TextSize = 14,
+					TextColor3 = color(if i == 1 then "Mist" else "Parchment"),
+					ZIndex = 13,
+				})
+			end
+		end
 	else
 		local stats = ProgressState.battleStatsText(state)
 		if stats then

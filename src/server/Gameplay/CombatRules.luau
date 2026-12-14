@@ -10,7 +10,7 @@ local Deck = require("./Deck")
 local EnemyAI = require("./EnemyAI")
 local Initiative = require("./Initiative")
 local SchoolConfig = require("@game/ReplicatedStorage/Shared/Spells/SchoolConfig")
-local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
+local ReactionRules = require("@game/ReplicatedStorage/Shared/Spells/ReactionRules")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
@@ -101,16 +101,25 @@ end
 -- G29: `amount` with `percent` more (negative: less), never below zero.
 -- P7b Second Wind: extra heal percent when a Verdant player's heal reaches another player holding Momentum.
 local function secondWind(caster: Participant, spell: Spell, target: Participant): number
-	if
-		spell.school == "Verdant"
-		and caster.kind == "Player"
-		and target ~= caster
-		and target.kind == "Player"
-		and target.momentum > 0
-	then
-		return ReactionConfig.ById.SecondWind.percent
-	end
-	return 0
+	return ReactionRules.secondWind(caster :: any, spell, target :: any) -- P10p: shared with the HUD's previews
+end
+
+-- P10p: a Reaction event, with who set it up and how it counts (ReactionRules.classify).
+local function reactionEvent(
+	id: string,
+	caster: Participant,
+	target: Participant,
+	setters: { string }
+): PresentationEvent
+	local category, partners = ReactionRules.classify(caster :: any, setters)
+	return {
+		kind = "Reaction",
+		reaction = id :: any,
+		sourceId = caster.id,
+		targetId = target.id,
+		category = category,
+		partners = partners,
+	} :: any
 end
 
 local function scaled(amount: number, percent: number): number
@@ -573,19 +582,10 @@ function CombatRules.new(): Battle.Rules
 			end
 		end
 		-- P7 Stormguard: a Tempest player holding a Glacier ally's shield hits harder with this whole spell.
-		if
-			spell.school == "Tempest"
-			and caster.kind == "Player"
-			and dealsDamage(spell)
-			and caster.shield > 0
-			and caster.shieldSchool == "Glacier"
-			and caster.shieldCasterId ~= caster.id
-		then
-			modifier += ReactionConfig.ById.Stormguard.percent
-			table.insert(
-				events,
-				{ kind = "Reaction", reaction = "Stormguard", sourceId = caster.id, targetId = caster.id }
-			)
+		local stormguard = ReactionRules.stormguard(caster :: any, spell)
+		if stormguard > 0 then
+			modifier += stormguard
+			table.insert(events, reactionEvent("Stormguard", caster, caster, { caster.shieldCasterId :: string }))
 		end
 		local healedTotal = 0 -- P5: health this spell actually restored (for Vitality)
 		for _, target in targets do
@@ -700,19 +700,11 @@ function CombatRules.new(): Battle.Rules
 						end
 					end
 					-- G40 Thermal Shatter: frost on a burning target ends every burn on it and lands what was left at once.
-					if spell.school == "Glacier" and #target.burns > 0 and target.health > 0 then
-						local left = 0
-						for _, burn in target.burns do
-							left += burn.damagePerTurn * burn.turnsLeft
-						end
+					local burst = ReactionRules.shatter(caster :: any, spell, target :: any)
+					if burst then
+						local setters = ReactionRules.burnSetters("ThermalShatter", caster :: any, target :: any)
 						table.clear(target.burns)
-						table.insert(events, {
-							kind = "Reaction",
-							reaction = "ThermalShatter",
-							sourceId = caster.id,
-							targetId = target.id,
-						})
-						local burst = math.floor(left * BattleRules.ThermalShatterPercent / 100)
+						table.insert(events, reactionEvent("ThermalShatter", caster, target, setters))
 						local lostBurst, absorbedBurst = CombatRules.applyDamage(target, burst)
 						table.insert(events, {
 							kind = "Damage",
@@ -725,28 +717,21 @@ function CombatRules.new(): Battle.Rules
 					end
 					-- P7 Overcharge: lightning on a target burning from someone else takes a turn off each of those burns
 					-- and lands their ticks at once.
-					local ticks = 0
-					if spell.school == "Tempest" and target.health > 0 then
+					local ticks = ReactionRules.overchargeTicks(caster :: any, spell, target :: any)
+					if ticks > 0 then
+						local setters = ReactionRules.burnSetters("Overcharge", caster :: any, target :: any)
 						for i = #target.burns, 1, -1 do
 							local burn = target.burns[i]
-							if burn.casterId ~= caster.id then
-								ticks += burn.damagePerTurn
+							if ReactionRules.burnCounts("Overcharge", caster :: any, burn) then
 								burn.turnsLeft -= 1
 								if burn.turnsLeft <= 0 then
 									table.remove(target.burns, i)
 								end
 							end
 						end
-					end
-					if ticks > 0 then
-						table.insert(events, {
-							kind = "Reaction",
-							reaction = "Overcharge",
-							sourceId = caster.id,
-							targetId = target.id,
-						})
-						local burst = math.floor(ticks * ReactionConfig.ById.Overcharge.percent / 100)
-						local lostBurst, absorbedBurst = CombatRules.applyDamage(target, burst)
+						table.insert(events, reactionEvent("Overcharge", caster, target, setters))
+						local surge = ReactionRules.overchargeBurst(ticks)
+						local lostBurst, absorbedBurst = CombatRules.applyDamage(target, surge)
 						table.insert(events, {
 							kind = "Damage",
 							sourceId = caster.id,
@@ -757,24 +742,20 @@ function CombatRules.new(): Battle.Rules
 						})
 					end
 					-- P7b Wildfire: wind on a target burning from someone else fans each of those burns, once per burn.
-					if spell.school == "Zephyr" and caster.kind == "Player" and target.health > 0 then
+					if ReactionRules.wildfire(caster :: any, spell, target :: any) then
+						local setters = ReactionRules.burnSetters("Wildfire", caster :: any, target :: any)
 						local hottest: Battle.Burn? = nil
 						for _, burn in target.burns do
-							if burn.casterId ~= caster.id and not burn.fanned then
+							if ReactionRules.burnCounts("Wildfire", caster :: any, burn) then
 								burn.fanned = true
-								burn.damagePerTurn = scaled(burn.damagePerTurn, ReactionConfig.ById.Wildfire.percent)
+								burn.damagePerTurn = ReactionRules.fanned(burn.damagePerTurn)
 								if not hottest or burn.damagePerTurn > hottest.damagePerTurn then
 									hottest = burn
 								end
 							end
 						end
 						if hottest then
-							table.insert(events, {
-								kind = "Reaction",
-								reaction = "Wildfire",
-								sourceId = caster.id,
-								targetId = target.id,
-							})
+							table.insert(events, reactionEvent("Wildfire", caster, target, setters))
 							table.insert(events, {
 								kind = "StatusApplied",
 								targetId = target.id,
@@ -786,17 +767,9 @@ function CombatRules.new(): Battle.Rules
 					end
 					-- P7b Thunderstorm: lightning on a target an ally's wind slowed arcs part of the hit to every other
 					-- foe (single-target spells only; the arcs set off nothing).
-					local slowed = target.delay
-					if
-						spell.school == "Tempest"
-						and spell.targeting == "SingleEnemy"
-						and caster.kind == "Player"
-						and slowed
-						and slowed.untilRound >= battle.round
-						and slowed.casterId ~= nil
-						and slowed.casterId ~= caster.id
-					then
-						local arc = math.floor((lost + absorbed) * ReactionConfig.ById.Thunderstorm.percent / 100)
+					if ReactionRules.thunderstorm(caster :: any, spell, target :: any, battle.round) then
+						local slowed = target.delay :: Battle.Tempo
+						local arc = ReactionRules.arc(lost + absorbed)
 						local others = {}
 						for _, foe in foesOf(battle, caster) do
 							if foe ~= target and foe.health > 0 then
@@ -804,12 +777,10 @@ function CombatRules.new(): Battle.Rules
 							end
 						end
 						if arc > 0 and #others > 0 then
-							table.insert(events, {
-								kind = "Reaction",
-								reaction = "Thunderstorm",
-								sourceId = caster.id,
-								targetId = target.id,
-							})
+							table.insert(
+								events,
+								reactionEvent("Thunderstorm", caster, target, { slowed.casterId :: string })
+							)
 							for _, foe in others do
 								local lostArc, absorbedArc = CombatRules.applyDamage(foe, arc)
 								table.insert(events, {
@@ -846,12 +817,7 @@ function CombatRules.new(): Battle.Rules
 				elseif effect.kind == "Heal" then
 					local second = secondWind(caster, spell, target)
 					if second > 0 then
-						table.insert(events, {
-							kind = "Reaction",
-							reaction = "SecondWind",
-							sourceId = caster.id,
-							targetId = target.id,
-						})
+						table.insert(events, reactionEvent("SecondWind", caster, target, { target.id }))
 					end
 					local heal = scaled(effect.amount, empowered + second)
 					local healed = math.min(heal, target.maxHealth - target.health)
@@ -866,22 +832,11 @@ function CombatRules.new(): Battle.Rules
 					})
 					-- P7 Living Bastion: a Verdant heal on an ally holding a Glacier shield also thickens that shield
 					-- (counted on the whole heal, so it works on full health too).
-					if
-						spell.school == "Verdant"
-						and caster.kind == "Player"
-						and target.shield > 0
-						and target.shieldSchool == "Glacier"
-						and target.shieldCasterId ~= caster.id
-					then
+					if ReactionRules.livingBastion(caster :: any, spell, target :: any) then
 						local before = target.shield
-						local add = math.floor(heal * ReactionConfig.ById.LivingBastion.percent / 100)
-						target.shield = math.min(BattleRules.ShieldCap, target.shield + add)
-						table.insert(events, {
-							kind = "Reaction",
-							reaction = "LivingBastion",
-							sourceId = caster.id,
-							targetId = target.id,
-						})
+						local setter = target.shieldCasterId :: string
+						target.shield = ReactionRules.bastionShield(target.shield, heal)
+						table.insert(events, reactionEvent("LivingBastion", caster, target, { setter }))
 						table.insert(
 							events,
 							{ kind = "ShieldGained", targetId = target.id, amount = target.shield - before }
@@ -980,12 +935,7 @@ function CombatRules.new(): Battle.Rules
 					local second = secondWind(caster, spell, target) -- P7b
 					local perTurn = scaled(effect.healPerTurn, second)
 					if second > 0 then
-						table.insert(events, {
-							kind = "Reaction",
-							reaction = "SecondWind",
-							sourceId = caster.id,
-							targetId = target.id,
-						})
+						table.insert(events, reactionEvent("SecondWind", caster, target, { target.id }))
 					end
 					if not current or perTurn * effect.turns >= current.healPerTurn * current.turnsLeft then
 						target.regen = { healPerTurn = perTurn, turnsLeft = effect.turns }

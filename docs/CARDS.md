@@ -23,6 +23,9 @@ One portrait template for every spell, no per-school code:
   +50% if afflicted) are marked "*" and spelled out in the inspection. Small cards drop the words (icon and number, two
   to a line); grown cards show them.
 - Footer: the team-ups the spell can set off or set up (names, or "2 TEAM-UPS" when the names don't fit).
+- Reaction ring (P10p): in battle, a gold ring and a "READY: …" tag along the top edge when the card would set off a
+  reaction now; a softer ring and "MAYBE: …" when it could if a teammate's chosen spell lands first. Plain ASCII
+  (phones lack some glyphs); the tag hides on cards under 80 px tall.
 - Phones' resting cards (square, for width) show name, cost, art, target mark and the first number only.
 
 ## School dress
