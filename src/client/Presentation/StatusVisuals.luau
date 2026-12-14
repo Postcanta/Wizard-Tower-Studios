@@ -453,7 +453,7 @@ function StatusVisuals.burst(
 		end)
 		local l = light(holder, "EmberGlow", 2.5, 10 * f)
 		tween(l, seconds, { Brightness = 0 })
-	elseif kind == "Bond" or kind == "Vitality" then
+	elseif kind == "Bond" or kind == "Vitality" or kind == "Focused" then
 		-- P5. Bond placed: vines spiral up around the ally and close in. Bond sharing (pulse): a green flash.
 		-- Vitality gained: leaves drift up from the dais into a bright glow; spent (pulse): the glow bursts outward.
 		local color = if kind == "Bond" then "Verdant" else "VerdantGlow"

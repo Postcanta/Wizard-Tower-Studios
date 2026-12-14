@@ -81,6 +81,8 @@ export type Participant = {
 	-- G43: the round an interrupt cost it an action (counts with freezes for the rest rule), and the round it was used.
 	interruptRound: number?,
 	interruptShown: number?,
+	cooldowns: { [string]: number }?, -- P14: an enemy's spell id -> the first round it can plan it again
+	focusedRound: number?, -- P14: Focused: the last round the next interrupt on it is shrugged off
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -657,6 +659,9 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		if p.vitality > 0 then
 			table.insert(statuses, { kind = "Vitality", amount = p.vitality }) -- P5
 		end
+		if p.focusedRound and p.focusedRound >= battle.round then
+			table.insert(statuses, { kind = "Focused", amount = 0, turnsLeft = p.focusedRound - battle.round + 1 }) -- P14
+		end
 		for _, pair in { { "Hasted", p.haste }, { "Delayed", p.delay } } do -- G42
 			local tempo = pair[2] :: Tempo?
 			if tempo and tempo.untilRound >= battle.round then
@@ -990,6 +995,8 @@ local function restart(battle: Battle)
 		p.momentum, p.evadeRound, p.deflectRound, p.wardRestRound = 0, nil, nil, nil -- P6
 		p.interruptRound = nil
 		p.interruptShown = nil
+		p.cooldowns = nil -- P14
+		p.focusedRound = nil
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

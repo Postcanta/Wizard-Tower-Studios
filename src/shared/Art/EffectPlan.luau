@@ -306,6 +306,15 @@ EffectPlan.Visuals = table.freeze({
 		travel = 0.5,
 		sound = "SfxBloom",
 	}),
+	-- P14: Steady Roots borrows Purify's look until it has its own.
+	verdant_steady_roots = table.freeze({
+		look = "Purify",
+		effect = "Projectile",
+		template = "VfxEmberProjectile",
+		scale = 0.45,
+		travel = 0.5,
+		sound = "SfxBloom",
+	}),
 	ember_purifying_flame = table.freeze({
 		look = "PurifyingFlame",
 		effect = "Projectile",
@@ -499,6 +508,7 @@ EffectPlan.StatusColors = table.freeze({
 	Interrupt = "Tempest", -- G43
 	Bond = "Verdant", -- P5
 	Vitality = "Verdant", -- P5
+	Focused = "Verdant", -- P14 (its look is borrowed from Vitality's until it has its own)
 	Momentum = "Zephyr", -- P6
 	Evade = "Zephyr", -- P6
 	Deflect = "Zephyr", -- P6
@@ -923,7 +933,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = if resisted then T.ResistedSeconds else T.StatusSeconds,
 				status = event.status,
 				resisted = resisted,
-				aura = true,
+				aura = event.status ~= "Focused", -- P14: no aura of its own yet (the row chip shows it)
 				look = own,
 				power = ownPower,
 			})

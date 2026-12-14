@@ -19,6 +19,7 @@ export type StatusKind =
 	| "Regen"
 	| "Interrupt" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect. G41: Regen. G43: Interrupt
 	| "Bond" -- P5: Life Bond (amount: percent shared; StatusTick amount: damage taken for the ally)
+	| "Focused" -- P14: the next interrupt on it is shrugged off (turnsLeft rounds); StatusTick: it just did
 	| "Vitality" -- P5: Verdant charges (amount: charges now; StatusTick amount: charges spent)
 	| "Guarded" -- P9: a Colossus in its Guard stance (amount: percent less damage taken)
 	| "Storm" -- P9: its storm (amount: charge now; StatusTick: the storm breaks loose)
@@ -207,7 +208,7 @@ export type PresentationEvent =
 	-- StatusApplied with status Freeze and turns 0: the target shrugged it off (still resting from the last freeze).
 	-- StatusTick with status Freeze: the target is frozen and loses this turn (G29).
 	-- G43: StatusApplied Interrupt (turns 1, or 0 when shrugged off like a freeze) and StatusTick Interrupt (its next
-	-- action this round fizzled: the card and energy stay).
+	-- action this round fizzled; P14: its card and energy are spent and it does nothing else).
 	-- StatusTick with status Mark: the target's mark (trap, G36) went off; the next Damage event to it is amount% bigger.
 	-- StatusTick with status Reflect (G38): the target sent amount back; a Damage event to the attacker follows (sourceId =
 	-- the reflector, no spellId). Damage with no spellId and no sourceId is a burn.

@@ -64,9 +64,12 @@ BattleRules.Energy = table.freeze({
 --     strengths (the burns already had them). Burn ticks and Glacier spells that deal no damage don't set it off.
 --   Regen (G41): heals at the end of each round, after burns, up to max health; one at a time (a new one replaces it
 --     only if it heals more in all). Paused while a player is away; a fallen participant isn't healed (or targeted).
---   Interrupt (G43): the target's next action this round fizzles (card and energy stay); only one per round. Enemies act
---     after players, so it lands first. Freezes and interrupts share one rest: after either costs it an action, it
---     can't lose another to either for FreezeResistRounds rounds, so two players can't keep an enemy from acting.
+--   Interrupt (G43): the target's next action this round fizzles; only one per round. P14: the fizzled spell spends
+--     its card and energy (BattleRules.Interrupt.SpendsAction; G43 kept them), and does nothing else. Players' interrupts
+--     land first because enemies act after players; an enemy interrupt (Static Snap) is quick enough to come before
+--     players' ordinary spells (BattleRules.Interrupt). Freezes and interrupts share one rest: after either costs it
+--     an action, it can't lose another to either for FreezeResistRounds rounds, so no one can be kept from acting.
+--     Only interrupt effects interrupt: ordinary damage never does.
 --   Revive (G44, FallenAlly spells): a fallen teammate who is still here comes back with Revive.percent of max health
 --     and a clean slate (no shield, burns or other effects), once per battle. They act again from the next round.
 --   Afflicted bonus (P3, Damage.afflictedBonus): that percent is added to the damage modifier if the target is
@@ -131,6 +134,20 @@ BattleRules.WardRestRounds = 1
 -- new battle by initiative. Quick: priority of defensive spells and interrupts. Slow: priority of spells costing
 -- SlowCost or more and of charged attacks. PlayerBonus: added to every player's score, to keep most of the old
 -- player advantage (ties still go to players).
+-- P14: interrupts (enemy interrupts are telegraphed during Planning like every enemy action).
+--   SpendsAction: a fizzled spell spends its card and energy (false: G43, both stay).
+--   PlayerShieldBlocks: when a shield soaks every point of an interrupting spell's damage to a player, the interrupt
+--     doesn't take (shown as shrugged off). Enemies' shields don't block players' interrupts.
+--   Priority: the casting priority an enemy kind gives its interrupt (EnemyKind.Priorities). With initiative, that ties
+--     players' quick spells (Quick + PlayerBonus; ties go to players) and beats their ordinary ones. In the legacy order
+--     (initiative off), an enemy action with this priority or more is moved to right after players' quick spells
+--     (shields, wards, taunts, interrupts), so the same counterplay works either way.
+BattleRules.Interrupt = table.freeze({
+	SpendsAction = true,
+	PlayerShieldBlocks = true,
+	Priority = 2,
+})
+
 BattleRules.Initiative = table.freeze({
 	Enabled = false,
 	DevAttribute = "InitiativeDev",
@@ -197,6 +214,8 @@ export type EnemyKind = {
 	Initiative: number?, -- G42: its character initiative modifier (only in battles ordered by initiative); nil: 0
 	-- G42: its own casting priority for some spells (replacing SpellSpeed.of for them), e.g. a quick strike.
 	Priorities: { [string]: number }?,
+	-- P14: rounds before it can plan that spell again (planned in round r: next in round r + n).
+	Cooldowns: { [string]: number }?,
 	-- P10c: a scripted enemy (the guided first battle): the spell it casts each round, in order ("" for none; past the
 	-- end it repeats the last). It holds only that spell, with the energy for it, whatever its deck.
 	Script: { string }?,
@@ -318,6 +337,7 @@ local COLOSSUS: EnemyKind = table.freeze({
 		enemy_frost_lance = 2,
 		enemy_cinder_bolt = 2,
 		enemy_crystal_barrier = 3,
+		enemy_static_snap = 1, -- P14
 	}),
 	ScalesWithPlayers = true,
 	Power = 10, -- it attacks only every other round, so it hits harder
@@ -332,6 +352,9 @@ local COLOSSUS: EnemyKind = table.freeze({
 		vulnerableRounds = 1,
 		vulnerablePercent = 50,
 	}),
+	-- P14: Static Snap goes before players' ordinary spells, once every three rounds at most.
+	Priorities = table.freeze({ enemy_static_snap = 2 }),
+	Cooldowns = table.freeze({ enemy_static_snap = 3 }),
 } :: EnemyKind)
 
 -- P10c: the guided first battle's enemy: a new player's first solo fight at the Battle Gate or the Sentinel Stone

@@ -32,6 +32,7 @@ export type Effect =
 	-- misses it (Evade) or is thrown onto another of the attacker's side (Deflect). One hit, then it rests
 	-- (BattleRules.WardRestRounds).
 	| { kind: "Evade", rounds: number }
+	| { kind: "Focus", rounds: number } -- P14: Focused for `rounds` (this one included): shrugs off one interrupt
 	| { kind: "Deflect", rounds: number }
 	| { kind: "Bond", percent: number, rounds: number } -- P5: `percent` of the spell damage an ally takes goes to the caster
 -- instead, this round and `rounds` more (never on the caster)
@@ -376,6 +377,16 @@ local SPELLS: { Spell } = {
 		targeting = "SingleAlly",
 		effects = { { kind = "Cleanse" }, { kind = "Heal", amount = 60 } },
 	},
+	-- P14: the answer to enemy interrupts (Static Snap). Quick, so in the round of a snap it lands first.
+	{
+		id = "verdant_steady_roots",
+		school = "Verdant",
+		displayName = "Steady Roots",
+		description = "Root an ally's focus: the next interrupt on them in this round or the next is shrugged off.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Focus", rounds = 2 } },
+	},
 	{
 		id = "ember_purifying_flame",
 		school = "Ember",
@@ -502,6 +513,17 @@ local ENEMY_SPELLS: { Spell } = {
 		targeting = "SingleEnemy",
 		effects = { { kind = "Damage", min = 60, max = 260 } },
 		looksLike = "tempest_static_strike",
+	},
+	-- P14: a telegraphed enemy interrupt (BattleRules.Interrupt): quick, small, and the target's spell fizzles.
+	{
+		id = "enemy_static_snap",
+		school = "Tempest",
+		displayName = "Static Snap",
+		description = "A quick crackle deals 30-40 damage before ordinary spells; the target's spell this round fizzles.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 30, max = 40 }, { kind = "Interrupt" } },
+		looksLike = "tempest_thunderclap",
 	},
 	{
 		id = "enemy_frost_lance",

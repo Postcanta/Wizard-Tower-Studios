@@ -1,7 +1,8 @@
 --!strict
 -- Action order (P9, G42). Owner: G. Decides the order a round's actions resolve in.
 --
--- Legacy order (live): every player acts before every enemy, in turn order. Initiative order is the long-term
+-- Legacy order (live): every player acts before every enemy, in turn order (P14: except an enemy interrupt, which goes
+-- right after players' quick spells). Initiative order is the long-term
 -- architecture, behind a development flag until it is validated (BattleRules.Initiative):
 --   score = casting priority + combatant modifier + status modifiers (+ PlayerBonus for players)
 --   - Casting priority: the enemy kind's own priority for that spell (EnemyKind.Priorities), else SpellSpeed.of:
@@ -88,11 +89,39 @@ function Initiative.actionSpeed(battle: Battle, actor: Participant, action: Serv
 	return if Initiative.enabled(battle) then Initiative.score(battle, actor, action) else nil
 end
 
+-- P14: the legacy order with its one exception: an enemy action quick enough to interrupt (casting priority
+-- BattleRules.Interrupt.Priority or more) goes right after players' quick spells and before everything else, the same
+-- place initiative order gives it. Rounds without one keep the legacy order untouched.
+local function legacyOrder(entries: { Entry }): { Entry }
+	local early: { Entry } = {}
+	for _, entry in entries do
+		local spell = if entry.actor.kind == "Enemy" then spellOf(entry.actor, entry.action) else nil
+		if spell and Initiative.castingPriority(entry.actor, spell) >= BattleRules.Interrupt.Priority then
+			table.insert(early, entry)
+		end
+	end
+	if #early == 0 then
+		return entries
+	end
+	local quick: { Entry } = {}
+	local rest: { Entry } = {}
+	for _, entry in entries do
+		if not table.find(early, entry) then
+			local spell = if entry.actor.kind == "Player" then spellOf(entry.actor, entry.action) else nil
+			table.insert(if spell and SpellSpeed.of(spell) > 0 then quick else rest, entry)
+		end
+	end
+	local result = table.clone(quick)
+	table.move(early, 1, #early, #result + 1, result)
+	table.move(rest, 1, #rest, #result + 1, result)
+	return result
+end
+
 -- This round's actions (those chosen so far) in the order they resolve.
 function Initiative.order(battle: Battle, enabled: boolean?): { Entry }
 	local entries = Battle.defaultOrder(battle)
 	if not Initiative.enabled(battle, enabled) then
-		return entries
+		return legacyOrder(entries)
 	end
 	local keyed = {}
 	for i, entry in entries do
