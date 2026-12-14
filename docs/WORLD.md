@@ -41,8 +41,10 @@ rules in `src/shared/Progression/QuestNav.luau`):
 - **Tracker**: the line under the badge now shows quests to start too (a new player sees "First Lesson: Talk to
   Professor Sorrel to start"); clicking it follows the next quest; the quest log has Track buttons and an
   "Arrow: On/Off" setting saved with progress (`Profile.claimed["setting:quest_arrow_off"]`).
-- **Art**: `art/quest-arrow/build_arrow.py` (Blender, headless) builds the arrow and a preview. Until it is uploaded
-  and placed at ReplicatedStorage/Assets/QuestArrow (AssetRegistry `QuestArrow`), a stand-in built from parts shows.
+- **Art**: `art/quest-arrow/build_arrow.py` (Blender, headless) builds the arrow and a preview. Uploaded 2026-12-13
+  (asset 96852241938632) and placed at ReplicatedStorage/Assets/QuestArrow (AssetRegistry `QuestArrow`; Studio-owned,
+  not a package): Body and Glow MeshParts, tip along -Z, pivot at the center. Without it, a stand-in built from parts
+  shows.
 
 ## Terrain and generated art (A24)
 - **Terrain** (`WorldBlueprint.Terrain`): grass everywhere, a leafy forest floor in the wood, a cobblestone path to the library, dirt paths through the wood, a stream with sandy banks and water about a stud below the ground, and hills around the edge. The builder clears all terrain and fills it in order. The old baseplate is hidden and moved down to y = -14 as a safety floor.

@@ -103,13 +103,15 @@ local ENTRIES: { Entry } = {
 	},
 
 	-- P10l: the quest navigation arrow (QuestArrow). A Model pointing along -Z, pivoted at its center; parts named
-	-- Glow* glow. Until it is uploaded and placed here, QuestArrow builds a stand-in from parts.
+	-- Glow* glow. Without it, QuestArrow builds a stand-in from parts. Approved by the user and uploaded 2026-12-13 (A40):
+	-- Body and Glow MeshParts, pivot at the center, tip along -Z, Studio-owned (not a package).
 	{
 		key = "QuestArrow",
 		kind = "Model",
 		path = "ReplicatedStorage/Assets/QuestArrow",
-		status = "Needed",
-		source = "Original, modelled by art/quest-arrow/build_arrow.py (Blender, P10l); awaiting upload approval",
+		assetId = 96852241938632,
+		status = "Final",
+		source = "Original, modelled by art/quest-arrow/build_arrow.py (Blender, P10l)",
 		note = "Golden arrowhead with a raised bevel and glowing inlay, an arcane ring with four points and a gem",
 	},
 	-- World art (A24): templates the world builder places over the plain parts (WorldBlueprint.Art). Each is a Model
