@@ -169,6 +169,7 @@ export type Config = {
 	rateLimitCount: number?, -- requests allowed per player per rateLimitWindow seconds
 	rateLimitWindow: number?,
 	initiative: boolean?, -- G42: opt this battle in to (or out of) initiative order
+	finiteDeck: boolean?, -- P15: opt this battle in to (or out of) finite decks
 	circleId: string?, -- P12: the dueling circle it is fought in (DuelCircles), sent in snapshots
 	joinable: boolean?, -- P12: players may walk in mid-battle (needs Rules.join)
 	reinforcements: { string }?, -- P12: enemy kinds that come in with each player who joins (the encounter's)
@@ -199,6 +200,8 @@ export type Battle = {
 	playbackSeconds: (events: { PresentationEvent }) -> number,
 	usedCardIds: { [string]: boolean },
 	initiative: boolean?, -- G42: this battle orders actions by initiative (nil: BattleRules.Initiative.Enabled)
+	finiteDeck: boolean?, -- P15: decks don't reshuffle (nil: BattleRules.FiniteDeck.Enabled)
+	exhaustedSince: number?, -- P15: the first round of the current run of rounds every player started out of cards
 	circleId: string?, -- P12
 	joinable: boolean, -- P12
 	reinforcements: { string }, -- P12
@@ -272,7 +275,13 @@ function Battle.new(config: Config): Battle
 		rng = config.rng or math.random,
 		planningSeconds = config.planningSeconds or BattleRules.PlanningSeconds,
 		rematchSeconds = config.rematchSeconds or Battle.DefaultRematchSeconds,
-		maxRounds = config.maxRounds or BattleRules.MaxRounds,
+		-- P15: with finite decks the round limit is only a backstop.
+		maxRounds = config.maxRounds
+			or (
+				if (if config.finiteDeck ~= nil then config.finiteDeck else BattleRules.FiniteDeck.Enabled)
+					then BattleRules.FiniteDeck.SafetyRounds
+					else BattleRules.MaxRounds
+			),
 		rateLimitCount = config.rateLimitCount or Battle.DefaultRateLimitCount,
 		rateLimitWindow = config.rateLimitWindow or Battle.DefaultRateLimitWindow,
 		playbackSeconds = config.playbackSeconds or function()
@@ -280,6 +289,7 @@ function Battle.new(config: Config): Battle
 		end,
 		usedCardIds = {},
 		initiative = config.initiative,
+		finiteDeck = config.finiteDeck,
 		circleId = config.circleId,
 		joinable = config.joinable == true and config.rules.join ~= nil,
 		reinforcements = config.reinforcements or {},
@@ -348,6 +358,19 @@ function Battle.reinforce(battle: Battle, kindId: string, displayName: string): 
 	battle.byId[id] = participant
 	table.insert(battle.order, participant)
 	return participant
+end
+
+-- P15: whether this battle uses finite decks.
+function Battle.finiteDeckOn(battle: Battle): boolean
+	if battle.finiteDeck ~= nil then
+		return battle.finiteDeck
+	end
+	return BattleRules.FiniteDeck.Enabled
+end
+
+-- P15: a player with finite decks who has nothing left to cast (no card in hand or deck, nothing charging).
+function Battle.exhausted(battle: Battle, p: Participant): boolean
+	return p.kind == "Player" and Battle.finiteDeckOn(battle) and #p.deck == 0 and #p.hand == 0 and p.charging == nil
 end
 
 function Battle.participant(battle: Battle, id: string): Participant?
@@ -698,6 +721,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			statuses = statuses,
 			handCount = #p.hand,
 			deckCount = #p.deck,
+			exhausted = if Battle.exhausted(battle, p) then true else nil, -- P15
 			discardCount = #p.discard,
 			hasActed = battle.phase == "Planning" and p.kind == "Player" and #p.actions > 0,
 			plan = if battle.phase == "Planning" and p.kind == "Player" then planned(p) else nil, -- P10p
@@ -719,6 +743,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		participants = participants,
 		outcome = battle.outcome,
 		initiative = if battle.rules.initiativeOn and battle.rules.initiativeOn(battle) then true else nil, -- G42
+		finiteDeck = if Battle.finiteDeckOn(battle) then true else nil, -- P15
 		turnOrder = if battle.phase == "Planning" then turnOrder(battle) else nil, -- G42
 		circleId = battle.circleId, -- P12
 		joinable = if Battle.canJoin(battle) == nil then true else nil, -- P12: a seal is free and joining is open
@@ -739,6 +764,29 @@ function Battle.privateHand(battle: Battle, participantId: string): PrivateHandS
 			playable = cost <= p.energy,
 		})
 	end
+	local pile: { CombatTypes.PileEntry }? = nil
+	if Battle.finiteDeckOn(battle) then -- P15
+		local bySpell: { [string]: CombatTypes.PileEntry } = {}
+		local list: { CombatTypes.PileEntry } = {}
+		local function count(cardList: { Card }, field: "deck" | "hand" | "used")
+			for _, card in cardList do
+				local entry = bySpell[card.spellId]
+				if not entry then
+					entry = { spellId = card.spellId, deck = 0, hand = 0, used = 0 }
+					bySpell[card.spellId] = entry
+					table.insert(list, entry)
+				end
+				entry[field] += 1
+			end
+		end
+		count(p.deck, "deck")
+		count(p.hand, "hand")
+		count(p.discard, "used")
+		table.sort(list, function(a, b)
+			return a.spellId < b.spellId
+		end)
+		pile = list
+	end
 	return {
 		protocolVersion = CombatTypes.ProtocolVersion,
 		seq = nextSeq(battle),
@@ -746,6 +794,7 @@ function Battle.privateHand(battle: Battle, participantId: string): PrivateHandS
 		participantId = p.id,
 		round = battle.round,
 		cards = cards,
+		pile = pile,
 	}
 end
 
@@ -842,18 +891,42 @@ local function startPlanning(battle: Battle, shownBefore: number?)
 			p.actions = battle.rules.chooseEnemyActions(battle, p)
 		end
 	end
+	-- P15: a player out of cards passes on their own. If every connected, living player is out, nobody plans: the round
+	-- plays as soon as clients have shown the last one (and counts toward ExhaustedGraceRounds).
+	local everyoneOut = false
+	if Battle.finiteDeckOn(battle) then
+		local anyone = false
+		everyoneOut = true
+		for _, p in battle.order do
+			if p.kind == "Player" and p.health > 0 and p.connected then
+				anyone = true
+				if Battle.exhausted(battle, p) then
+					table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
+				else
+					everyoneOut = false
+				end
+			end
+		end
+		everyoneOut = everyoneOut and anyone
+		battle.exhaustedSince = if everyoneOut then battle.exhaustedSince or battle.round else nil
+	end
 	-- The timer starts once clients have shown the last round and this round's start (burns, U23).
 	-- P5: a round can resolve while clients still show the one before (everyone acted at once), so that backlog counts too.
 	local backlog = math.max(0, (battle.shownUntil or 0) - battle.clock())
 	local shown = battle.clock() + backlog + (shownBefore or 0) + battle.playbackSeconds(events)
 	battle.shownUntil = shown
-	battle.deadline = shown + battle.planningSeconds
+	battle.deadline = if everyoneOut then shown else shown + battle.planningSeconds
 	phaseChanged.deadline = battle.deadline :: number
 	sendEvents(battle, events)
 	broadcastState(battle)
 end
 
-local function finish(battle: Battle, outcome: Outcome, events: { PresentationEvent })
+local function finish(
+	battle: Battle,
+	outcome: Outcome,
+	events: { PresentationEvent },
+	reason: ("OutOfSpells" | "TimeLimit")?
+)
 	battle.phase = "Finished"
 	battle.outcome = outcome
 	-- P12: nobody joins a battle that has ended; those still waiting were never in it (no reward).
@@ -866,7 +939,7 @@ local function finish(battle: Battle, outcome: Outcome, events: { PresentationEv
 		p.wantsRematch = false
 		table.clear(p.actions)
 	end
-	table.insert(events, { kind = "BattleEnded", outcome = outcome })
+	table.insert(events, { kind = "BattleEnded", outcome = outcome, reason = reason })
 	-- The rematch window opens once clients have shown the final blows (U23).
 	local backlog = math.max(0, (battle.shownUntil or 0) - battle.clock()) -- P5: see startPlanning
 	battle.shownUntil = battle.clock() + backlog + battle.playbackSeconds(events)
@@ -940,12 +1013,18 @@ local function resolve(battle: Battle)
 		markDefeats(battle, events)
 		outcome = decideOutcome(battle)
 	end
+	local reason: ("OutOfSpells" | "TimeLimit")? = nil
+	local grace = BattleRules.FiniteDeck.ExhaustedGraceRounds
+	if not outcome and battle.exhaustedSince and grace and battle.round - battle.exhaustedSince + 1 >= grace then
+		outcome, reason = "Defeat", "OutOfSpells" -- P15: every player out of cards
+	end
 	if not outcome and battle.round >= battle.maxRounds then
 		outcome = "Defeat"
+		reason = if Battle.finiteDeckOn(battle) then "TimeLimit" else nil -- P15: the backstop
 	end
 
 	if outcome then
-		finish(battle, outcome, events)
+		finish(battle, outcome, events, reason)
 	else
 		sendEvents(battle, events)
 		startPlanning(battle, battle.playbackSeconds(events))
@@ -968,6 +1047,7 @@ end
 local function restart(battle: Battle)
 	battle.outcome = nil
 	battle.round = 0
+	battle.exhaustedSince = nil -- P15
 	table.clear(battle.usedCardIds)
 	-- P9: a rematch starts with the enemies it began with: summons go, bosses start from the opening phase.
 	for i = #battle.order, 1, -1 do
@@ -1080,6 +1160,29 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 	end
 	if p.health <= 0 then
 		return "Defeated"
+	end
+	if request.kind == "Discard" then
+		-- P15: free while planning, before or after acting, but not the card chosen to cast.
+		if not Battle.finiteDeckOn(battle) then
+			return "NoDiscard"
+		end
+		local chosen = p.actions[1]
+		if chosen and chosen.kind == "Cast" and chosen.cardId == request.cardId then
+			return "NoDiscard"
+		end
+		for index, card in p.hand do
+			if card.cardId == request.cardId then
+				table.insert(p.discard, table.remove(p.hand, index) :: Card)
+				if #p.actions == 0 and Battle.exhausted(battle, p) then
+					table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
+				end
+				battle.callbacks.snapshot(Battle.snapshot(battle))
+				battle.callbacks.hand(p.id, Battle.privateHand(battle, p.id))
+				resolveIfReady(battle)
+				return nil
+			end
+		end
+		return "NotInHand"
 	end
 	if #p.actions > 0 then
 		return "AlreadyActed"

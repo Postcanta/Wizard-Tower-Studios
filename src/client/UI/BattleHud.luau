@@ -24,6 +24,8 @@ export type Handlers = {
 	onHoldCard: ((cardId: string?) -> ())?, -- P8f: a card was held down by touch (id) or let go (nil)
 	onTarget: (participantId: string) -> (),
 	onPass: () -> (),
+	onDiscard: (() -> ())?, -- P15: discard the selected card (finite decks)
+	onDeck: (() -> ())?, -- P15: open or close the deck list
 	onRematch: () -> (),
 	onLeave: () -> (),
 	onLog: (() -> ())?, -- P8c: open or close the full battle log
@@ -78,6 +80,8 @@ export type Hud = {
 	inspectHeader: TextLabel,
 	inspectBody: TextLabel,
 	pass: TextButton,
+	discard: TextButton, -- P15
+	deck: TextButton, -- P15: the deck counter
 	banner: Frame,
 	bannerText: TextLabel,
 	rematch: TextButton,
@@ -433,6 +437,26 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 			TextColor3 = color("Night"),
 			BackgroundColor3 = color("Gold"),
 		}, { corner(10) }),
+		discard = make("TextButton", {
+			Parent = root,
+			Text = "DISCARD",
+			Font = Enum.Font.GothamBold,
+			TextSize = 16,
+			TextColor3 = color("Parchment"),
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = 0.1,
+			Visible = false,
+		}, { corner(10) }),
+		deck = make("TextButton", {
+			Parent = root,
+			Text = "",
+			Font = Enum.Font.GothamBold,
+			TextScaled = true,
+			TextColor3 = color("Parchment"),
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = 0.25,
+			Visible = false,
+		}, { corner(8) }),
 		banner = make("Frame", {
 			Parent = root,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -509,6 +533,9 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	root.Name = "Root"
 	hud.topBar.Name, hud.hint.Name, hud.log.Name = "TopBar", "Hint", "Log"
 	hud.pass.Name, hud.banner.Name = "PassButton", "Banner"
+	hud.discard.Name, hud.deck.Name = "DiscardButton", "DeckCounter" -- P15
+	make("UITextSizeConstraint", { Parent = hud.deck, MinTextSize = 11, MaxTextSize = 15 })
+	make("UIPadding", { Parent = hud.deck, PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) })
 	hud.bannerText = label({
 		Parent = hud.banner,
 		Position = UDim2.fromOffset(0, 16),
@@ -689,6 +716,16 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	hud.pass.Activated:Connect(function()
 		handlers.onPass()
 	end)
+	hud.discard.Activated:Connect(function() -- P15
+		if handlers.onDiscard then
+			handlers.onDiscard()
+		end
+	end)
+	hud.deck.Activated:Connect(function()
+		if handlers.onDeck then
+			handlers.onDeck()
+		end
+	end)
 	hud.rematch.Activated:Connect(function()
 		handlers.onRematch()
 	end)
@@ -764,6 +801,8 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	place(hud.logToggle, layout.logToggle) -- P8c
 	place(hud.logPanel, layout.logPanel)
 	place(hud.pass, layout.pass)
+	place(hud.deck, layout.deck) -- P15
+	place(hud.discard, layout.discard)
 	local view = layout.battleView
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
 	-- A batch 7: the callout sits over the arena, a little above the middle (anchored at its centre).
@@ -1114,6 +1153,18 @@ function BattleHud.render(hud: Hud, view: View)
 
 	hud.pass.Active = view.passEnabled
 	hud.pass.BackgroundTransparency = if view.passEnabled then 0 else 0.5
+
+	-- P15: finite decks: the counter (red when nothing is left to draw), and Discard while a card is picked.
+	local deck = view.deck
+	hud.deck.Visible = deck ~= nil and view.banner == nil
+	if deck then
+		hud.deck.Text = if deck.warning == "Out" then "Out of spells" else deck.text
+		hud.deck.TextColor3 = color(if deck.warning == "None" then "Parchment" else "Gold")
+		hud.deck.BackgroundColor3 = if deck.warning == "Out" or deck.warning == "Empty"
+			then Color3.fromRGB(120, 30, 40)
+			else color("Night")
+	end
+	hud.discard.Visible = view.discardEnabled
 
 	-- P8c: the full log, kept scrolled to the newest line as lines arrive.
 	hud.logPanel.Visible = view.logOpen

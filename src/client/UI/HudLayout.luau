@@ -38,6 +38,9 @@ export type Layout = {
 	hand: Rect,
 	cards: { Rect },
 	pass: Rect,
+	-- P15, finite decks: the deck counter (tap: the deck list) right above Pass, and Discard above it.
+	deck: Rect,
+	discard: Rect,
 	compact: boolean, -- phone-sized screen
 	-- P8d: how much room text gets (1 = default). The player's Text Size setting asks for more; it is lowered as far
 	-- as needed (never below 1) for the side panels to fit above the hand and leave a usable hint line.
@@ -110,6 +113,9 @@ function HudLayout.compute(
 	local passW = if compact then 84 else 120
 	local passH = if compact then 52 else 64
 	local pass = rect(right - passW, bottom - passH, passW, passH)
+	local deckH = rules.MinTouchTarget
+	local deck = rect(pass.x, pass.y - gap - deckH, passW, deckH)
+	local discard = rect(pass.x, deck.y - gap - deckH, passW, deckH)
 
 	-- Hand: up to five cards, bottom left, shrinking to fit beside the Pass button.
 	local cardH = clamp(usableH * 0.3, 96, 200)
@@ -225,6 +231,8 @@ function HudLayout.compute(
 		hand = hand,
 		cards = cards,
 		pass = pass,
+		deck = deck,
+		discard = discard,
 		compact = compact,
 		textScale = scale,
 	}

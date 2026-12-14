@@ -95,6 +95,16 @@ local hub = BattleHub.new({
 		end
 		return nil
 	end,
+	-- P15: finite decks behind a development flag, in Studio only (BattleRules.FiniteDeck.DevAttribute).
+	finiteDeck = function(): boolean?
+		if
+			RunService:IsStudio()
+			and game:GetService("ServerScriptService"):GetAttribute(BattleRules.FiniteDeck.DevAttribute) == true
+		then
+			return true
+		end
+		return nil
+	end,
 	enemy = { id = "E1", displayName = BattleRules.Enemy.DisplayName },
 	enemyKind = BattleRules.Enemy.Id,
 	loadoutFor = function(player)

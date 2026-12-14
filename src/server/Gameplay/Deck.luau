@@ -35,11 +35,12 @@ function Deck.build(battle: Battle, copiesBySpell: { [string]: number }): { Card
 	return cards
 end
 
--- Draw up to handSize. An empty deck takes the shuffled discard pile.
+-- Draw up to handSize. An empty deck takes the shuffled discard pile, except a player's with finite decks (P15).
 function Deck.drawTo(battle: Battle, participant: Participant, handSize: number)
+	local finite = participant.kind == "Player" and Battle.finiteDeckOn(battle)
 	while #participant.hand < handSize do
 		if #participant.deck == 0 then
-			if #participant.discard == 0 then
+			if #participant.discard == 0 or finite then
 				return
 			end
 			participant.deck, participant.discard = participant.discard, {}

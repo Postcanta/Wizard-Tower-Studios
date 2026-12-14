@@ -42,5 +42,6 @@ require("./Reactions.spec")(TestKit) -- P10p
 require("./OpenWorld.spec")(TestKit) -- P12
 require("./Fizzle.spec")(TestKit) -- P13
 require("./StaticSnap.spec")(TestKit) -- P14
+require("./FiniteDeck.spec")(TestKit) -- P15
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

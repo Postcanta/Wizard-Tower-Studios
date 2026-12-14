@@ -29,7 +29,13 @@ export type Stats = {
 	averageRounds: number,
 	shortest: number,
 	longest: number,
-	timeouts: number, -- lost because the round limit ran out
+	timeouts: number, -- lost because the round limit ran out (P15: finite decks: the safety backstop)
+	-- P15 (finite decks): battles in which a player ran out of cards, battles lost for that, team-ups and player
+	-- spells fizzled (cards lost) per battle.
+	exhausted: number,
+	outOfSpells: number,
+	teamUps: number,
+	fizzles: number,
 	damagePerEnergy: number, -- G30: damage dealt to enemies (burns included) per energy the players spent
 	healthLeft: number, -- G30: in won battles, the party's health left as a share of its maximum
 }
@@ -294,6 +300,20 @@ local function botRequest(battle: Battle, p: Participant): any
 			saveFor = math.max(saveFor, v)
 		end
 	end
+	-- P15: with finite decks a hand of cards the bot sees no use for never cycles (nothing reshuffles it away): when
+	-- the hand is full or the deck is empty, it casts the cheapest card it can rather than pass.
+	if not best and Battle.finiteDeckOn(battle) and (#p.deck == 0 or #p.hand >= BattleRules.Player.HandSize) then
+		local cheapest = math.huge
+		for _, card in p.hand do
+			local s = SpellConfig.ById[card.spellId]
+			if s.cost <= p.energy and s.cost < cheapest and (s.targeting ~= "FallenAlly" or fallen) then
+				best, cheapest = card, s.cost
+			end
+		end
+		if best then
+			bestValue = SHIELD_FIRST
+		end
+	end
 	-- Like a player: skip a weak card this round to afford a spell that hits every enemy next round.
 	if not best or (bestValue < SHIELD_FIRST and saveFor > bestValue * 1.6) then
 		return { kind = "Pass", battleId = battle.id, round = battle.round }
@@ -321,11 +341,24 @@ local function botRequest(battle: Battle, p: Participant): any
 	return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = best.cardId, targetId = targetId }
 end
 
-type Result = { won: boolean, rounds: number, timedOut: boolean, damage: number, energy: number, healthLeft: number }
+type Result = {
+	won: boolean,
+	rounds: number,
+	timedOut: boolean,
+	damage: number,
+	energy: number,
+	healthLeft: number,
+	exhausted: boolean, -- P15
+	outOfSpells: boolean,
+	teamUps: number,
+	fizzles: number,
+}
 
 local BalanceSim = {}
 -- G42: true plays every battle in initiative order (BattleRules.Initiative); nil: the global switch.
 BalanceSim.initiative = nil :: boolean?
+-- P15: true plays every battle with finite decks (BattleRules.FiniteDeck); nil: the global switch.
+BalanceSim.finiteDeck = nil :: boolean?
 
 local function playOne(
 	decks: { Deck | false },
@@ -348,8 +381,20 @@ local function playOne(
 		})
 	end
 	local damage, energy = 0, 0
+	local teamUps, fizzles, reason = 0, 0, nil
 	local function presentation(batch: any)
 		for _, event in batch.events do
+			if event.kind == "Reaction" and event.category == "TeamUp" then
+				teamUps += 1
+			elseif
+				event.kind == "StatusTick"
+				and event.status == "Interrupt"
+				and string.sub(event.targetId, 1, 1) == "P"
+			then
+				fizzles += 1
+			elseif event.kind == "BattleEnded" then
+				reason = event.reason
+			end
 			if event.kind == "Damage" and string.sub(event.targetId, 1, 1) == "E" then
 				damage += event.amount + event.absorbed
 			elseif event.kind == "SpellCast" and string.sub(event.casterId, 1, 1) == "P" then
@@ -371,15 +416,43 @@ local function playOne(
 		end,
 		rng = rng,
 		initiative = BalanceSim.initiative, -- G42
+		finiteDeck = BalanceSim.finiteDeck, -- P15
 	})
 	Battle.start(battle)
+	local exhausted = false
 	while battle.phase == "Planning" do
+		local acted = false
 		for _, p in battle.order do
+			exhausted = exhausted or Battle.exhausted(battle, p)
 			if battle.phase == "Planning" and p.kind == "Player" and p.health > 0 and #p.actions == 0 then
+				-- P15: alone, a revive card can never be cast: throw it away so the hand can draw.
+				if Battle.finiteDeckOn(battle) and #decks == 1 then
+					for i = #p.hand, 1, -1 do
+						if SpellConfig.ById[p.hand[i].spellId].targeting == "FallenAlly" then
+							now += 1
+							local refused = Battle.submit(battle, p.id, {
+								kind = "Discard",
+								battleId = battle.id,
+								round = battle.round,
+								cardId = p.hand[i].cardId,
+							})
+							assert(refused == nil, `bot discard refused: {refused}`)
+						end
+					end
+				end
+				if #p.actions > 0 or battle.phase ~= "Planning" then
+					continue -- discarding the last card: out of cards, passed on their own
+				end
 				now += 1
-				local reason = Battle.submit(battle, p.id, botRequest(battle, p))
-				assert(reason == nil, `bot request refused: {reason}`)
+				acted = true
+				local refused = Battle.submit(battle, p.id, botRequest(battle, p))
+				assert(refused == nil, `bot request refused: {refused}`)
 			end
+		end
+		if not acted and battle.phase == "Planning" then
+			-- P15: everyone passed on their own (all out of cards): the round plays when its (short) timer ends.
+			now = math.max(now, battle.deadline or now)
+			Battle.tick(battle)
 		end
 	end
 	local won = battle.outcome == "Victory"
@@ -393,10 +466,14 @@ local function playOne(
 	return {
 		won = won,
 		rounds = battle.round,
-		timedOut = not won and #Battle.living(battle, "Players") > 0,
+		timedOut = not won and #Battle.living(battle, "Players") > 0 and reason ~= "OutOfSpells",
 		damage = damage,
 		energy = energy,
 		healthLeft = if maxHealth > 0 then health / maxHealth else 0,
+		exhausted = exhausted,
+		outOfSpells = reason == "OutOfSpells",
+		teamUps = teamUps,
+		fizzles = fizzles,
 	}
 end
 
@@ -412,8 +489,13 @@ function BalanceSim.runParty(
 	local rng = seededRng(seed)
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
 	local damage, energy, healthLeft = 0, 0, 0
+	local exhausted, outOfSpells, teamUps, fizzles = 0, 0, 0, 0
 	for _ = 1, battles do
 		local r = playOne(decks, rng, encounterId, level)
+		exhausted += if r.exhausted then 1 else 0
+		outOfSpells += if r.outOfSpells then 1 else 0
+		teamUps += r.teamUps
+		fizzles += r.fizzles
 		wins += if r.won then 1 else 0
 		timeouts += if r.timedOut then 1 else 0
 		totalRounds += r.rounds
@@ -433,6 +515,10 @@ function BalanceSim.runParty(
 		timeouts = timeouts,
 		damagePerEnergy = if energy > 0 then damage / energy else 0,
 		healthLeft = if wins > 0 then healthLeft / wins else 0,
+		exhausted = exhausted,
+		outOfSpells = outOfSpells,
+		teamUps = teamUps / battles,
+		fizzles = fizzles / battles,
 	}
 end
 
@@ -460,7 +546,11 @@ local function isCounter(spell: SpellConfig.Spell): boolean
 	return effectOf(spell, "Focus") ~= nil
 end
 
-function BalanceSim.schoolDeck(school: string, level: number, counters: boolean?): Deck
+-- P15: `capacity`: the deck size limit (default ProgressionConfig.Deck.MaxSize). Past two copies of every unlock, the
+-- room left goes to a third copy (ProgressionConfig.Deck.MaxCopies) of its own spells, newest unlock first, then of
+-- its starter cards.
+function BalanceSim.schoolDeck(school: string, level: number, counters: boolean?, capacity: number?): Deck
+	local limit = capacity or ProgressionConfig.Deck.MaxSize
 	local deck: Deck = table.clone(ProgressionConfig.StarterDecks[school :: any] :: any)
 	local size = 0
 	for _, copies in deck do
@@ -481,9 +571,30 @@ function BalanceSim.schoolDeck(school: string, level: number, counters: boolean?
 		return if a.at ~= b.at then a.at < b.at else a.id < b.id
 	end)
 	for _, entry in own do
-		if size + 2 <= ProgressionConfig.Deck.MaxSize then
+		if size + 2 <= limit then
 			deck[entry.id] = 2
 			size += 2
+		end
+	end
+	if limit > ProgressionConfig.Deck.MaxSize then
+		local more = {}
+		for i = #own, 1, -1 do
+			table.insert(more, own[i].id)
+		end
+		local starters = {}
+		for spellId in deck do
+			if not table.find(more, spellId) then
+				table.insert(starters, spellId)
+			end
+		end
+		table.sort(starters)
+		table.move(starters, 1, #starters, #more + 1, more)
+		for _, spellId in more do
+			local copies = deck[spellId] or 0
+			if copies > 0 and copies < ProgressionConfig.Deck.MaxCopies and size < limit then
+				deck[spellId] = copies + 1
+				size += 1
+			end
 		end
 	end
 	if counters then
