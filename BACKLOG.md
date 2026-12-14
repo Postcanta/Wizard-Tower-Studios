@@ -76,6 +76,7 @@ another task first), **Idea** (not agreed yet).
 | G27 | Something new at every level: option B, five new spells by level 4, robe at 6, hat at 9, title at 10 | G | Done (merged and synced; not tried live yet) |
 | G28 | Catch-up for saves already past level 6 or 9 (they get the missed robe or hat once, on load) | G | Done (merged and synced) |
 | U22 | HUD extras: tap figures to target, card shake on refusal, reduce motion | U | Done (merged and synced; not seen live) |
+| G47 | Equippable wands and decks (roadmap only): wand rows (damage, level, school bonus, rarity, look, stat bonuses, wand-only spells) and deck rows (capacity, copy limit, school capacity, level, rarity, bonuses) in `Equipment`; combat already reads the default wand and deck from there (P17b). Steps in `docs/EQUIPMENT.md` (on `g/P17-decks-wand-hud` until merged) | G | Planned (no inventory, drops or vendors yet) |
 
 ## Combat directive V2 (from `COMBAT_PLAN.md`, 2026-12-07)
 
