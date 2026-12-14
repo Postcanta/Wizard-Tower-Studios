@@ -212,7 +212,7 @@ export type PresentationEvent =
 	-- StatusTick with status Reflect (G38): the target sent amount back; a Damage event to the attacker follows (sourceId =
 	-- the reflector, no spellId). Damage with no spellId and no sourceId is a burn.
 	| { kind: "StatusApplied", targetId: ParticipantId, status: StatusKind, amount: number, turns: number? }
-	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number }
+	| { kind: "StatusTick", targetId: ParticipantId, status: StatusKind, amount: number, spellId: string? } -- P13: spellId on an Interrupt tick: the spell that fizzled
 	-- G35: a dispel broke the target's shield (points removed) and boost (percent removed); 0 = it had none.
 	| { kind: "Dispelled", targetId: ParticipantId, shield: number, charm: number }
 	-- P9: a boss entered a phase (BattleRules.BossPhase; `phase` counts from 1 after the opening).

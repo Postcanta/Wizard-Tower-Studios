@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 
 local ArenaView = require("./ArenaView")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
+local Fizzle = require("@game/ReplicatedStorage/Shared/Art/Fizzle")
+local FizzleFx = require("./FizzleFx")
 local Glyphs = require("@game/ReplicatedStorage/Shared/Art/Glyphs")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
 local VfxKit = require("./VfxKit")
@@ -80,14 +82,29 @@ local DEFAULT_MANNER = GlyphCasting.Manners.Ember
 
 -- Body poses at the cast's beats (radians and studs), before a school's `amp`. Waist and hips: yaw (+ turns to the
 -- caster's left), pitch (+ leans back); off (left) arm: out from the body, forward, elbow bend.
-type Pose = { yaw: number, pitch: number, hipYaw: number, dip: number, out: number, fwd: number, elbow: number }
-local REST: Pose = { yaw = 0, pitch = 0, hipYaw = 0, dip = 0, out = 0, fwd = 0, elbow = 0 }
+-- P13: neck: + tips the head back (only a fizzle moves it).
+type Pose = {
+	yaw: number,
+	pitch: number,
+	hipYaw: number,
+	dip: number,
+	out: number,
+	fwd: number,
+	elbow: number,
+	neck: number,
+}
+local REST: Pose = { yaw = 0, pitch = 0, hipYaw = 0, dip = 0, out = 0, fwd = 0, elbow = 0, neck = 0 }
 -- stylua: ignore
 local POSES: { [string]: Pose } = {
-	coil = { yaw = -0.24, pitch = 0.06, hipYaw = -0.1, dip = -0.1, out = 0.35, fwd = 0.15, elbow = 0.5 },
-	trace = { yaw = 0, pitch = -0.04, hipYaw = 0, dip = -0.06, out = 0.3, fwd = 0.3, elbow = 0.6 },
-	complete = { yaw = 0.02, pitch = 0.05, hipYaw = 0, dip = 0, out = 0.42, fwd = 0.25, elbow = 0.55 },
-	release = { yaw = 0.22, pitch = -0.16, hipYaw = 0.12, dip = -0.12, out = 0.5, fwd = -0.25, elbow = 0.3 },
+	coil = { yaw = -0.24, pitch = 0.06, hipYaw = -0.1, dip = -0.1, out = 0.35, fwd = 0.15, elbow = 0.5, neck = 0 },
+	trace = { yaw = 0, pitch = -0.04, hipYaw = 0, dip = -0.06, out = 0.3, fwd = 0.3, elbow = 0.6, neck = 0 },
+	complete = { yaw = 0.02, pitch = 0.05, hipYaw = 0, dip = 0, out = 0.42, fwd = 0.25, elbow = 0.55, neck = 0 },
+	release = { yaw = 0.22, pitch = -0.16, hipYaw = 0.12, dip = -0.12, out = 0.5, fwd = -0.25, elbow = 0.3, neck = 0 },
+	-- P13 (Fizzle): hesitating as the glyph sputters; flinching back from the pop, head back, the free hand up in
+	-- front of the face; then slumping, head down, before the idle stance.
+	falter = { yaw = 0.06, pitch = 0.05, hipYaw = 0, dip = -0.04, out = 0.22, fwd = 0.15, elbow = 0.45, neck = 0.06 },
+	flinch = { yaw = -0.2, pitch = 0.22, hipYaw = -0.06, dip = -0.1, out = 0.5, fwd = 1.15, elbow = 1.5, neck = 0.32 },
+	slump = { yaw = 0.04, pitch = -0.14, hipYaw = 0, dip = -0.14, out = 0.08, fwd = 0.05, elbow = 0.15, neck = -0.22 },
 }
 
 local function smooth(k: number): number
@@ -250,6 +267,7 @@ export type CastSpec = {
 	drawSeconds: number, -- when the spell goes off; 0: reduce motion (the glyph shows whole, nothing moves)
 	duration: number, -- the whole cast, release and recovery included
 	folder: Instance,
+	fizzle: boolean?, -- P13: the cast fails (Fizzle): the glyph starts, sputters and falls in; nothing is released
 }
 
 -- Casts: builds the glyph and plays the whole sequence. Returns the holder part (already in `folder`).
@@ -431,7 +449,11 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 			look.Parent = humanoid
 			lookIk = look
 		end
-		for _, name in { "Waist", "Root", "LeftShoulder", "LeftElbow" } do
+		for _, name in
+			if spec.fizzle
+				then { "Waist", "Root", "LeftShoulder", "LeftElbow", "Neck" }
+				else { "Waist", "Root", "LeftShoulder", "LeftElbow" }
+		do
 			local found = joint(character :: Model, name)
 			if found then
 				joints[name] = found
@@ -591,11 +613,15 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 		lastSet[j], lastBase[j] = set, base
 	end
 	local function applyPose(p: Pose)
-		local A = manner.amp
+		-- A fizzle's flinch reads in every school, however restrained its manner (Glacier's is 0.6).
+		local A = if spec.fizzle then math.max(manner.amp, 0.9) else manner.amp
 		offset(joints.Waist, CFrame.Angles(p.pitch * A, p.yaw * A, 0))
 		offset(joints.Root, CFrame.new(0, p.dip * A, 0) * CFrame.Angles(0, p.hipYaw * A, 0))
 		offset(joints.LeftShoulder, CFrame.Angles(-p.fwd * A, 0, -p.out * A))
 		offset(joints.LeftElbow, CFrame.Angles(p.elbow * A, 0, 0))
+		if joints.Neck then
+			offset(joints.Neck, CFrame.Angles(p.neck * A, 0, 0))
+		end
 	end
 	local animating = next(joints) ~= nil
 	local poseConnection = if animating
@@ -630,7 +656,234 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 		end
 	end
 
-	if reduce then
+	-- P13: a fizzling cast (Fizzle). The same raise and glyph, cut short: it flickers, sputters and falls in on
+	-- itself; at the pop the wand recoils, the caster flinches back with the free hand up, then lowers the wand.
+	local F = Fizzle.Phases
+	local fTraceEnd = F.anticipation + F.trace
+	local fFalterEnd = fTraceEnd + F.falter
+	local fPop = Fizzle.PopAt
+	local fFlinchEnd = fPop + F.flinch
+	local fRouteSeconds = Fizzle.TraceShare * phases.trace -- the share of the glyph's own route it gets through
+	local fizzleLook = Fizzle.look(spec.school)
+	local popped, sounded = false, false
+	local sputterAt = 0
+	-- The pop's sound, burst, smoke and text outlive the cast (SpellEffects removes its holder when the cue ends), so
+	-- they go in a group of their own in the battle's effects folder, cleaned up when they are done.
+	local fx: Model? = nil
+	local function fxGroup(): Model
+		if not fx then
+			fx = VfxKit.group(spec.folder, Fizzle.Seconds + Fizzle.TextSeconds + 1)
+		end
+		return fx :: Model
+	end
+	local holdGoal: Vector3? = nil
+	local kick: Vector3? = nil
+	local origin: { [Attachment]: Vector3 } = {}
+	for _, stroke in strokes do
+		for _, point in stroke.points do
+			origin[point] = point.Position
+		end
+	end
+	local function wobble(size: number): Vector3
+		return Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)) * size
+	end
+	local function flicker(amount: number)
+		-- The line stutters: it dims and comes back at random, and the light with it.
+		local fade = NumberSequence.new(math.clamp(rng:NextNumber(0, amount), 0, 0.95))
+		for _, b in allBeams do
+			b.Transparency = fade
+		end
+		light.Brightness = L.light * (1 - rng:NextNumber(0, amount))
+	end
+	local function fizzlePartial(share: number)
+		local left = Glyphs.length(g) * share
+		for s, stroke in g.strokes do
+			showStroke(s, math.clamp(left, 0, stroke.length))
+			left -= stroke.length
+		end
+	end
+	local function pop(tip: Vector3)
+		popped = true
+		for _, b in allBeams do
+			b.Enabled = false
+		end
+		setGrowing(nil, false)
+		head.Transparency = 1
+		trail.Enabled = false
+		if ribbon then
+			ribbon.Enabled = false
+		end
+		light.Brightness = 0
+		local enemy = spec.team == "Enemies"
+		FizzleFx.pop(fxGroup(), spec.school, tip, {
+			reduce = reduce,
+			scale = if enemy then 1.3 else 1,
+			glyph = glyphFrame.Position,
+			facing = spec.frame,
+			textAt = spec.frame.Position + Vector3.new(0, Fizzle.TextHeight + (if enemy then 1.5 else 0), 0),
+		})
+	end
+	local function fizzlePose(t: number): Pose
+		if t < F.anticipation then
+			return mix(REST, POSES.coil, t / F.anticipation)
+		elseif t < fTraceEnd then
+			return mix(POSES.coil, POSES.trace, (t - F.anticipation) / (F.trace * 0.5))
+		elseif t < fPop then
+			return mix(POSES.trace, POSES.falter, (t - fTraceEnd) / F.falter)
+		elseif t < fFlinchEnd then
+			return mix(POSES.falter, POSES.flinch, (t - fPop) / (F.flinch * 0.6))
+		end
+		local k = (t - fFlinchEnd) / F.recovery
+		if k < 0.45 then
+			return mix(POSES.flinch, POSES.slump, k / 0.45)
+		end
+		return mix(POSES.slump, REST, (k - 0.45) / 0.55)
+	end
+	local function fizzleStep(t: number)
+		if reduce then
+			if not popped then
+				local fade = NumberSequence.new(math.clamp(0.3 + 0.4 * t / Fizzle.ReducedPopAt, 0, 0.9))
+				for _, b in allBeams do
+					b.Transparency = fade
+				end
+				if t >= Fizzle.ReducedPopAt then
+					pop(glyphFrame.Position)
+				end
+			end
+			if t >= spec.duration then
+				finish()
+			end
+			return
+		end
+		if not sounded and t >= fPop - Fizzle.SoundLead then
+			sounded = true
+			FizzleFx.sound(fxGroup(), spec.school, glyphFrame.Position)
+		end
+		local goal: Vector3
+		if t < F.anticipation then
+			local k = t / F.anticipation
+			local from = rest or (glyphFrame * local3(first))
+			goal = if k < 0.6
+				then from:Lerp(raise, smooth(k / 0.6))
+				else raise:Lerp(glyphFrame * local3(first), smooth((k - 0.6) / 0.4))
+			light.Brightness = L.light * 0.8 * k
+			head.Transparency = 1 - 0.8 * k
+			trail.Enabled = true
+		elseif t < fTraceEnd then
+			-- The glyph starts as usual (a little hurried); from FlickerFrom on the line flickers and the tip wavers.
+			local k = (t - F.anticipation) / F.trace
+			local tip = Glyphs.tipAt(g, route, k * fRouteSeconds)
+			local depth = if tip.lifting then 0.35 * math.sin(math.pi * tip.lift) else 0
+			goal = glyphFrame * local3(tip.point, depth)
+			local behind = Glyphs.tipAt(g, route, math.max(previous - F.anticipation, 0) / F.trace * fRouteSeconds)
+			for s = 1, #strokes do
+				local distance = if s < behind.stroke
+					then g.strokes[s].length
+					elseif s == behind.stroke then behind.drawn
+					else 0
+				if drawnUpTo[s] ~= distance then
+					showStroke(s, distance)
+				end
+			end
+			setGrowing(lastPoint(behind.stroke, behind.drawn), not tip.lifting)
+			head.Transparency = 0
+			light.Brightness = L.light
+			if ribbon then
+				ribbon.Enabled = not tip.lifting
+			end
+			if k > Fizzle.FlickerFrom then
+				local unstable = (k - Fizzle.FlickerFrom) / (1 - Fizzle.FlickerFrom)
+				flicker(0.5 * unstable)
+				goal += wobble(0.04 * unstable)
+			end
+			holdGoal = goal
+		elseif t < fPop then
+			-- It sputters: the wand jitters and spits sparks, drawn a little back toward the body (the hesitation);
+			-- then every point of the glyph falls in to its middle, brightening as it goes.
+			setGrowing(nil, false)
+			if ribbon then
+				ribbon.Enabled = false
+			end
+			local base = holdGoal or glyphFrame.Position
+			local back = if shoulder
+				then (shoulder - base) * 0.12 * smooth((t - fTraceEnd) / F.falter)
+				else Vector3.zero
+			goal = base + back + wobble(0.07)
+			if t - sputterAt > 0.07 then
+				sputterAt = t
+				VfxKit.burst(holder, CFrame.new(if wandTip then wandTip.WorldPosition else goal), color, {
+					count = if small then 1 else 2,
+					speed = NumberRange.new(1, 3),
+					size = 0.14,
+					life = 0.3,
+					accel = Vector3.new(0, -fizzleLook.fall, 0),
+					fade = Color3.fromHex(fizzleLook.smoke),
+				})
+			end
+			if t < fFalterEnd then
+				flicker(0.85)
+			else
+				local k = smooth((t - fFalterEnd) / F.collapse)
+				for point, p in origin do
+					point.Position = p * (1 - k)
+				end
+				local fade = NumberSequence.new(0.1 * (1 - k))
+				for _, b in allBeams do
+					b.Transparency = fade
+					b.Brightness = L.brightness * (1 + 1.2 * k)
+				end
+				light.Brightness = L.light * (1 + k)
+			end
+		else
+			local from = holdGoal or glyphFrame.Position
+			if not popped then
+				local tip = if wandTip then wandTip.WorldPosition else from
+				pop(tip)
+				kick = tip - spec.frame.LookVector * 0.9 + Vector3.new(0, 0.6, 0) -- the wand jumps back and up
+			end
+			local recoil = kick or from
+			if t < fFlinchEnd then
+				goal = from:Lerp(recoil, 1 - (1 - (t - fPop) / F.flinch) ^ 3)
+			else
+				-- The wand drops in disappointment, below the shoulder, as the arm lets go.
+				local lowered = if shoulder
+					then shoulder + spec.frame.LookVector * 0.45 * R - Vector3.new(0, 0.55 * R, 0)
+					else recoil - Vector3.new(0, 1, 0)
+				goal = recoil:Lerp(lowered, smooth((t - fFlinchEnd) / F.recovery))
+			end
+			if t >= Fizzle.Seconds then
+				finish()
+				return
+			end
+		end
+		local weight = if t < F.anticipation
+			then smooth(t / (F.anticipation * 0.6))
+			elseif t < fFlinchEnd then 1
+			else 1 - smooth((t - fFlinchEnd) / F.recovery)
+		if armIk then
+			target.WorldCFrame = if arm then GlyphCasting.aim(arm, goal, spec.frame.LookVector) else CFrame.new(goal)
+			armIk.Weight = weight
+		end
+		if lookIk then
+			-- The head watches the glyph until the pop, then is free to flinch back (the Neck pose).
+			lookIk.Weight = if t < fPop then 0.65 * weight else 0.65 * (1 - smooth((t - fPop) / 0.08))
+		end
+		if not popped then
+			local at = if wandTip then wandTip.WorldPosition else goal
+			head.CFrame = CFrame.new(at)
+			tipAttachment.WorldPosition = at
+		end
+		if animating then
+			pose = fizzlePose(t)
+		end
+		previous = t
+	end
+
+	if reduce and spec.fizzle then
+		-- Reduce motion: the half-drawn glyph at once; it dims, then puffs out (fizzleStep).
+		fizzlePartial(Fizzle.TraceShare)
+		head.Transparency = 1
+	elseif reduce then
 		-- Reduce motion: the whole glyph at once, a soft glow, then it fades.
 		for s, stroke in g.strokes do
 			showStroke(s, stroke.length)
@@ -642,6 +895,10 @@ function GlyphCasting.cast(spec: CastSpec): BasePart
 		local t = (os.clock() - start) * GlyphCasting.TimeScale
 		if not holder.Parent then
 			finish()
+			return
+		end
+		if spec.fizzle then
+			fizzleStep(t)
 			return
 		end
 		if reduce then
@@ -808,6 +1065,7 @@ function GlyphCasting.draw(view: ArenaView.ArenaView, cue: Cue, folder: Folder):
 		drawSeconds = cue.drawSeconds or 0,
 		duration = cue.duration,
 		folder = folder,
+		fizzle = cue.fizzle,
 	})
 end
 

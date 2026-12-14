@@ -4,6 +4,7 @@
 -- Cues only show what the server already decided. They never change the battle.
 
 local CombatTypes = require("../CombatTypes")
+local Fizzle = require("./Fizzle")
 local Glyphs = require("./Glyphs")
 local SpellConfig = require("../Spells/SpellConfig")
 local SchoolConfig = require("../Spells/SchoolConfig")
@@ -20,6 +21,7 @@ export type EffectKind =
 	| "Strike"
 	| "Shield"
 	| "Impact"
+	| "Fizzle" -- P13: a broken charge's fizzle pop on its caster (FizzleFx), no glyph
 	| "Burn"
 	| "Defeated"
 	| "Pass"
@@ -53,6 +55,7 @@ export type Cue = {
 	power: number?, -- with `look`: the spell's energy cost, so bigger spells get bigger spectacle
 	phase: number?, -- A batch 7: BossSurge cues: the phase the boss entered (its school: TelegraphArt.phaseSchool)
 	event: number?, -- P8e: the index of the event the cue shows (the battle camera films each event's beats)
+	fizzle: boolean?, -- P13: Rune cues: the cast fails (Fizzle): the glyph falls apart and nothing manifests
 }
 
 export type Visual = {
@@ -744,8 +747,48 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterHeal
+		elseif
+			event.kind == "StatusTick"
+			and event.status == "Interrupt"
+			and event.spellId
+			and SpellConfig.ById[event.spellId]
+		then
+			-- P13: the stunned caster starts their spell and it fizzles (Fizzle): the glyph begins, sputters and falls
+			-- apart in its school's matter, with nothing after it. Shorter than a cast. The stun flares as it pops.
+			local spell = SpellConfig.ById[event.spellId]
+			if t > 0 then
+				t += T.BeforeCast
+			end
+			local seconds = if reduceMotion then Fizzle.ReducedSeconds else Fizzle.Seconds
+			local pop = if reduceMotion then Fizzle.ReducedPopAt else Fizzle.PopAt
+			add({
+				at = t,
+				effect = "Rune",
+				fromId = event.targetId,
+				toId = event.targetId,
+				color = spell.school,
+				scale = 1,
+				duration = seconds,
+				tier = Glyphs.tierOf(event.spellId),
+				rune = spell.school,
+				drawSeconds = if reduceMotion then 0 else Fizzle.PopAt,
+				fizzle = true,
+			})
+			add({
+				at = t + pop,
+				effect = "Status",
+				toId = event.targetId,
+				color = "Tempest",
+				scale = 1,
+				duration = T.FrozenSeconds,
+				status = "Interrupt",
+				pulse = true,
+				aura = true,
+			})
+			landed = t + pop
+			t += seconds
 		elseif event.kind == "StatusTick" and event.status == "Interrupt" then
-			-- G43: the stunned enemy's spell fizzles in a puff of violet smoke.
+			-- G43: the stunned enemy's spell fizzles in a puff of violet smoke (a server that doesn't name the spell).
 			add({
 				at = t,
 				effect = "Status",
@@ -998,8 +1041,21 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterStatus
-		elseif event.kind == "ChargeStarted" or event.kind == "ChargeBroken" then
-			-- P9: power gathers on the enemy (its school's charge look); a broken charge fizzles out like an interrupt.
+		elseif event.kind == "ChargeBroken" then
+			-- P9: a broken charge fizzles out. P13: in its school's matter, with the FIZZLE! (FizzleFx), no glyph.
+			local spell = SpellConfig.ById[event.spellId]
+			add({
+				at = t,
+				effect = "Fizzle",
+				toId = event.casterId,
+				color = if spell then spell.school else "Tempest",
+				scale = 1.2,
+				duration = Fizzle.BrokenSeconds,
+			})
+			landed = t
+			t += T.AfterStatus
+		elseif event.kind == "ChargeStarted" then
+			-- P9: power gathers on the enemy (its school's charge look).
 			local spell = SpellConfig.ById[event.spellId]
 			add({
 				at = t,
@@ -1008,7 +1064,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				color = if spell then spell.school else "Tempest",
 				scale = 1.2,
 				duration = T.StatusSeconds,
-				status = if event.kind == "ChargeStarted" then "Energy" else "Interrupt",
+				status = "Energy",
 			})
 			landed = t
 			t += T.AfterStatus

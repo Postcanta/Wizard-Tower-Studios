@@ -12,6 +12,12 @@ Until then it is skipped, so a missing sound never breaks a battle. IDs are neve
 | `SfxCastTempest` | A Tempest spell is cast (Static Strike, Thunder Drake, Ball Lightning) | Electric crackle | 0.6 |
 | `SfxImpact` | A spell hits (pitch varies a little each time) | Short thud | 0.7 |
 | `SfxShieldBreak` | A hit is fully absorbed by a shield | Crystal shatter | 0.7 |
+| `SfxFizzle` | A spell fizzles (P13), as its rune collapses into the wand | Short magical sputter and pop | 0.6 |
+| `SfxFizzleEmber` | Layered on an Ember fizzle | A flame hissing out | 0.4 |
+| `SfxFizzleGlacier` | Layered on a Glacier fizzle | Ice cracking | 0.4 |
+| `SfxFizzleTempest` | Layered on a Tempest fizzle | Electric short circuit | 0.4 |
+| `SfxFizzleVerdant` | Layered on a Verdant fizzle | Dry leaves crumbling | 0.4 |
+| `SfxFizzleZephyr` | Layered on a Zephyr fizzle | A gust dying away | 0.4 |
 | `ArenaAmbience` | Loops quietly for the whole battle | Low wind, distant chimes | 0.25 |
 
 Casts and hits play at the spot in the arena where they happen; the ambience is not positional.

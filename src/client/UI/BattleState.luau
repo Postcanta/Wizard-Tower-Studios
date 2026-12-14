@@ -546,6 +546,9 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 	elseif e.kind == "StatusTick" and e.status == "Freeze" then
 		return `{nameOf(state, e.targetId)} is frozen and loses the turn`
 	elseif e.kind == "StatusTick" and e.status == "Interrupt" then
+		if (e :: any).spellId then -- P13: the server names the spell that fizzled
+			return `{possessive(nameOf(state, e.targetId))} {spellName((e :: any).spellId)} fizzles!`
+		end
 		return `{possessive(nameOf(state, e.targetId))} spell fizzles` -- G43
 	elseif e.kind == "StatusTick" and e.status == "Reflect" then
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`

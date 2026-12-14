@@ -13,6 +13,7 @@ local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry"
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local EffectPlan = require("@game/ReplicatedStorage/Shared/Art/EffectPlan")
 local Palette = require("@game/ReplicatedStorage/Shared/Art/Palette")
+local FizzleFx = require("./FizzleFx")
 local GlyphCasting = require("./GlyphCasting")
 local SpellLooks = require("./SpellLooks")
 local StatusFx = require("./StatusFx")
@@ -143,6 +144,15 @@ local function playCue(view: ArenaView.ArenaView, cue: Cue, reduce: boolean)
 				return
 			end
 		end
+	end
+
+	if cue.effect == "Fizzle" then
+		-- P13: a broken charge fizzles out on its enemy (FizzleFx), no glyph.
+		local holder = FizzleFx.broken(view, cue, folder, reduce)
+		if holder then
+			track(holder, cue.duration + 1.5)
+		end
+		return
 	end
 
 	if cue.effect == "Rune" then

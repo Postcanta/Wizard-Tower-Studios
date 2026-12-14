@@ -450,7 +450,10 @@ function CombatRules.new(): Battle.Rules
 		-- G43: interrupted this round: this one action fizzles (the card and energy stay); later ones go ahead.
 		if caster.interruptRound == battle.round and caster.interruptShown ~= battle.round then
 			caster.interruptShown = battle.round
-			return { { kind = "StatusTick", targetId = caster.id, status = "Interrupt", amount = 0 } }
+			-- P13: names the spell that fizzled, so every screen plays its school's fizzle.
+			return {
+				{ kind = "StatusTick", targetId = caster.id, status = "Interrupt", amount = 0, spellId = spell.id },
+			}
 		end
 
 		-- P9: a charged spell is paid now and only winds up; it lands when released (resolveRelease), `charge` rounds on.
