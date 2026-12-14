@@ -508,7 +508,7 @@ EffectPlan.StatusColors = table.freeze({
 	Interrupt = "Tempest", -- G43
 	Bond = "Verdant", -- P5
 	Vitality = "Verdant", -- P5
-	Focused = "Verdant", -- P14 (its look is borrowed from Vitality's until it has its own)
+	Focused = "Verdant", -- P14 (P16: its own aura, StatusFx shapes.Focused)
 	Momentum = "Zephyr", -- P6
 	Evade = "Zephyr", -- P6
 	Deflect = "Zephyr", -- P6
@@ -864,8 +864,12 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterBurnFlare
-		elseif event.kind == "StatusTick" and (event.status == "Bond" or event.status == "Vitality") then
+		elseif
+			event.kind == "StatusTick"
+			and (event.status == "Bond" or event.status == "Vitality" or event.status == "Focused")
+		then
 			-- P5: a Life Bond shares a hit (the partner's Damage event follows), or Vitality is spent as the spell goes.
+			-- P16: Focused shrugs off an interrupt (its roots flare).
 			add({
 				at = t,
 				effect = "Status",
@@ -933,7 +937,7 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 				duration = if resisted then T.ResistedSeconds else T.StatusSeconds,
 				status = event.status,
 				resisted = resisted,
-				aura = event.status ~= "Focused", -- P14: no aura of its own yet (the row chip shows it)
+				aura = true,
 				look = own,
 				power = ownPower,
 			})

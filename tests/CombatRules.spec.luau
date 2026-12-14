@@ -1007,12 +1007,12 @@ return function(T)
 		p1.health, p2.health = 100, 100
 		cast(p1, "verdant_sanctuary", "P1")
 		T.equal(p1.vitality, BattleRules.Vitality.Max, "capped")
-		-- An empowered hit spends them all: +20% each.
+		-- An empowered hit spends them all: +40% each (P16: Nature's Touch, was +20%).
 		local events = cast(p1, "verdant_natures_touch", "E1")
 		local spent = find(events, "StatusTick", "P1")
 		T.truthy(spent and spent.status == "Vitality" and spent.amount == 3, "all spent")
 		local hit = find(events, "Damage", "E1").amount
-		T.truthy(hit >= 256 and hit <= 288, `empowered hit {hit}`) -- 160-180, +60%
+		T.truthy(hit >= 352 and hit <= 396, `empowered hit {hit}`) -- 160-180, +120%
 		T.equal(p1.vitality, 0)
 		-- Another school's heal gives none.
 		p2.health = 100

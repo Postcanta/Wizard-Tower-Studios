@@ -1216,6 +1216,46 @@ local function chevronStep(a: Aura, t: number, forward: boolean, speed: number)
 	end
 end
 
+-- Focused (P16, Steady Roots): rooted. A quiet ring on the dais with three roots pressed into it, still and steady
+-- (no spin: it is the one aura that holds its ground); shrugging off an interrupt makes the ring flare and sheds leaves.
+shapes.Focused = {
+	cost = 4,
+	build = function(a)
+		a.data.ring = ring(a, 0.9 * a.radius, a.skin.glow, 0.5)
+		a.data.roots = {}
+		for i = 1, 3 do
+			a.data.roots[i] = block(a, a.skin.color, Vector3.new(0.12, 0.08, 0.7) * a.u, 0.2, nil, a.skin.material)
+		end
+	end,
+	step = function(a, t)
+		a.center = a.ground + UP * 0.3
+		local r: Piece = a.data.ring
+		r.part.CFrame = CFrame.new(a.ground + UP * 0.1)
+		r.fade = 0.15 * (0.5 + 0.5 * math.sin(t * 1.3 + a.phase))
+		r.scale = 1 + 0.2 * a.boost
+		for i, root: Piece in a.data.roots do
+			local angle = a.phase + i * 2.094
+			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local dir = (out - UP * 0.25).Unit
+			local start = a.ground + UP * 0.2 + out * 0.45 * a.radius
+			local center = start + dir * root.size.Z * 0.5
+			root.part.CFrame = CFrame.lookAt(center, center + dir)
+		end
+	end,
+	pulse = function(a)
+		a.boost = 1
+		puff(a.model, a.ground + UP * 0.4, a.skin.glow, 10, {
+			rate = 0,
+			size = 0.25 * a.u,
+			speed = NumberRange.new(1.2 * a.u, 2.4 * a.u),
+			life = 0.9,
+			spread = 60,
+			accel = UP * 1.2 * a.u,
+			drag = 1.5,
+		})
+	end,
+}
+
 shapes.Hasted = {
 	cost = 4,
 	build = function(a)

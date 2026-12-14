@@ -7,6 +7,7 @@
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local ReactionConfig = require("@game/ReplicatedStorage/Shared/Spells/ReactionConfig")
 local TelegraphArt = require("@game/ReplicatedStorage/Shared/Art/TelegraphArt")
+local StatusIcons = require("@game/ReplicatedStorage/Shared/Art/StatusIcons")
 
 export type Chip = {
 	key: string, -- stable id (tests, and the HUD reuses chip objects by position)
@@ -261,13 +262,13 @@ function StatusChips.forRow(row: Row): { Chip }
 		)
 	end
 	if (row.focusedTurns or 0) > 0 then
-		-- P14: Steady Roots. Borrows the Bond leaf icon until the icon sheet has room (StatusIcons).
+		-- P14: Steady Roots. P16: its own icon on the second sheet once that is uploaded; the Bond leaf until then.
 		add(
 			"Focused",
 			`Focused {row.focusedTurns}`,
 			"Verdant",
 			`Focused: the next interrupt on it is shrugged off, for {turns(row.focusedTurns)}.`,
-			{ icon = "Bond" }
+			{ icon = if StatusIcons.get("Focused") then "Focused" else "Bond" }
 		)
 	end
 	-- G42 (A batch 6): turn order, worded apart from damage boosts.

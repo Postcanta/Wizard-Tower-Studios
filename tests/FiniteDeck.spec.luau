@@ -79,7 +79,7 @@ local function passRound(h: Harness)
 	quietEnemy(h)
 	for _, p in h.battle.order do
 		if p.kind == "Player" and p.health > 0 and p.connected and #p.actions == 0 then
-			assert(submit(h, p.id, { kind = "Pass" }) == nil)
+			assert(submit(h, p.id, { kind = "Pass" }) == nil, "refused")
 		end
 	end
 	if h.battle.phase == "Planning" and h.battle.deadline then
@@ -230,7 +230,7 @@ return function(T)
 		table.clear(p1.deck)
 		-- Discarding the last card makes them out: they pass, and the round plays at once.
 		while #p1.hand > 1 do
-			assert(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }) == nil)
+			assert(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }) == nil, "refused")
 		end
 		T.equal(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }), nil)
 		T.equal(h.battle.phase, "Planning", "this round resolved; the next started")
@@ -267,7 +267,7 @@ return function(T)
 		T.equal(h.battle.outcome, "Defeat")
 		T.equal(ended(h).reason, "TimeLimit")
 		-- Rematch: the configured deck again, nothing used.
-		assert(submit(h, "P1", { kind = "Rematch", round = nil }) == nil)
+		assert(submit(h, "P1", { kind = "Rematch", round = nil }) == nil, "refused")
 		T.equal(h.battle.phase, "Planning")
 		T.equal(h.battle.round, 1)
 		T.equal(#p1.discard, 0)
@@ -278,7 +278,7 @@ return function(T)
 	T.test("P15: a reconnect keeps the deck as it was; initiative battles run out the same way", function()
 		local h = start(2, true)
 		local p1 = get(h, "P1")
-		assert(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }) == nil)
+		assert(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }) == nil, "refused")
 		local deck, hand, used = #p1.deck, #p1.hand, #p1.discard
 		Battle.setConnected(h.battle, "P1", false)
 		Battle.setConnected(h.battle, "P1", true)
@@ -298,7 +298,7 @@ return function(T)
 	T.test("P15: a joiner gets their own full deck; the others keep theirs", function()
 		local h = start(1, true, true)
 		local p1 = get(h, "P1")
-		assert(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }) == nil)
+		assert(submit(h, "P1", { kind = "Discard", cardId = p1.hand[1].cardId }) == nil, "refused")
 		passRound(h)
 		local before = #p1.deck
 		local slot = Battle.queueJoin(h.battle, { id = "J", userId = 2, displayName = "Joiner" })

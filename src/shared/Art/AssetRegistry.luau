@@ -387,6 +387,15 @@ local ENTRIES: { Entry } = {
 		source = "Original, drawn in code by art/vfx/status-icons/build_icons.py (sources in icon_spec.py and svg/)",
 		note = "The 20 status icons, 4 enemy intents and Charging on one 1000 x 1000 sheet, 5 x 5 cells of 200 px (StatusIcons)",
 	},
+	-- P16: the second status sheet (the first is full). Drawn; waiting for the user's approval to upload. Until it has
+	-- an id, the Focused chip keeps borrowing the Bond icon.
+	{
+		key = "StatusIconSheet2",
+		kind = "Image",
+		status = "Needed",
+		source = "Original, drawn in code by art/vfx/status-icons/build_icons.py (icon_spec.py ORDER2)",
+		note = "Focused (and later status icons) on a 1000 x 1000 sheet laid out like the first (StatusIcons.Slots2)",
+	},
 	-- P8g: the user's card icons, uploaded at their request 2026-12-10.
 	{
 		key = "CardIconSheet",

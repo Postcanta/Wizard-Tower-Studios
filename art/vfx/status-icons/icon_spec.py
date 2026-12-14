@@ -27,6 +27,11 @@ ORDER = [
     "IntentAttack", "IntentWard", "IntentHeal", "IntentHex", "Charging",
 ]
 
+# The second sheet (StatusIcons2.png, same 5 x 5 layout), from P16. Same rule: never reorder.
+ORDER2 = [
+    "Focused",
+]
+
 COLORS = {
     "Shield": "#6FA8FF",
     "Burn": "#FF9447",
@@ -53,6 +58,7 @@ COLORS = {
     "IntentHeal": "#7BE38F",
     "IntentHex": "#C77DFF",
     "Charging": "#FFB547",
+    "Focused": "#9BE07A",
 }
 
 W = 7  # outline width (units): a touch bolder than the reference so it holds up at 17 px
@@ -311,6 +317,19 @@ def glyph_Vitality():
     ]
 
 
+def glyph_Focused():
+    # Focused (P16, Steady Roots): two leaves cupped around a point of focus, on a stem rooted firmly in the ground.
+    return [
+        shape("M100 104 C82 102 66 88 64 64 C86 64 99 80 100 104 Z", w=6.5, fill=0.24),
+        shape("M100 104 C118 102 134 88 136 64 C114 64 101 80 100 104 Z", w=6.5, fill=0.24),
+        solid(circle(100, 70, 8)),
+        line("M100 104 L100 130"),
+        line("M100 130 C94 136 84 140 70 146"),
+        line("M100 130 C106 136 116 140 130 146"),
+        line("M100 130 L100 150"),
+    ]
+
+
 def glyph_Momentum():
     # Momentum (Zephyr charges): a three-armed whirl of wind round a calm eye.
     layers = []
@@ -377,4 +396,4 @@ def glyph_Charging():
     return layers
 
 
-GLYPHS = {name: globals()["glyph_" + name] for name in ORDER}
+GLYPHS = {name: globals()["glyph_" + name] for name in ORDER + ORDER2}

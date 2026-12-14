@@ -59,6 +59,12 @@ StatusIcons.CardSlots = table.freeze({
 	TargetAny = 9, -- no spell targets anyone yet
 } :: { [string]: number })
 
+-- P16: the second status sheet (AssetRegistry "StatusIconSheet2", icon_spec.py ORDER2), same layout as the first.
+StatusIcons.Sheet2 = "StatusIconSheet2"
+StatusIcons.Slots2 = table.freeze({
+	Focused = 0,
+} :: { [string]: number })
+
 export type Icon = {
 	image: string, -- content id of the sheet
 	x: number, -- ImageRectOffset, px
@@ -88,6 +94,13 @@ end
 -- (words only).
 function StatusIcons.get(kind: string): Icon?
 	local sheet, x, y = StatusIcons.Sheet, StatusIcons.cell(kind)
+	local second = StatusIcons.Slots2[kind]
+	if not x and second then
+		sheet, x, y =
+			StatusIcons.Sheet2,
+			(second % StatusIcons.Columns) * StatusIcons.Cell,
+			(second // StatusIcons.Columns) * StatusIcons.Cell
+	end
 	if not x then
 		sheet, x, y = StatusIcons.CardSheet, StatusIcons.cardCell(kind)
 	end

@@ -36,6 +36,11 @@ export type Stats = {
 	outOfSpells: number,
 	teamUps: number,
 	fizzles: number,
+	-- P16: casts of each player spell (all battles), energy players spent on spells that deal damage and on the rest,
+	-- and the longest battle's rounds are `longest` above.
+	casts: { [string]: number },
+	attackEnergy: number,
+	supportEnergy: number,
 	damagePerEnergy: number, -- G30: damage dealt to enemies (burns included) per energy the players spent
 	healthLeft: number, -- G30: in won battles, the party's health left as a share of its maximum
 }
@@ -51,6 +56,9 @@ end
 
 local SHIELD_FIRST = 1e6 -- a shield or heal's value when someone is hurt starts here, above any damage
 local ENEMY_TURN = 100 -- G30: what an enemy's lost turn (freeze) or a weakened hit is worth, in damage
+
+-- P16: switches the bots read (BalanceSim.p16): ignoreSnaps: they don't read telegraphed interrupts.
+local P16 = { ignoreSnaps = false }
 
 local function effectOf(spell: SpellConfig.Spell, kind: string): any
 	for _, effect in spell.effects do
@@ -113,6 +121,7 @@ local function botRequest(battle: Battle, p: Participant): any
 	-- player reading the HUD.
 	local incoming: { [Participant]: number } = {}
 	local snapped: Participant? = nil -- P14: an ally an enemy interrupt is aimed at this round
+	local readSnaps = not P16.ignoreSnaps -- P16
 	for _, foe in foes do
 		for _, action in foe.actions do
 			if action.kind == "Cast" then
@@ -123,7 +132,7 @@ local function botRequest(battle: Battle, p: Participant): any
 						if aimed then
 							incoming[aimed] = (incoming[aimed] or 0) + EnemyAI.averageDamage(s)
 							local focused = aimed.focusedRound and aimed.focusedRound >= battle.round
-							if effectOf(s, "Interrupt") and not focused then
+							if readSnaps and effectOf(s, "Interrupt") and not focused then
 								snapped = aimed
 							end
 						end
@@ -352,6 +361,9 @@ type Result = {
 	outOfSpells: boolean,
 	teamUps: number,
 	fizzles: number,
+	casts: { [string]: number }, -- P16
+	attackEnergy: number,
+	supportEnergy: number,
 }
 
 local BalanceSim = {}
@@ -359,6 +371,10 @@ local BalanceSim = {}
 BalanceSim.initiative = nil :: boolean?
 -- P15: true plays every battle with finite decks (BattleRules.FiniteDeck); nil: the global switch.
 BalanceSim.finiteDeck = nil :: boolean?
+-- P16: bot switches (ignoreSnaps: they cast into telegraphed interrupts, like new players, to measure fizzles).
+BalanceSim.p16 = P16
+-- P16: players after the first walk in at the start of this round (P12 joining, with the encounter's reinforcements).
+BalanceSim.joinAt = nil :: number?
 
 local function playOne(
 	decks: { Deck | false },
@@ -382,6 +398,7 @@ local function playOne(
 	end
 	local damage, energy = 0, 0
 	local teamUps, fizzles, reason = 0, 0, nil
+	local casts, attackEnergy, supportEnergy = {}, 0, 0
 	local function presentation(batch: any)
 		for _, event in batch.events do
 			if event.kind == "Reaction" and event.category == "TeamUp" then
@@ -398,17 +415,33 @@ local function playOne(
 			if event.kind == "Damage" and string.sub(event.targetId, 1, 1) == "E" then
 				damage += event.amount + event.absorbed
 			elseif event.kind == "SpellCast" and string.sub(event.casterId, 1, 1) == "P" then
-				energy += SpellConfig.ById[event.spellId].cost
+				local spell = SpellConfig.ById[event.spellId]
+				energy += spell.cost
+				casts[spell.id] = (casts[spell.id] or 0) + 1 -- P16
+				if effectOf(spell, "Damage") then
+					attackEnergy += spell.cost
+				else
+					supportEnergy += spell.cost
+				end
 			end
 		end
 	end
 	local noop = function() end
+	-- P16: with joinAt, only the first player starts; the others walk in.
+	local joiners = {}
+	if BalanceSim.joinAt and #players > 1 then
+		joiners = { table.unpack(players, 2) }
+		players = { players[1] }
+	end
+	local encounter = encounterId and BattleRules.Encounters[encounterId]
 	local battle = Battle.new({
 		battleId = "sim",
 		players = players,
 		enemies = if encounterId
-			then BattleHub.encounterEnemies(encounterId, #decks) :: any
+			then BattleHub.encounterEnemies(encounterId, #players) :: any
 			else { { id = "E1", displayName = "Hollow Sentinel" } },
+		joinable = #joiners > 0,
+		reinforcements = if encounter then (encounter :: any).EnemiesPerExtraPlayer else nil,
 		rules = CombatRules.new(),
 		callbacks = { snapshot = noop, hand = noop, presentation = presentation } :: any,
 		clock = function()
@@ -421,6 +454,13 @@ local function playOne(
 	Battle.start(battle)
 	local exhausted = false
 	while battle.phase == "Planning" do
+		if #joiners > 0 and battle.round >= (BalanceSim.joinAt :: number) - 1 then
+			for i, spec in joiners do
+				spec.userId = 100 + i
+				Battle.queueJoin(battle, spec :: any) -- in at the next round's start
+			end
+			joiners = {}
+		end
 		local acted = false
 		for _, p in battle.order do
 			exhausted = exhausted or Battle.exhausted(battle, p)
@@ -474,6 +514,9 @@ local function playOne(
 		outOfSpells = reason == "OutOfSpells",
 		teamUps = teamUps,
 		fizzles = fizzles,
+		casts = casts,
+		attackEnergy = attackEnergy,
+		supportEnergy = supportEnergy,
 	}
 end
 
@@ -490,12 +533,18 @@ function BalanceSim.runParty(
 	local wins, totalRounds, shortest, longest, timeouts = 0, 0, math.huge, 0, 0
 	local damage, energy, healthLeft = 0, 0, 0
 	local exhausted, outOfSpells, teamUps, fizzles = 0, 0, 0, 0
+	local casts, attackEnergy, supportEnergy = {}, 0, 0
 	for _ = 1, battles do
 		local r = playOne(decks, rng, encounterId, level)
 		exhausted += if r.exhausted then 1 else 0
 		outOfSpells += if r.outOfSpells then 1 else 0
 		teamUps += r.teamUps
 		fizzles += r.fizzles
+		for id, n in r.casts do
+			casts[id] = (casts[id] or 0) + n
+		end
+		attackEnergy += r.attackEnergy
+		supportEnergy += r.supportEnergy
 		wins += if r.won then 1 else 0
 		timeouts += if r.timedOut then 1 else 0
 		totalRounds += r.rounds
@@ -519,6 +568,9 @@ function BalanceSim.runParty(
 		outOfSpells = outOfSpells,
 		teamUps = teamUps / battles,
 		fizzles = fizzles / battles,
+		casts = casts,
+		attackEnergy = attackEnergy,
+		supportEnergy = supportEnergy,
 	}
 end
 
@@ -607,6 +659,47 @@ function BalanceSim.schoolDeck(school: string, level: number, counters: boolean?
 						break
 					end
 				end
+			end
+		end
+	end
+	return deck
+end
+
+-- P16B: a deck of up to `size` cards and `copies` of a spell, from what `school` has at `level` (its starter deck's
+-- spells, its own unlocks; no other school's unlocks), in priority order: attacks first (best damage per energy), then
+-- the rest. Copies go round by round (one more of each, in that order) so a small deck keeps its variety. The deck
+-- can be smaller than `size` when there aren't enough spells for it.
+function BalanceSim.buildDeck(school: string, level: number, size: number, copies: number): Deck
+	local pool = {}
+	for spellId in ProgressionConfig.StarterDecks[school :: any] :: any do
+		pool[spellId] = true
+	end
+	for spellId, unlock in ProgressionConfig.Unlocks do
+		local spell = SpellConfig.ById[spellId]
+		if spell and spell.school == school and unlock.own <= level then
+			pool[spellId] = true
+		end
+	end
+	local list = {}
+	for spellId in pool do
+		local spell = SpellConfig.ById[spellId]
+		local damage = EnemyAI.averageDamage(spell)
+		local rank = if damage > 0 then damage / math.max(1, spell.cost) else -1
+		if spell.targeting == "AllEnemies" then
+			rank *= 1.3
+		end
+		table.insert(list, { id = spellId, rank = rank })
+	end
+	table.sort(list, function(a, b)
+		return if a.rank ~= b.rank then a.rank > b.rank else a.id < b.id
+	end)
+	local deck: Deck = {}
+	local total = 0
+	for _ = 1, copies do
+		for _, entry in list do
+			if total < size then
+				deck[entry.id] = (deck[entry.id] or 0) + 1
+				total += 1
 			end
 		end
 	end

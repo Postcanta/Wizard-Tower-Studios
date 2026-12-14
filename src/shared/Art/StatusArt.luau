@@ -75,6 +75,7 @@ StatusArt.Statuses = table.freeze({
 	Delayed = { layer = "Feet", rank = 18, school = "Zephyr", family = "Bane" },
 	Momentum = { layer = "Orbit", rank = 19, school = "Zephyr", family = "Charge" },
 	Vitality = { layer = "Orbit", rank = 20, school = "Verdant", family = "Charge" },
+	Focused = { layer = "Feet", rank = 21, school = "Verdant", family = "Boon", always = true }, -- P16
 } :: { [string]: Info })
 
 -- The statuses in rank order.
@@ -214,6 +215,7 @@ function StatusArt.notes(events: { PresentationEvent }): { Note }
 				or event.status == "Reflect"
 				or event.status == "Momentum"
 				or event.status == "Vitality"
+				or event.status == "Focused" -- P16: used up shrugging off an interrupt
 				or event.status == "Storm"
 			then
 				note(event.targetId, event.status, "Used")

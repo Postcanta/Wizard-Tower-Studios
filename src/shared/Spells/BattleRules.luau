@@ -16,6 +16,7 @@
 --   target, and their burns pause until they return. If no connected player is left standing, it's a Defeat.
 
 local ReactionConfig = require("./ReactionConfig")
+local SpellExperiments = require("./SpellExperiments") -- P16: sims only
 
 local BattleRules = {}
 
@@ -453,9 +454,11 @@ function BattleRules.enemyHealth(playerCount: number, kind: EnemyKind?): number
 	local k = kind or BattleRules.Enemy
 	local second = math.clamp(playerCount - 1, 0, 1)
 	local pastTwo = math.max(0, playerCount - 2)
-	return k.BaseHealth
+	local health = k.BaseHealth
 		+ second * k.HealthPerExtraPlayer
 		+ pastTwo * (k.HealthPerPlayerPastTwo or k.HealthPerExtraPlayer)
+	local scale = SpellExperiments.enemyHealthScale((k :: any).Id) -- P16: 1 unless a sim prototype is on
+	return if scale == 1 then health else math.round(health * scale)
 end
 
 -- Number of spells an enemy may cast per round (and the multiplier for its energy, hand and deck).
