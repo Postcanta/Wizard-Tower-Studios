@@ -39,5 +39,6 @@ require("./Camera.spec")(TestKit) -- P8e
 require("./QuestNav.spec")(TestKit) -- P10l
 require("./DevTools.spec")(TestKit) -- P10m
 require("./Reactions.spec")(TestKit) -- P10p
+require("./OpenWorld.spec")(TestKit) -- P12
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

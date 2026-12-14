@@ -253,6 +253,56 @@ function CombatRules.new(): Battle.Rules
 		end
 	end
 
+	-- P12: a player walked in. Set them up like anyone else, then make the enemies what they would be for a party of
+	-- this size from the start (BattleRules.enemyHealth and enemyActions): each living enemy gains the health
+	-- difference (current health goes up by the same amount: nothing is reset or healed beyond it) and the actions,
+	-- hand, energy and deck copies of the bigger party. Fallen enemies stay fallen. Then the encounter's
+	-- reinforcements take free enemy seals (never past BattleRules.MaxEnemies).
+	local function join(battle: Battle, p: Participant, reinforcements: { string }): { PresentationEvent }
+		local events: { PresentationEvent } = {}
+		local players = playerCount(battle)
+		setupOne(battle, p, players)
+		for _, q in battle.order do
+			local kind = if q.kind == "Enemy" then BattleRules.Enemies[q.enemyKind or BattleRules.Enemy.Id] else nil
+			local s = scaling[q.id]
+			if kind and s and q.health > 0 then
+				local gained = BattleRules.enemyHealth(players, kind) - BattleRules.enemyHealth(players - 1, kind)
+				q.maxHealth += gained
+				q.health += gained
+				local before, after = s.actions, BattleRules.enemyActions(players, kind)
+				if after > before then
+					s.handSize = s.handSize // before * after
+					s.energyGain = s.energyGain // before * after
+					s.energyMax = s.energyMax // before * after
+					s.actions = after
+					for spellId, copies in kind.Deck do
+						for _ = 1, copies * (after - before) do
+							table.insert(q.deck, { cardId = Battle.newCardId(battle), spellId = spellId })
+						end
+					end
+					Deck.shuffle(battle, q.deck)
+				end
+			end
+		end
+		for _, kindId in reinforcements do
+			local kind = BattleRules.Enemies[kindId]
+			if kind then
+				local same = 0
+				for _, q in battle.order do
+					if q.enemyKind == kindId then
+						same += 1
+					end
+				end
+				local q = Battle.reinforce(battle, kindId, `{kind.DisplayName} {same + 1}`)
+				if q then
+					setupOne(battle, q, players)
+					table.insert(events, { kind = "Reinforced", participantId = q.id, enemyKind = kindId })
+				end
+			end
+		end
+		return events
+	end
+
 	-- P9: the Colossus's storm grows each round (more while guarding); full, it empties into its storm spell.
 	local function storms(battle: Battle): { PresentationEvent }
 		local events: { PresentationEvent } = {}
@@ -337,7 +387,8 @@ function CombatRules.new(): Battle.Rules
 		for _, p in battle.order do
 			local s = scaling[p.id]
 			if p.health > 0 and s then
-				local gain = if battle.round == 1 then s.energyStart else s.energyGain
+				-- P12: a player who joined mid-battle starts with the round-one energy too.
+				local gain = if battle.round == 1 or p.joinedRound == battle.round then s.energyStart else s.energyGain
 				p.energy = math.min(s.energyMax, p.energy + gain)
 				Deck.drawTo(battle, p, s.handSize)
 			end
@@ -1087,6 +1138,7 @@ function CombatRules.new(): Battle.Rules
 	return {
 		setup = setup,
 		startRound = startRound,
+		join = join, -- P12
 		checkCast = checkCast,
 		chooseEnemyActions = chooseEnemyActions,
 		resolveCast = resolveCast,

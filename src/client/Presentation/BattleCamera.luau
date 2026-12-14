@@ -147,7 +147,7 @@ end
 
 -- The arena as CameraPlan reads it, from the slot markers and whoever stands on them. nil before it is built.
 local function sceneOf(view: ArenaView.ArenaView, shown: CombatTypes.BattleSnapshot?): CameraPlan.Scene?
-	local center = ArenaView.center()
+	local center = ArenaView.center(view)
 	if not center then
 		return nil
 	end
@@ -155,7 +155,7 @@ local function sceneOf(view: ArenaView.ArenaView, shown: CombatTypes.BattleSnaps
 	local players, enemies = Vector3.zero, Vector3.zero
 	local nP, nE = 0, 0
 	for _, slot in ArenaLayout.Slots do
-		local ground = ArenaView.slotGround(slot.team, slot.slot)
+		local ground = ArenaView.slotGround(slot.team, slot.slot, view)
 		if ground then
 			local lift = ArenaView.AimHeight[slot.team] or 3
 			table.insert(slots, {

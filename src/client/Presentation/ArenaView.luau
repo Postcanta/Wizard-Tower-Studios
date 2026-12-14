@@ -4,15 +4,20 @@
 -- dais, and keeps status looks (shield, burn, freeze, charm, weakness) on whoever has them. P8e: the camera is
 -- BattleCamera's (it reads the arena from here: slot markers, figures, the effects folder).
 -- Everything here is local presentation. The server decides the battle; nothing here is sent back.
+-- P12: battles are fought in any of the world's dueling circles (DuelCircles): the snapshot's circleId says which.
+-- A spectator view (a battle this player only watches) shows its enemies and effects but never moves this player's
+-- character, camera or controls. A player who walked in waits on the seal they hold until they are in.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local ArenaBlueprint = require("@game/ReplicatedStorage/Shared/Art/ArenaBlueprint")
+local ArenaLayout = require("@game/ReplicatedStorage/Shared/Art/ArenaLayout")
 local AssetRegistry = require("@game/ReplicatedStorage/Shared/Art/AssetRegistry")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
+local DuelCircles = require("@game/ReplicatedStorage/Shared/Art/DuelCircles")
 
 type BattleSnapshot = CombatTypes.BattleSnapshot
 type ParticipantPublic = CombatTypes.ParticipantPublic
@@ -29,6 +34,9 @@ export type ArenaView = {
 	myId: string?, -- this player's participant id in the battle
 	placed: Model?, -- P10d: the character last stood on its dais (a respawned one is placed again)
 	tryAt: number, -- P10d: when placing may next be tried (it waits for the character and the slot marker)
+	circleId: string?, -- P12: the circle of the battle shown (nil: the Battle Gate's)
+	spectator: boolean, -- P12: only watching: nothing here touches this player's character or controls
+	joinSlot: number?, -- P12: the seal this player holds while waiting to join
 }
 
 local ArenaView = {}
@@ -57,8 +65,11 @@ function ArenaView.findAsset(key: string): Instance?
 	return nil
 end
 
-function ArenaView.new(): ArenaView
+function ArenaView.new(spectator: boolean?): ArenaView
 	return {
+		spectator = spectator == true,
+		circleId = nil,
+		joinSlot = nil,
 		folder = nil,
 		battleId = nil,
 		enemies = {},
@@ -71,12 +82,56 @@ function ArenaView.new(): ArenaView
 	}
 end
 
-local function arena(): Instance?
-	return Workspace:FindFirstChild("Arena")
+-- P12: each circle's markers (Center and a Slot_ part per seal). The Battle Gate's are the arena's Studio parts; the
+-- others are laid by this client from DuelCircles (invisible, anchored, not hit by anything), once.
+local circleRoots: { [string]: Instance } = {}
+function ArenaView.circleRoot(circleId: string?): Instance?
+	local id = circleId or "Arena"
+	if id == "Arena" then
+		local built = Workspace:FindFirstChild("Arena")
+		if built then
+			return built
+		end
+	end
+	local root = circleRoots[id]
+	if root and root.Parent then
+		return root
+	end
+	local circle = DuelCircles.ById[id]
+	if not circle then
+		return nil
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = `ArcaneCircle_{id}`
+	local turn = CFrame.Angles(0, math.rad(circle.yaw), 0)
+	local function markerPart(name: string, offset: DuelCircles.Vec)
+		local w = DuelCircles.toWorld(circle, offset)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Transparency = 1
+		part.Size = Vector3.new(1, 0.2, 1)
+		part.CFrame = CFrame.new(w.x, w.y, w.z) * turn
+		part.Parent = folder
+	end
+	markerPart("Center", { x = 0, y = 0, z = 0 })
+	for _, seal in ArenaLayout.Seals do
+		markerPart(ArenaBlueprint.slotMarkerName(seal.team, seal.slot), seal.position)
+	end
+	folder.Parent = Workspace
+	circleRoots[id] = folder
+	return folder
 end
 
-local function marker(team: string, slot: number): BasePart?
-	local root = arena()
+local function arenaOf(circleId: string?): Instance?
+	return ArenaView.circleRoot(circleId)
+end
+
+local function markerIn(circleId: string?, team: string, slot: number): BasePart?
+	local root = arenaOf(circleId)
 	local found = root and root:FindFirstChild(ArenaBlueprint.slotMarkerName(team, slot), true)
 	return if found and found:IsA("BasePart") then found else nil
 end
@@ -93,13 +148,13 @@ local function participant(snapshot: BattleSnapshot?, id: string): ParticipantPu
 end
 
 -- P8e: the top of a dais by its slot (filled or not), and the arena's Center marker, for the battle camera.
-function ArenaView.slotGround(team: string, slot: number): Vector3?
-	local m = marker(team, slot)
+function ArenaView.slotGround(team: string, slot: number, view: ArenaView?): Vector3?
+	local m = markerIn(view and view.circleId, team, slot)
 	return if m then m.Position else nil
 end
 
-function ArenaView.center(): BasePart?
-	local root = arena()
+function ArenaView.center(view: ArenaView?): BasePart?
+	local root = arenaOf(view and view.circleId)
 	local center = root and root:FindFirstChild("Center", true)
 	return if center and center:IsA("BasePart") then center else nil
 end
@@ -107,7 +162,7 @@ end
 -- Where effects aimed at this participant should go, or nil if the arena isn't built.
 function ArenaView.aimPoint(view: ArenaView, id: string): Vector3?
 	local p = participant(view.snapshot, id)
-	local m = p and marker(p.team, p.slot)
+	local m = p and markerIn(view.circleId, p.team, p.slot)
 	if not (p and m) then
 		return nil
 	end
@@ -117,7 +172,7 @@ end
 -- The top of a participant's dais and how high its aim point is above it (A31: status looks sit on the dais).
 function ArenaView.groundPoint(view: ArenaView, id: string): (Vector3?, number)
 	local p = participant(view.snapshot, id)
-	local m = p and marker(p.team, p.slot)
+	local m = p and markerIn(view.circleId, p.team, p.slot)
 	if not (p and m) then
 		return nil, 3
 	end
@@ -127,12 +182,12 @@ end
 -- Where a participant casts from (A29): at their aim point, facing the arena's center (across to the other side).
 function ArenaView.castFrame(view: ArenaView, id: string): CFrame?
 	local p = participant(view.snapshot, id)
-	local m = p and marker(p.team, p.slot)
+	local m = p and markerIn(view.circleId, p.team, p.slot)
 	if not (p and m) then
 		return nil
 	end
 	local at = m.Position + Vector3.new(0, ArenaView.AimHeight[p.team] or 3, 0)
-	local root = arena()
+	local root = arenaOf(view.circleId)
 	local center = root and root:FindFirstChild("Center", true)
 	local toward = if center and center:IsA("BasePart") then center.Position else at + m.CFrame.LookVector
 	local flat = Vector3.new(toward.X, at.Y, toward.Z)
@@ -146,7 +201,7 @@ end
 -- battle snapshot doesn't say which player is which participant, so this looks for whoever stands on the slot.
 function ArenaView.characterAt(view: ArenaView, id: string): Model?
 	local p = participant(view.snapshot, id)
-	local m = p and p.team == "Players" and marker(p.team, p.slot)
+	local m = p and p.team == "Players" and markerIn(view.circleId, p.team, p.slot)
 	if not m then
 		return nil
 	end
@@ -183,7 +238,7 @@ end
 ArenaView.HiddenInBattle = { "BattleGate", "BattleGateCrystal" }
 
 local function setHidden(hidden: boolean)
-	local root = arena()
+	local root = Workspace:FindFirstChild("Arena") -- the Battle Gate stands by the arena's circle
 	if not root then
 		return
 	end
@@ -205,7 +260,7 @@ end
 local function spawnEnemies(view: ArenaView, snapshot: BattleSnapshot)
 	for _, p in snapshot.participants do
 		if p.team == "Enemies" and not view.enemies[p.id] and view.folder then
-			local m = marker(p.team, p.slot)
+			local m = markerIn(view.circleId, p.team, p.slot)
 			-- Each enemy kind has its own figure (G24); the Sentinel's stands in for any that hasn't been built yet.
 			local kind = BattleRules.Enemies[p.enemyKind or BattleRules.Enemy.Id]
 			local template = (kind and ArenaView.findAsset(kind.Model)) or ArenaView.findAsset("HollowSentinel")
@@ -228,16 +283,25 @@ end
 -- Stand the player on their dais, facing the enemy, and hold them there. P10d (found in the external playtest: a
 -- player who reset mid-battle stood back at the academy, and one boss fight never moved its player at all): placing
 -- waits for a living character and the slot marker, and a respawned character is placed again (ArenaView.keepPlaced).
+-- P12: how long a walk-in (or a start from a nearby stone) glides onto its seal.
+ArenaView.GlideSeconds = 0.6
+ArenaView.GlideFrom = 60 -- farther than this, the character is put there at once
+
 local function place(view: ArenaView): boolean
+	if view.spectator then
+		return false
+	end
 	local snapshot = view.snapshot
 	local me = view.myId and snapshot and participant(snapshot, view.myId)
-	local m = me and marker(me.team, me.slot)
+	local slot = if me then me.slot else view.joinSlot
+	local m = slot and markerIn(view.circleId, "Players", slot)
 	local char, humanoid, root = character()
 	if not (m and char and humanoid and root and humanoid.Health > 0) then
 		return false
 	end
 	local at = m.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
-	local center = arena() and (arena() :: Instance):FindFirstChild("Center", true)
+	local circleRoot = arenaOf(view.circleId)
+	local center = circleRoot and circleRoot:FindFirstChild("Center", true)
 	local facing = if center and center:IsA("BasePart") then center.Position else at - m.CFrame.LookVector
 	if not view.saved then -- the first character's: where it goes back to, and its movement
 		view.saved = {
@@ -247,7 +311,25 @@ local function place(view: ArenaView): boolean
 			pivot = char:GetPivot(),
 		}
 	end
-	char:PivotTo(CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z)))
+	local goal = CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z))
+	local from = char:GetPivot()
+	local distance = (from.Position - goal.Position).Magnitude
+	if distance > 3 and distance < ArenaView.GlideFrom and view.placed ~= char then
+		-- P12: glide onto the seal rather than appear on it.
+		task.spawn(function()
+			local started = os.clock()
+			while char.Parent and view.placed == char do
+				local k = math.min(1, (os.clock() - started) / ArenaView.GlideSeconds)
+				char:PivotTo(from:Lerp(goal, k * k * (3 - 2 * k)))
+				if k >= 1 then
+					break
+				end
+				task.wait()
+			end
+		end)
+	else
+		char:PivotTo(goal)
+	end
 	humanoid.WalkSpeed = 0
 	humanoid.JumpHeight = 0
 	humanoid.JumpPower = 0
@@ -261,6 +343,12 @@ local function enter(view: ArenaView, snapshot: BattleSnapshot, myId: string?)
 	folder.Parent = Workspace
 	view.folder = folder
 	view.battleId = snapshot.battleId
+	view.circleId = snapshot.circleId
+	if view.spectator then -- P12: watching only: the enemies and effects, nothing of this player's
+		folder.Name = "ArcaneBattleWatched"
+		spawnEnemies(view, snapshot)
+		return
+	end
 	setHidden(true)
 
 	-- Arena ambience (A21): a quiet loop for the battle, once a real sound has been chosen (AssetRegistry). It sits in
@@ -293,11 +381,24 @@ local function leave(view: ArenaView)
 	view.folder = nil
 	view.battleId = nil
 	view.enemies = {}
+	view.joinSlot = nil
+	if view.spectator then
+		view.circleId = nil
+		return
+	end
 	setHidden(false)
 	local char, humanoid = character()
 	if humanoid and view.saved then
 		if char and humanoid.Health > 0 then
-			char:PivotTo(view.saved.pivot)
+			-- P12: back where they stood, unless that was inside the circle (they walked in): then just outside it.
+			local pivot = view.saved.pivot
+			local circle = DuelCircles.ById[view.circleId or "Arena"]
+			if circle then
+				local p = pivot.Position
+				local out = DuelCircles.returnPoint(circle, { x = p.X, y = p.Y, z = p.Z })
+				pivot = pivot.Rotation + Vector3.new(out.x, out.y, out.z)
+			end
+			char:PivotTo(pivot)
 		end
 		humanoid.WalkSpeed = view.saved.walkSpeed
 		humanoid.JumpHeight = view.saved.jumpHeight
@@ -306,6 +407,7 @@ local function leave(view: ArenaView)
 	view.saved = nil
 	view.placed = nil
 	view.myId = nil
+	view.circleId = nil
 	if view.touchControls ~= nil then
 		GuiService.TouchControlsEnabled = view.touchControls
 	end
@@ -327,7 +429,17 @@ function ArenaView.sync(view: ArenaView, snapshot: BattleSnapshot?, myId: string
 	local current = snapshot :: BattleSnapshot
 	view.snapshot = current
 	view.myId = myId or view.myId
-	if not view.battleId and myId then
+	-- P12: waiting to join: hold the seal (stand on it) until the hand says which participant this player is.
+	local holding = nil
+	if not view.myId and not view.spectator then
+		for _, join in current.joining or {} do
+			if join.userId == Players.LocalPlayer.UserId then
+				holding = join.slot
+			end
+		end
+	end
+	if not view.battleId and (myId or holding or view.spectator) then
+		view.joinSlot = holding
 		enter(view, current, myId)
 	end
 end

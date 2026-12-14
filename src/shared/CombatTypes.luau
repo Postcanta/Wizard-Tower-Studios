@@ -161,7 +161,14 @@ export type BattleSnapshot = {
 	initiative: boolean?, -- G42: this battle is ordered by initiative (not the legacy player-first order)
 	-- G42: during Planning, in an initiative battle: the order the actions chosen so far will resolve in.
 	turnOrder: { TurnSlot }?,
+	circleId: string?, -- P12: the dueling circle (DuelCircles) it is fought in; nil: the Battle Gate's
+	joinable: boolean?, -- P12: a players' seal is free and another player may walk in
+	joining: { JoiningPlayer }?, -- P12: players who walked in and join at the start of the next round
+	spectating: boolean?, -- P12: this copy went to a player watching from nearby (no plans in it, no hand for them)
 }
+
+-- P12: a player holding a seal until the next round starts.
+export type JoiningPlayer = { userId: number?, displayName: string, slot: number }
 
 -- Server -> owning player only. Never sent to anyone else.
 export type CardInHand = {
@@ -212,6 +219,8 @@ export type PresentationEvent =
 	| { kind: "BossPhase", participantId: ParticipantId, phase: number, name: string }
 	-- P9: an enemy called in another (it is in the next snapshot, and falls when its summoner does).
 	| { kind: "Summoned", participantId: ParticipantId, sourceId: ParticipantId, enemyKind: string }
+	| { kind: "Joined", participantId: ParticipantId } -- P12: a player who walked in takes their seal
+	| { kind: "Reinforced", participantId: ParticipantId, enemyKind: string } -- P12: an enemy comes in with them
 	-- P9: a charged spell was paid and winds up; it lands in `landsRound` (as a SpellCast then) unless broken first.
 	| { kind: "ChargeStarted", casterId: ParticipantId, spellId: SpellId, targetId: ParticipantId, landsRound: number }
 	-- P9: a freeze or an interrupt broke the charge before it went off; the spell is lost.

@@ -74,6 +74,7 @@ export type State = {
 	-- A batch 7: team-up and boss phase callouts, each shown in turn from the moment its event lands.
 	callouts: { { callout: TelegraphArt.Callout, from: number } },
 	reactions: any, -- P10p: the reaction hints worked out for this planning moment (reactionsFor)
+	myUserId: number?, -- P12: this player's UserId (set by the client), to know a seal held for them
 }
 
 export type RowView = {
@@ -239,6 +240,7 @@ function BattleState.new(): State
 		closed = false,
 		callouts = {},
 		reactions = nil,
+		myUserId = nil,
 	}
 end
 
@@ -462,6 +464,17 @@ function reactionLine(state: State, e: any): string?
 	return `{head}: {words}`
 end
 
+-- P12: whether this player holds a seal in the battle shown, waiting for the next round to join.
+function BattleState.joining(state: State): boolean
+	local snapshot = state.snapshot
+	for _, join in (snapshot and snapshot.joining) or {} do
+		if state.myUserId ~= nil and join.userId == state.myUserId then
+			return true
+		end
+	end
+	return false
+end
+
 -- One readable line per event worth showing; nil for events that need no text.
 function BattleState.describe(state: State, event: CombatTypes.PresentationEvent): string?
 	local e = event :: any
@@ -565,6 +578,10 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{who} gained {e.amount} energy`
 	elseif e.kind == "BossPhase" then
 		return `{nameOf(state, e.participantId)}: {e.name}!` -- P9
+	elseif e.kind == "Joined" then
+		return `{nameOf(state, e.participantId)} joins the battle!` -- P12
+	elseif e.kind == "Reinforced" then
+		return `{nameOf(state, e.participantId)} joins the fight` -- P12
 	elseif e.kind == "Summoned" then
 		return `{nameOf(state, e.sourceId)} calls {nameOf(state, e.participantId)} to its side` -- P9
 	elseif e.kind == "ChargeStarted" then
@@ -1553,6 +1570,8 @@ function BattleState.view(state: State, now: number): View
 	local spell = selectedSpell(state)
 	if state.notice and now < state.noticeUntil then
 		view.hint = state.notice
+	elseif not state.myId and BattleState.joining(state) then
+		view.hint = "Joining next round..." -- P12: walked in; in at the start of the next round
 	elseif snapshot.phase == "Finished" then
 		view.hint = if snapshot.outcome == "Victory" then "Victory!" else "Defeat. Try more attack spells in your deck."
 	elseif snapshot.phase ~= "Planning" then

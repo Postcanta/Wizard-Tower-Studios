@@ -969,6 +969,19 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			})
 			landed = t
 			t += T.AfterStatus
+		elseif event.kind == "Joined" or event.kind == "Reinforced" then
+			-- P12: a wizard who walked in arrives on their seal in a burst of gold; an enemy joining them in its own.
+			add({
+				at = t,
+				effect = "Status",
+				toId = event.participantId,
+				color = if event.kind == "Joined" then "Gold" else "Verdant",
+				scale = 1.2,
+				duration = T.StatusSeconds,
+				status = if event.kind == "Joined" then "Energy" else "Regen",
+			})
+			landed = t
+			t += T.AfterStatus
 		elseif event.kind == "BossPhase" or event.kind == "Summoned" then
 			-- P9: the boss surges (a power flare on it), or a summoned enemy sprouts on its dais (leaves rising). A batch 7:
 			-- the surge has its own look in the phase's school.

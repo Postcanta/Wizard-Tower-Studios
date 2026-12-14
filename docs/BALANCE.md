@@ -905,3 +905,13 @@ flaw: the balance bot picked a ward target by walking a table keyed by participa
 address, so rows with Zephyr changed by a few points from run to run with the same seed. It now walks the party in
 seat order (`tests/balance/BalanceSim.luau`). Earlier Zephyr numbers in these notes carry that noise (about ±5 points
 at 300 battles a row).
+
+## P12: Joining mid-battle (approved 2026-12-13)
+
+A player who walks in joins at the start of the next round with round-one energy and their own deck. The enemies
+become what they would be for a party of the new size from the start (`BattleRules.enemyHealth`, `enemyActions`):
+each living enemy gains the health difference (current health rises by the same amount; nothing resets) and the
+bigger party's actions, hand, energy and deck copies. Fallen enemies stay fallen. Encounters with
+`EnemiesPerExtraPlayer` (the Thornling Thicket) add those enemies in free enemy seals (never more than four); bosses
+add none. A rematch keeps the joiners and their reinforcements. No balance numbers changed; not simulated (the bots
+always start together).

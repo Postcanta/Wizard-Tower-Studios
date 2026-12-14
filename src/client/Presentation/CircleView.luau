@@ -3,8 +3,12 @@
 -- SurfaceGuis on invisible parts of this client's own, puts a seal on every slot marker in Workspace.Arena (so the
 -- art lines up with where fighters really stand), and animates each seal every frame from what the screen shows: who
 -- stands where, the card being aimed and who is casting. Outside a battle it rests, dim. Nothing here changes a battle.
+-- P12: one per dueling circle (DuelCircles), each on its own markers (ArenaView.circleRoot). While a battle in it can
+-- be joined, its free players' seals pulse gold; when every seal is held, onlookers see a quiet "Battle Full".
 
 local Workspace = game:GetService("Workspace")
+local ArenaView = require("./ArenaView")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 
 local ArenaBlueprint = require("@game/ReplicatedStorage/Shared/Art/ArenaBlueprint")
 local ArenaLayout = require("@game/ReplicatedStorage/Shared/Art/ArenaLayout")
@@ -42,6 +46,8 @@ export type CircleView = {
 	entryAt: number,
 	casts: { { id: string, at: number, draw: number } },
 	last: number?,
+	circleId: string?, -- P12
+	full: BillboardGui?, -- P12: "Battle Full" over the center
 }
 
 export type Frame = {
@@ -50,6 +56,7 @@ export type Frame = {
 	targets: { [string]: boolean }?, -- valid targets of the card being aimed (nil when none is)
 	hover: string?, -- the participant being pointed at
 	reduce: boolean,
+	watching: boolean?, -- P12: this player only watches this battle (shows "Battle Full" when it is)
 }
 
 local CircleView = {}
@@ -61,8 +68,10 @@ local function content(key: string): string?
 	return CircleView.Content[key] or AssetRegistry.contentId(key)
 end
 
-function CircleView.new(): CircleView
+function CircleView.new(circleId: string?): CircleView
 	return {
+		circleId = circleId,
+		full = nil,
 		folder = nil,
 		floor = {},
 		runes = nil,
@@ -132,7 +141,7 @@ end
 
 -- Builds the circle once the arena, its markers and the textures are there. False while something is missing.
 local function build(view: CircleView): boolean
-	local arena = Workspace:FindFirstChild("Arena")
+	local arena = ArenaView.circleRoot(view.circleId) -- P12
 	local center = arena and arena:FindFirstChild("Center", true)
 	local baseId, runesId, sealsId =
 		content(DuelCircle.Textures.base), content(DuelCircle.Textures.runes), content(DuelCircle.Textures.seals)
@@ -196,9 +205,53 @@ local function build(view: CircleView): boolean
 			phase = i * 1.7,
 		})
 	end
+	-- P12: "Battle Full", over the circle, for those watching a battle every seal of which is held.
+	local full = Instance.new("BillboardGui")
+	full.Name = "BattleFull"
+	full.Size = UDim2.fromOffset(160, 34)
+	full.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
+	full.MaxDistance = 140
+	full.LightInfluence = 0
+	full.Enabled = false
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = hex("#141626")
+	label.BackgroundTransparency = 0.35
+	label.TextColor3 = hex("#F2E8D5")
+	label.TextTransparency = 0.1
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 16
+	label.Text = "Battle Full"
+	label.Parent = full
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = label
+	full.Adornee = center
+	full.Parent = folder
+	view.full = full
 	folder.Parent = Workspace
 	view.folder = folder
 	return true
+end
+
+-- P12: the players' seals nobody holds in this battle (nil outside one), and whether it takes joiners now.
+local function openSeals(shown: CombatTypes.BattleSnapshot?): ({ [number]: boolean }?, boolean)
+	if not shown or shown.phase == "Cleanup" or shown.phase == "Finished" then
+		return nil, false
+	end
+	local free: { [number]: boolean } = {}
+	for slot = 1, BattleRules.MaxPlayers do
+		free[slot] = true
+	end
+	for _, p in shown.participants do
+		if p.team == "Players" then
+			free[p.slot] = nil
+		end
+	end
+	for _, join in shown.joining or {} do
+		free[join.slot] = nil
+	end
+	return free, shown.joinable == true
 end
 
 -- A round is about to play (same plan and clock as SpellEffects): remember when each caster draws their glyph.
@@ -270,6 +323,15 @@ function CircleView.step(view: CircleView, frame: Frame)
 	end
 
 	local byKey = occupants(shown)
+	local free, joinable = openSeals(shown)
+	local isFull = free ~= nil and next(free) == nil
+	if view.full then
+		view.full.Enabled = isFull and frame.watching == true
+	end
+	local held: { [number]: boolean } = {}
+	for _, join in (shown and shown.joining) or {} do
+		held[join.slot] = true
+	end
 	for _, seal in view.seals do
 		local p = byKey[`{seal.team}:{seal.slot}`]
 		local lit = now >= view.entryAt + seal.order * F.sealStagger
@@ -282,11 +344,23 @@ function CircleView.step(view: CircleView, frame: Frame)
 				end
 			end
 		end
+		if not p and seal.team == "Players" and held[seal.slot] then
+			occupant = { school = nil, fallen = false } -- P12: held by a player about to join
+		end
 		local look = DuelCircle.look(seal.team, occupant, {
 			target = p ~= nil and frame.targets ~= nil and frame.targets[p.id] == true,
 			hover = p ~= nil and frame.hover == p.id,
 			cast = cast,
 		})
+		-- P12: a seal another wizard can take pulses gold (dim once the battle is full or closed to joiners).
+		local open = seal.team == "Players" and not p and not held[seal.slot] and free ~= nil and free[seal.slot]
+		if open and joinable then
+			look = table.clone(look)
+			look.color, look.star = "#E3B341", "#F2E8D5"
+			look.alpha = math.max(look.alpha, 0.85)
+			look.glow = math.max(look.glow, 0.9)
+			look.pulse, look.pulseRate = 0.35, 0.6
+		end
 		seal.color = seal.color:Lerp(hex(look.color), ease)
 		seal.starColor = seal.starColor:Lerp(hex(look.star), ease)
 		seal.alpha += (look.alpha - seal.alpha) * ease
