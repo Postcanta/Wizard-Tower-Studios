@@ -260,6 +260,16 @@ function StatusChips.forRow(row: Row): { Chip }
 			{ icon = "Bond" }
 		)
 	end
+	if (row.focusedTurns or 0) > 0 then
+		-- P14: Steady Roots. Borrows the Bond leaf icon until the icon sheet has room (StatusIcons).
+		add(
+			"Focused",
+			`Focused {row.focusedTurns}`,
+			"Verdant",
+			`Focused: the next interrupt on it is shrugged off, for {turns(row.focusedTurns)}.`,
+			{ icon = "Bond" }
+		)
+	end
 	-- G42 (A batch 6): turn order, worded apart from damage boosts.
 	if (row.haste or 0) > 0 then
 		add(

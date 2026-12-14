@@ -101,6 +101,7 @@ export type RowView = {
 	reflect: number, -- G38: damage it can still send back, 0 = none
 	regenTurns: number, -- G41: rounds of healing left, 0 = none
 	bondTurns: number, -- P5: rounds a Life Bond holds on it, 0 = none
+	focusedTurns: number, -- P14: rounds Focused holds on it, 0 = none
 	vitality: number, -- P5: Verdant charges, 0 = none
 	momentum: number, -- P6: Zephyr charges, 0 = none
 	ward: string?, -- P6: "Veiled" or "Deflecting" (and rounds), e.g. "Veiled (2)"
@@ -528,6 +529,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 			return `{possessive(who)} life is bound to an ally: {e.amount}% of the spell damage on it is shared for {e.turns} rounds` -- P5
 		elseif e.status == "Vitality" then
 			return `{who} {if who == "You" then "have" else "has"} {e.amount} Vitality` -- P5
+		elseif e.status == "Focused" then
+			return `{who} {if who == "You" then "are" else "is"} focused: the next interrupt is shrugged off` -- P14
 		elseif e.status == "Momentum" then
 			return `{who} {if who == "You" then "have" else "has"} {e.amount} Momentum` -- P6
 		elseif (e.status == "Evade" or e.status == "Deflect") and e.turns == 0 then
@@ -555,6 +558,8 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		return `{possessive(nameOf(state, e.targetId))} spell fizzles` -- G43
 	elseif e.kind == "StatusTick" and e.status == "Reflect" then
 		return `{possessive(nameOf(state, e.targetId))} mirror ice sends {e.amount} back`
+	elseif e.kind == "StatusTick" and e.status == "Focused" then
+		return `{possessive(nameOf(state, e.targetId))} focus holds: the interrupt is shrugged off` -- P14
 	elseif e.kind == "StatusTick" and e.status == "Bond" then
 		return `Life Bond shares {e.amount} of {possessive(nameOf(state, e.targetId))} damage` -- P5
 	elseif e.kind == "StatusTick" and e.status == "Storm" then
@@ -869,6 +874,8 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 			setStatus(p, "Regen", event.amount, event.turns) -- G41
 		elseif event.status == "Bond" then
 			setStatus(p, "Bond", event.amount, event.turns) -- P5
+		elseif event.status == "Focused" then
+			setStatus(p, "Focused", 0, event.turns) -- P14
 		elseif event.status == "Vitality" then
 			setStatus(p, "Vitality", event.amount) -- P5: the charges it has now
 		elseif event.status == "Momentum" then
@@ -914,7 +921,7 @@ local function landEvent(p: ParticipantPublic, event: PresentationEvent)
 		setStatus(p, "Momentum", 0) -- P6: all spent
 	elseif
 		event.kind == "StatusTick"
-		and (event.status == "Evade" or event.status == "Deflect")
+		and (event.status == "Evade" or event.status == "Deflect" or event.status == "Focused")
 		and event.targetId == p.id
 	then
 		for i = #p.statuses, 1, -1 do -- P6: used up
@@ -1180,6 +1187,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 	local reflect = 0
 	local regenTurns = 0
 	local bondTurns, vitality = 0, 0
+	local focusedTurns = 0 -- P14
 	local momentum, ward, wardTurns = 0, nil :: string?, 0 -- P6
 	local guard, storm, vulnerable, vulnerableTurns = 0, nil :: string?, 0, 0
 	local haste, hasteTurns, delay, delayTurns = 0, 0, 0, 0 -- G42
@@ -1213,6 +1221,8 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			regenTurns = math.max(regenTurns, status.turnsLeft or 1)
 		elseif status.kind == "Bond" then
 			bondTurns = math.max(bondTurns, status.turnsLeft or 1) -- P5
+		elseif status.kind == "Focused" then
+			focusedTurns = math.max(focusedTurns, status.turnsLeft or 1) -- P14
 		elseif status.kind == "Vitality" then
 			vitality = status.amount -- P5
 		elseif status.kind == "Momentum" then
@@ -1308,6 +1318,7 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 		reflect = reflect,
 		regenTurns = regenTurns,
 		bondTurns = bondTurns,
+		focusedTurns = focusedTurns,
 		vitality = vitality,
 		momentum = momentum,
 		ward = ward,

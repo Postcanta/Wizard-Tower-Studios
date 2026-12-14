@@ -129,6 +129,8 @@ function SpellDetails.effectLine(effect: Effect, spell: Spell): string?
 		return `Deflect: the next single-target enemy spell at {if onEnemy then "it" else "them"} {window(effect.rounds)} hits another enemy instead`
 	elseif effect.kind == "Bond" then
 		return `Life Bond: {effect.percent}% of the spell damage they take goes to you, {window(effect.rounds)}`
+	elseif effect.kind == "Focus" then
+		return `Focus: the next interrupt on them {window(effect.rounds)} is shrugged off`
 	end
 	return nil
 end
@@ -184,6 +186,8 @@ function SpellDetails.shortLine(effect: Effect, spell: Spell): string?
 		return "Deflect the next spell"
 	elseif effect.kind == "Bond" then
 		return `Life Bond: you take {effect.percent}%`
+	elseif effect.kind == "Focus" then
+		return "Focus: no fizzle"
 	end
 	return nil
 end
@@ -322,6 +326,7 @@ SpellDetails.RowIcons = table.freeze({
 	Dispel = "Dispel", -- P8g: the card sheet
 	Revive = "Revive",
 	Cleanse = "Cleanse",
+	Focus = "Bond", -- P14: borrowed until it has its own icon
 } :: { [string]: string })
 
 local function row(kind: string, value: string, label: string, conditional: boolean?): Row
@@ -364,6 +369,8 @@ local function effectRows(effect: Effect, out: { Row })
 		table.insert(out, row(kind, tostring(effect.healPerTurn), `Regen, {rounds(effect.turns)}`))
 	elseif kind == "Interrupt" then
 		table.insert(out, row(kind, "Stop", "Next action"))
+	elseif kind == "Focus" then
+		table.insert(out, row(kind, "Block", `Next interrupt, {rounds(effect.rounds)}`)) -- P14
 	elseif kind == "Revive" then
 		table.insert(out, row(kind, `{effect.percent}%`, "Revive"))
 	elseif kind == "Cleanse" then

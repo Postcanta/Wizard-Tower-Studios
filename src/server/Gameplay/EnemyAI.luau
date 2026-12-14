@@ -114,7 +114,8 @@ local function interruptible(battle: Battle, players: { Participant }): { Partic
 		-- CombatRules.resting (not required here: CombatRules requires this module)
 		local last = math.max(p.frozenRound or -math.huge, p.interruptRound or -math.huge)
 		local resting = battle.round <= last + BattleRules.FreezeResistRounds
-		if not resting and p.frozenRound ~= battle.round then
+		local focused = p.focusedRound ~= nil and p.focusedRound >= battle.round -- P14: it would be shrugged off
+		if not resting and not focused and p.frozenRound ~= battle.round then
 			table.insert(result, p)
 		end
 	end

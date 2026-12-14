@@ -1,7 +1,8 @@
 # P13/P14: how players fizzle
 
-Status: **option A picked and built as P14** (branch `g/P14-static-snap`). Option B (Jinxed) and the Focused buff
-below are proposals only: nothing of them is in the game. Option C (random accuracy per school) was turned down: the
+Status: **option A picked and built as P14** (branch `g/P14-static-snap`), with the Focused buff built as Verdant's
+Steady Roots (approved 2026-12-13, after the sims showed solo Verdant falling behind). Option B (Jinxed) is a proposal
+only: it is not in the game. Option C (random accuracy per school) was turned down: the
 game rewards counterplay, not rolls.
 
 ## What P14 built (option A, with the user's choices of 2026-12-13)
@@ -48,18 +49,19 @@ A status some enemies could put on a player: their **next spell has a 30% chance
 - The roll uses the battle's seeded random, so tests and sims stay deterministic.
 - Not built: it is a new status rule.
 
-## Focused (future buff; needs approval before it is built)
+## Focused and Steady Roots (built in P14)
 
-**Protects against one interruption:** the next interrupt (or Jinxed fizzle) on that ally is shrugged off, then it's
-gone.
+**Steady Roots** (`verdant_steady_roots`): Verdant, 1 energy, quick, on yourself or an ally, unlocked at level 3 (7
+for other schools). It makes the ally **Focused** for this round and the next (the `Focus` effect's `rounds`, 2): the
+next interrupt on them is shrugged off, then Focused is gone (a Jinxed fizzle too, if Jinxed is ever built).
 
-- To avoid a duplicate status, it can reuse the rest rule: being Focused is "resting" for interrupts only, so the
-  existing shrugged-off path (`StatusApplied Interrupt` with turns 0) and its grey stun look cover it. No new
-  presentation is needed beyond its row chip.
-- Candidate sources: a rider on an existing defensive spell (for example Wind Veil or a Glacier shield) rather than a
-  new card; or one charge from a school resource (Momentum).
-- Proposed config: `BattleRules.Focused = { Charges = 1, Rounds = 2 }`.
-- Not built: it is a new status rule.
+- Shrugging off uses the existing path: `StatusApplied Interrupt` with turns 0 and its grey stun look, plus a
+  `StatusTick Focused` so the row chip goes.
+- Being quick, it lands before a Static Snap aimed at the same round; cast a round ahead, it still holds. The enemy
+  planner doesn't aim a snap at a Focused player.
+- Shown as a "Focused" chip on the row (it borrows the Bond leaf icon: the status icon sheet is full) and logged.
+  Its cast borrows Purify's look; it has no aura of its own yet. Its own icon and aura are art items.
+- Cleanse doesn't remove it (it's a good effect); a revive clears it like every status.
 
 ## Option C: accuracy per school
 

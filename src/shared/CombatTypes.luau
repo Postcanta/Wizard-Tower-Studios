@@ -19,6 +19,7 @@ export type StatusKind =
 	| "Regen"
 	| "Interrupt" -- G29: Freeze, Charm, Weakness. G36: Mark. G37: Taunt. G38: Reflect. G41: Regen. G43: Interrupt
 	| "Bond" -- P5: Life Bond (amount: percent shared; StatusTick amount: damage taken for the ally)
+	| "Focused" -- P14: the next interrupt on it is shrugged off (turnsLeft rounds); StatusTick: it just did
 	| "Vitality" -- P5: Verdant charges (amount: charges now; StatusTick amount: charges spent)
 	| "Guarded" -- P9: a Colossus in its Guard stance (amount: percent less damage taken)
 	| "Storm" -- P9: its storm (amount: charge now; StatusTick: the storm breaks loose)

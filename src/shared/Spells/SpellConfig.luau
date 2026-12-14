@@ -32,6 +32,7 @@ export type Effect =
 	-- misses it (Evade) or is thrown onto another of the attacker's side (Deflect). One hit, then it rests
 	-- (BattleRules.WardRestRounds).
 	| { kind: "Evade", rounds: number }
+	| { kind: "Focus", rounds: number } -- P14: Focused for `rounds` (this one included): shrugs off one interrupt
 	| { kind: "Deflect", rounds: number }
 	| { kind: "Bond", percent: number, rounds: number } -- P5: `percent` of the spell damage an ally takes goes to the caster
 -- instead, this round and `rounds` more (never on the caster)
@@ -375,6 +376,16 @@ local SPELLS: { Spell } = {
 		cost = 1,
 		targeting = "SingleAlly",
 		effects = { { kind = "Cleanse" }, { kind = "Heal", amount = 60 } },
+	},
+	-- P14: the answer to enemy interrupts (Static Snap). Quick, so in the round of a snap it lands first.
+	{
+		id = "verdant_steady_roots",
+		school = "Verdant",
+		displayName = "Steady Roots",
+		description = "Root an ally's focus: the next interrupt on them in this round or the next is shrugged off.",
+		cost = 1,
+		targeting = "SingleAlly",
+		effects = { { kind = "Focus", rounds = 2 } },
 	},
 	{
 		id = "ember_purifying_flame",

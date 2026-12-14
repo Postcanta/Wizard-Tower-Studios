@@ -17,6 +17,7 @@ local QUICK: { [string]: boolean } = {
 	Reflect = true,
 	Evade = true, -- P6
 	Deflect = true, -- P6
+	Focus = true, -- P14
 }
 
 -- Its own `priority`, else Quick for defensive spells and interrupts, Slow for powerful spells (cost SlowCost or

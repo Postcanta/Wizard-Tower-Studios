@@ -25,6 +25,7 @@ SchoolProfile.RoleOf = table.freeze({
 	Reflect = "Defense",
 	Evade = "Defense",
 	Taunt = "Defense",
+	Focus = "Defense", -- P14
 	Heal = "Support",
 	Regen = "Support",
 	Revive = "Support",

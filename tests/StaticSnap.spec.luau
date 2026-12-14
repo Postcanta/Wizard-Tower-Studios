@@ -246,6 +246,60 @@ return function(T)
 		T.truthy(fizzleOf(resolveEvents(h), "P1"), "a thin shield breaks and the spell still fizzles")
 	end)
 
+	T.test(
+		"P14: Steady Roots (Focused) shrugs off one interrupt, in the same round or the next, then is gone",
+		function()
+			for _, initiative in { false, true } do
+				local label = if initiative then "initiative" else "legacy"
+				-- Same round: P2's Steady Roots on P1 is quick, so it lands before the snap.
+				local h = start(2, { COLOSSUS }, initiative)
+				enemyCasts(h, "E1", SNAP, "P1")
+				cast(h, "P1", "ember_cinder_bolt", "E1")
+				cast(h, "P2", "verdant_steady_roots", "P1")
+				local events = resolveEvents(h)
+				T.equal(appliedTo(events, "P1").turns, 0, `{label}: shrugged off`)
+				T.truthy(
+					indexOf(events, function(e)
+						return e.kind == "StatusTick" and e.status == "Focused" and e.targetId == "P1"
+					end),
+					`{label}: the focus is spent`
+				)
+				T.truthy(castBy(events, "P1", "ember_cinder_bolt"), `{label}: the bolt goes ahead`)
+				T.equal(get(h, "P1").focusedRound, nil, `{label}: gone`)
+			end
+			-- A round ahead: it still holds when the snap comes, and the planner won't waste a snap on a focused player.
+			local h = start(1, { COLOSSUS })
+			local p1 = get(h, "P1")
+			get(h, "E1").actions = {}
+			cast(h, "P1", "verdant_steady_roots", "P1")
+			T.equal(p1.focusedRound, 2, "holds through round 2")
+			local snapshotRow
+			for _, p in Battle.snapshot(h.battle).participants do
+				if p.id == "P1" then
+					snapshotRow = p
+				end
+			end
+			local shown = false
+			for _, status in snapshotRow.statuses do
+				shown = shown or status.kind == "Focused"
+			end
+			T.truthy(shown, "Focused shows on the row")
+			local e = get(h, "E1")
+			e.energy = 10
+			e.hand = { { cardId = "snap-x", spellId = SNAP }, { cardId = "strike-x", spellId = "enemy_static_strike" } }
+			-- (the planner's check on an attacking round: round 2 is the Colossus' guard)
+			h.battle.round, p1.focusedRound = 3, 3
+			local plan = EnemyAI.plan(h.battle, e, 1)
+			T.equal(plan[1].cardId, "strike-x", "no snap at a focused player")
+			h.battle.round, p1.focusedRound = 2, 2
+			enemyCasts(h, "E1", SNAP, "P1")
+			cast(h, "P1", "ember_cinder_bolt", "E1")
+			local events = resolveEvents(h)
+			T.equal(fizzleOf(events, "P1"), nil, "round 2: still focused")
+			T.truthy(castBy(events, "P1", "ember_cinder_bolt"))
+		end
+	)
+
 	T.test("P14: ordinary damage never interrupts, and the legacy order is unchanged without a snap", function()
 		local h = start(1, { COLOSSUS })
 		enemyCasts(h, "E1", "enemy_static_strike", "P1")

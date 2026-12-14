@@ -667,6 +667,7 @@ function CombatRules.new(): Battle.Rules
 						target.bond, target.vitality = nil, 0 -- P5
 						target.haste, target.delay = nil, nil -- G42
 						target.momentum, target.evadeRound, target.deflectRound, target.wardRestRound = 0, nil, nil, nil -- P6
+						target.focusedRound = nil -- P14
 						table.insert(events, {
 							kind = "Revived",
 							sourceId = caster.id,
@@ -942,6 +943,16 @@ function CombatRules.new(): Battle.Rules
 						freeze = freeze,
 						delay = if delay > 0 then delay else nil,
 					})
+				elseif effect.kind == "Focus" then
+					-- P14: holds this round and the next `rounds - 1`; a new one only extends it.
+					target.focusedRound = math.max(target.focusedRound or 0, battle.round + effect.rounds - 1)
+					table.insert(events, {
+						kind = "StatusApplied",
+						targetId = target.id,
+						status = "Focused",
+						amount = 0,
+						turns = effect.rounds,
+					})
 				elseif effect.kind == "Evade" or effect.kind == "Deflect" then
 					-- P6: holds this round and `rounds` more; a new one only extends it. Shrugged off (turns 0) while the
 					-- target rests from its last ward.
@@ -984,6 +995,15 @@ function CombatRules.new(): Battle.Rules
 				elseif effect.kind == "Interrupt" then
 					-- P14: a player's shield that soaked the whole hit stops it (BattleRules.Interrupt.PlayerShieldBlocks).
 					local blocked = held and target.kind == "Player" and BattleRules.Interrupt.PlayerShieldBlocks
+					-- P14: Focused (Steady Roots) shrugs off one interrupt, then it's gone.
+					if not blocked and target.focusedRound and target.focusedRound >= battle.round then
+						blocked = true
+						target.focusedRound = nil
+						table.insert(
+							events,
+							{ kind = "StatusTick", targetId = target.id, status = "Focused", amount = 0 }
+						)
+					end
 					local took = not blocked and CombatRules.interrupt(battle, target)
 					table.insert(events, {
 						kind = "StatusApplied",

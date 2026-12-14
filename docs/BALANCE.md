@@ -876,21 +876,29 @@ Priority 2), the Colossus' `Priorities` and `Cooldowns` (Static Snap 3), `SpellC
 30-40 damage). Because the Colossus guards every other round, a cooldown of 3 or 4 both give one snap every 4 rounds at
 most (5 or 6: every 6).
 
-Stormbound Colossus, 400 battles per cell, seed 1234 (`lune run tests/balance/boss stormbound_colossus`). Win % before
-(P13) -> after (P14). The bots never answer a telegraph (no quick spell cast because of a snap), so this is the worst
-case for players:
+Stormbound Colossus, 400 battles per cell, seed 1234 (`lune run tests/balance/boss stormbound_colossus`). Win %
+before P14 -> with Static Snap. The bots read a snap aimed at them: they cast a quick spell or hold their energy
+instead of throwing a spell into it, and a Verdant decks one Steady Roots (in place of a Cinder Bolt) and casts it on
+the ally a snap is aimed at. Legacy order:
 
 | Level | Ember | Glacier | Tempest | Verdant | Zephyr | Ember+Glacier | Tempest+Verdant | Glacier+Verdant |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 79 -> 85 | 89 -> 88 | 86 -> 80 | 100 -> 100 | 69 -> 87 | 88 -> 94 | 94 -> 97 | 94 -> 97 |
-| 5 | 79 -> 80 | 66 -> 59 | 72 -> 69 | 71 -> 54 | 57 -> 58 | 82 -> 89 | 75 -> 89 | 83 -> 84 |
-| 10 | 82 -> 84 | 65 -> 63 | 73 -> 81 | 69 -> 46 | 65 -> 61 | 85 -> 93 | 81 -> 91 | 80 -> 91 |
+| 1 | 79 -> 86 | 89 -> 87 | 86 -> 74 | 100 -> 100 | 69 -> 84 | 88 -> 90 | 94 -> 96 | 94 -> 97 |
+| 5 | 79 -> 84 | 66 -> 64 | 72 -> 72 | 71 -> 47 | 57 -> 65 | 82 -> 87 | 75 -> 84 | 83 -> 87 |
+| 10 | 82 -> 85 | 65 -> 64 | 73 -> 78 | 69 -> 37 | 65 -> 65 | 85 -> 94 | 81 -> 92 | 80 -> 92 |
 
-Fights run about 0.3-1 round longer. Pairs win more (a snap is a weak hit in place of a big one, and a partner's shield
-or heal lands first). **Solo Verdant drops below the band** (level 10: 69% -> 46%; P10b's band for level-10 solos was
-65-82%). Checked: with fizzles keeping their energy (SpendsAction false), level-10 Verdant is 62% and level 5 63%, so
-most of the drop comes from spending the fizzled spell. With initiative order on, the same picture (level 10: Verdant
-66% -> 51%, Zephyr 65% -> 68%; pairs 76-80% -> 88-92%).
+With initiative order on, the same picture (level 10: Verdant 66 -> 33, Tempest 81 -> 88, pairs 89-92).
+
+**Open: solo Verdant.** Its solo Colossus fights already averaged about 18 rounds of the 20-round limit; a snap costs it
+one action (a fizzle, a pass or a Steady Roots), which pushes it into the limit. What was tried, level 10 solo Verdant:
+no counterplay 46%; fizzles keeping their energy 62%; cooldown 4 or 5 no change (solo, the Colossus holds one snap and
+it has to come round its deck again, so the cooldown rarely matters); Steady Roots in the deck 36% (it takes a damage
+card's place); bots holding energy when snapped 37%. So it is a damage-against-the-round-limit problem, not a fizzle
+one (P10b already noted Verdant solo short on damage).
+
+How Steady Roots is decked in the sims: `BalanceSim.schoolDeck` adds counter spells (Focus) only after every other
+unlock (a first try that put it at its level-3 slot pushed Ancient Guardian out of every Verdant deck: 0% against the
+Colossus); `boss.luau` swaps one Cinder Bolt for it against the Colossus.
 
 Hollow Sentinel and Thornling matrix (300 battles per row; neither has Static Snap): only Zephyr rows moved, by 4
 points or less (Gale Force now spends the interrupted enemy's card and energy). Tempest rows did not change.

@@ -105,6 +105,7 @@ ProgressionConfig.Unlocks = table.freeze({
 	zephyr_sky_sovereign = table.freeze({ own = 7, other = 10 }),
 	-- P9: cleanses (G34).
 	verdant_purify = table.freeze({ own = 6, other = 9 }),
+	verdant_steady_roots = table.freeze({ own = 3, other = 7 }), -- P14
 	ember_purifying_flame = table.freeze({ own = 7, other = 9 }),
 	glacier_winters_grace = table.freeze({ own = 7, other = 9 }),
 } :: { [string]: { own: number, other: number } })

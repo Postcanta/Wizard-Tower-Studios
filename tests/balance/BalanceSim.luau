@@ -15,6 +15,7 @@ local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
 local EnemyAI = require("@game/ServerScriptService/Server/Gameplay/EnemyAI")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
+local SpellSpeed = require("@game/ReplicatedStorage/Shared/Spells/SpellSpeed")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 type Battle = Battle.Battle
@@ -105,6 +106,7 @@ local function botRequest(battle: Battle, p: Participant): any
 	-- P6: a ward goes where the enemies' telegraphs say a single-target hit is coming (the biggest one), like a
 	-- player reading the HUD.
 	local incoming: { [Participant]: number } = {}
+	local snapped: Participant? = nil -- P14: an ally an enemy interrupt is aimed at this round
 	for _, foe in foes do
 		for _, action in foe.actions do
 			if action.kind == "Cast" then
@@ -114,6 +116,10 @@ local function botRequest(battle: Battle, p: Participant): any
 						local aimed = Battle.participant(battle, action.targetId)
 						if aimed then
 							incoming[aimed] = (incoming[aimed] or 0) + EnemyAI.averageDamage(s)
+							local focused = aimed.focusedRound and aimed.focusedRound >= battle.round
+							if effectOf(s, "Interrupt") and not focused then
+								snapped = aimed
+							end
 						end
 					end
 				end
@@ -180,6 +186,21 @@ local function botRequest(battle: Battle, p: Participant): any
 				if removed > 0 then
 					return (removed + extra) / spell.cost
 				end -- nothing to cleanse: valued like any shield, heal or boost below
+			end
+			if effectOf(spell, "Focus") then
+				-- P14: Steady Roots on the ally a telegraphed interrupt is aimed at (no one else's spell already on it).
+				local covered = false
+				for _, ally in allies do
+					for _, action in ally.actions do
+						if action.kind == "Cast" and action.targetId == (snapped and snapped.id) then
+							for _, card in ally.hand do
+								local s = SpellConfig.ById[card.spellId]
+								covered = covered or (card.cardId == action.cardId and effectOf(s, "Focus") ~= nil)
+							end
+						end
+					end
+				end
+				return if snapped and not covered then SHIELD_FIRST + ENEMY_TURN / spell.cost else 0
 			end
 			if effectOf(spell, "Evade") or effectOf(spell, "Deflect") then
 				-- P6: one enemy hit taken away (enemies pick other targets in a team, so it is worth less there);
@@ -278,6 +299,11 @@ local function botRequest(battle: Battle, p: Participant): any
 		return { kind = "Pass", battleId = battle.id, round = battle.round }
 	end
 	local spell = SpellConfig.ById[best.spellId]
+	-- P14: a telegraphed interrupt at this bot: a spell that isn't quick would only fizzle (spending its card and
+	-- energy), so it holds its energy instead, like a player reading the warning.
+	if snapped == p and SpellSpeed.of(spell) <= 0 then
+		return { kind = "Pass", battleId = battle.id, round = battle.round }
+	end
 	local ally = spell.targeting == "SingleAlly" or spell.targeting == "AllAllies"
 	local toHurt = hurt
 		and not effectOf(spell, "Charm")
@@ -288,6 +314,7 @@ local function botRequest(battle: Battle, p: Participant): any
 		then fallen.id -- G44
 		elseif effectOf(spell, "Bond") and partner then partner.id -- P5
 		elseif effectOf(spell, "Cleanse") and sick then sick.id -- P9
+		elseif effectOf(spell, "Focus") and snapped then snapped.id -- P14
 		elseif effectOf(spell, "Evade") or effectOf(spell, "Deflect") then wardee.id -- P6
 		elseif ally then (if toHurt then (hurt :: Participant).id else p.id)
 		else target.id
@@ -427,7 +454,13 @@ end
 
 -- G30: the deck a player of `school` has at `level` with no other changes: the starter deck plus two copies of every
 -- spell of their own school unlocked by then (ProgressionConfig.Unlocks), up to the deck size limit.
-function BalanceSim.schoolDeck(school: string, level: number): Deck
+-- P14: `counters`: deck one Steady Roots (in place of one off-school starter card) for an enemy with interrupts. A
+-- counter spell (Focus) otherwise only goes in when there is room after every other unlock, like a player would.
+local function isCounter(spell: SpellConfig.Spell): boolean
+	return effectOf(spell, "Focus") ~= nil
+end
+
+function BalanceSim.schoolDeck(school: string, level: number, counters: boolean?): Deck
 	local deck: Deck = table.clone(ProgressionConfig.StarterDecks[school :: any] :: any)
 	local size = 0
 	for _, copies in deck do
@@ -441,12 +474,29 @@ function BalanceSim.schoolDeck(school: string, level: number): Deck
 		end
 	end
 	table.sort(own, function(a, b)
+		local ca, cb = isCounter(SpellConfig.ById[a.id]), isCounter(SpellConfig.ById[b.id])
+		if ca ~= cb then
+			return cb -- P14: counters last
+		end
 		return if a.at ~= b.at then a.at < b.at else a.id < b.id
 	end)
 	for _, entry in own do
 		if size + 2 <= ProgressionConfig.Deck.MaxSize then
 			deck[entry.id] = 2
 			size += 2
+		end
+	end
+	if counters then
+		for _, entry in own do
+			if isCounter(SpellConfig.ById[entry.id]) and not deck[entry.id] then
+				for spellId, copies in deck do
+					if SpellConfig.ById[spellId].school ~= school and copies > 0 then
+						deck[spellId] = if copies > 1 then copies - 1 else nil
+						deck[entry.id] = 1
+						break
+					end
+				end
+			end
 		end
 	end
 	return deck
