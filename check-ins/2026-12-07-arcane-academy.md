@@ -501,6 +501,7 @@ the place. The game's Studio place is **Wizards**.
 - 2026-12-13: P12 open-world battles merged (d2fb3bf). Battles happen in dueling circles out in the world; nearby players can watch, and walk in to join at the next round (up to 4 players, 4 enemies). Rewards only for players who fought a round. 437 tests pass; the live multiplayer test is next.
 - 2026-12-13: P12a merged (5e1a172): fixed players not moving onto their seal when a battle starts near its circle (found in the published playtest).
 - 2026-12-13: A40 merged (259aeb6): the Blender quest arrow is uploaded and in the place, replacing the stand-in made of parts.
+- 2026-12-13: P13 merged (63f21dc): when a spell fizzles, the caster now starts its school rune, which flickers and pops with a school burst and a floating FIZZLE!, and the caster flinches. Sounds are still to be picked, and players can only fizzle once the proposal is approved.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
