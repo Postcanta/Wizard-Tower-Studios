@@ -625,8 +625,29 @@ local ENEMY_SPELLS: { Spell } = {
 	},
 }
 
+-- P16: balance prototypes, only when a sim turned them on (SpellExperiments; nothing in the game does).
+local SpellExperiments = require("./SpellExperiments")
+local HIDDEN: { any } = {}
+for _, name in SpellExperiments.active do
+	local patch = SpellExperiments.Patches[name]
+	for id, fields in (patch and patch.spells) or {} do
+		for _, list in { SPELLS, ENEMY_SPELLS } do
+			for _, spell in list :: { any } do
+				if spell.id == id then
+					for key, value in fields do
+						spell[key] = value
+					end
+				end
+			end
+		end
+	end
+	for _, spell in (patch and patch.add) or {} do
+		table.insert(HIDDEN, table.clone(spell))
+	end
+end
+
 local byId: { [string]: Spell } = {}
-for _, list in { SPELLS, ENEMY_SPELLS } do
+for _, list in { SPELLS, ENEMY_SPELLS, HIDDEN :: any } do
 	for _, spell in list do
 		table.freeze(spell.effects)
 		for _, effect in spell.effects do

@@ -26,6 +26,7 @@ local KINDS = {
 	"Interrupt",
 	"Bond",
 	"Vitality",
+	"Focused", -- P16
 	"Guarded",
 	"Storm",
 	"Vulnerable",
@@ -232,6 +233,12 @@ return function(T)
 			local used: { [number]: string } = {}
 			for _, kind in KINDS do
 				local slot = StatusIcons.Slots[kind]
+				if kind == "Focused" then -- P16: on the second sheet
+					T.equal(StatusIcons.Slots2.Focused, 0)
+					local o2 = string.match(fs.readFile("art/vfx/status-icons/icon_spec.py"), "ORDER2 = %[(.-)%]") or ""
+					T.equal(string.match(o2, '"(%a+)"'), "Focused", "icon_spec.py ORDER2 starts with Focused")
+					continue
+				end
 				T.truthy(slot ~= nil, `{kind} has an icon`)
 				if slot then
 					T.truthy(used[slot] == nil, `{kind}'s slot {slot} is its own`)
@@ -250,7 +257,11 @@ return function(T)
 				T.equal(StatusIcons.Slots[name], index, `{name} sits in the same slot in icon_spec.py`)
 				index += 1
 			end
-			T.equal(index, #KINDS + 5, "A batch 7: the four intents and Charging fill the last row")
+			T.equal(
+				index,
+				#KINDS + 4,
+				"A batch 7: the four intents and Charging fill the last row (P16: Focused is on sheet 2)"
+			)
 			for intent, icon in TelegraphArt.Icons do
 				T.truthy(StatusIcons.Slots[icon] ~= nil, `{intent}'s icon {icon} has a cell`)
 			end

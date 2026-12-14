@@ -402,20 +402,28 @@ def preview(sheet_px, folder):
 def main(preview_dir=None):
     os.makedirs(os.path.join(HERE, "svg"), exist_ok=True)
     os.makedirs(os.path.join(HERE, "png"), exist_ok=True)
-    sheet = np.zeros((ROWS * CELL, COLUMNS * CELL, 4), np.float32)
-    for slot, name in enumerate(spec.ORDER):
-        write_png(os.path.join(HERE, "png", f"{name}.png"), downsample(render(name, 256 * SS / CELL), SS))
-        r, c = divmod(slot, COLUMNS)
-        sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = downsample(render(name, SS), SS)
-        write_svg(os.path.join(HERE, "svg", f"{name}.svg"), name)
-        print("built", name, flush=True)
-    write_png(os.path.join(HERE, "StatusIcons.png"), sheet)
-    print("sheet", os.path.join(HERE, "StatusIcons.png"))
-    if preview_dir:
-        os.makedirs(preview_dir, exist_ok=True)
-        preview(sheet, preview_dir)
+    # P16: a second sheet (spec.ORDER2) once the first was full; only the second is built with "--second".
+    sheets = [(spec.ORDER2, "StatusIcons2.png")] if SECOND else [(spec.ORDER, "StatusIcons.png"), (spec.ORDER2, "StatusIcons2.png")]
+    for order, file in sheets:
+        sheet = np.zeros((ROWS * CELL, COLUMNS * CELL, 4), np.float32)
+        for slot, name in enumerate(order):
+            write_png(os.path.join(HERE, "png", f"{name}.png"), downsample(render(name, 256 * SS / CELL), SS))
+            r, c = divmod(slot, COLUMNS)
+            sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = downsample(render(name, SS), SS)
+            write_svg(os.path.join(HERE, "svg", f"{name}.svg"), name)
+            print("built", name, flush=True)
+        write_png(os.path.join(HERE, file), sheet)
+        print("sheet", os.path.join(HERE, file))
+        if preview_dir:
+            folder = os.path.join(preview_dir, file[:-4])
+            os.makedirs(folder, exist_ok=True)
+            preview(sheet, folder)
 
+
+SECOND = False
 
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    SECOND = "--second" in argv
+    argv = [a for a in argv if a != "--second"]
     main(argv[0] if argv else None)

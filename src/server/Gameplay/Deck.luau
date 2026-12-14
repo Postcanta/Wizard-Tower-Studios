@@ -3,6 +3,7 @@
 -- All randomness goes through the battle's injected RNG so battles can be replayed in tests.
 
 local Battle = require("../Combat/Battle")
+local SpellExperiments = require("@game/ReplicatedStorage/Shared/Spells/SpellExperiments") -- P16: sims only
 
 type Battle = Battle.Battle
 type Card = Battle.Card
@@ -41,12 +42,24 @@ function Deck.drawTo(battle: Battle, participant: Participant, handSize: number)
 	while #participant.hand < handSize do
 		if #participant.deck == 0 then
 			if #participant.discard == 0 or finite then
-				return
+				break -- P16: (was return) so the sim-only wand below still comes
 			end
 			participant.deck, participant.discard = participant.discard, {}
 			Deck.shuffle(battle, participant.deck)
 		end
 		table.insert(participant.hand, table.remove(participant.deck) :: Card)
+	end
+	-- P16C prototype (sims only): the wand. Out of cards (Wand), or always (WandAlways), the player holds a free
+	-- wand card; it comes back every round, so no card from the deck is used.
+	local always = SpellExperiments.isActive("WandAlways")
+	if finite and (always or SpellExperiments.isActive("Wand")) and (always or #participant.hand == 0) then
+		local has = false
+		for _, card in participant.hand do
+			has = has or card.spellId == "wand_attack"
+		end
+		if not has and #participant.hand < handSize + 1 then
+			table.insert(participant.hand, { cardId = Battle.newCardId(battle), spellId = "wand_attack" })
+		end
 	end
 end
 
