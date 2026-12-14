@@ -498,6 +498,7 @@ the place. The game's Studio place is **Wizards**.
 - 2026-12-13: P10n P0 stability merged (43f0e36). Tutorial confirmed working by the user after publishing (cause: the playtest ran an older build). Dev panel security reviewed, 3 new tests (other accounts' requests change nothing; every action leaves a loadable save). 416 tests pass. iOS fixes still to check on a phone.
 - 2026-12-13: P10o initiative validation merged (6121c3e). 17 parties of 1-4 players, 6 fights: +0.1 points overall, battle length unchanged, no defects; 418 tests pass. Initiative stays off until the user tries it in Studio and approves.
 - 2026-12-13: P10p reaction readability merged (c3744dc, Studio saved v158). Cards glow READY/MAYBE for reactions, targets show estimates, enemy reactions are warned and labelled, teammates see each other's chosen spell, spellbook has a Reactions tab. No combat rules or numbers changed; 429 tests pass.
+- 2026-12-13: P12 open-world battles merged (d2fb3bf). Battles happen in dueling circles out in the world; nearby players can watch, and walk in to join at the next round (up to 4 players, 4 enemies). Rewards only for players who fought a round. 437 tests pass; the live multiplayer test is next.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
