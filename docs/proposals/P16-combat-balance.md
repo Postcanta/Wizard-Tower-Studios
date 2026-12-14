@@ -41,7 +41,7 @@ numbers. Prototypes live in `src/shared/Spells/SpellExperiments.luau` and are on
 | Guardian 340-400 + Touch 175-195 | 63 | 65 | 33 | 38 | 90 | 78 | 34% | +1.2 / +12 |
 | Guardian 340-400 + Empower 30 | 61 | 60 | 30 | 38 | 93 | 78 | 40% | +0.4 / +6 |
 
-**Recommended** (needs approval): Ancient Guardian 280-340 -> 340-400, and Nature's Touch empower 20 -> 40 (+40% a
+**Applied on this branch (approved 2026-12-14):** Ancient Guardian 280-340 -> 340-400, and Nature's Touch empower 20 -> 40 (+40% a
 Vitality charge). Solo Verdant lands with the other schools (Colossus 65% vs Glacier 64 / Zephyr 65; boss 40% vs
 Ember 40 / Glacier 42), the round-limit share drops from 62% to 34%, and parties move about +1 point (noise). No
 healing number changes, so group healing is untouched; the empower change rewards healing with damage, which keeps
@@ -147,7 +147,8 @@ Not done: this needs you to publish v167 and real players. The checklist is in P
 
 ## Decisions for you
 
-1. Verdant: Ancient Guardian 340-400 and Nature's Touch empower 40 (or Touch + Empower, or neither).
+1. ~~Verdant~~: approved and applied (Ancient Guardian 340-400, Nature's Touch empower 40); the rerun matches the
+   prototype exactly.
 2. Deck progression table above (15/20/24/30 capacity, 5/4/3/3 copies, a 12-15 card starter deck) before finite
    decks are switched on.
 3. Exhaustion: keep today's rule (recommended), or prototype the wand in-game with the snap rule.

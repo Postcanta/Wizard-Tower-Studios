@@ -309,7 +309,7 @@ local SPELLS: { Spell } = {
 		cost = 2,
 		targeting = "SingleEnemy",
 		effects = { { kind = "Damage", min = 160, max = 180 } }, -- P10b: was 140-160 (Verdant solo short on damage)
-		empower = 20,
+		empower = 40, -- P16: was 20 (healing feeds Verdant's damage; solo Verdant was far behind)
 	},
 	{
 		id = "verdant_bloom",
@@ -352,10 +352,10 @@ local SPELLS: { Spell } = {
 		id = "verdant_ancient_guardian",
 		school = "Verdant",
 		displayName = "Ancient Guardian",
-		description = "An ancient treant crushes an enemy for 280-340 damage. Vitality makes it hit harder.",
+		description = "An ancient treant crushes an enemy for 340-400 damage. Vitality makes it hit harder.",
 		cost = 4,
 		targeting = "SingleEnemy",
-		effects = { { kind = "Damage", min = 280, max = 340 } },
+		effects = { { kind = "Damage", min = 340, max = 400 } }, -- P16: was 280-340 (less per energy than Nature's Touch)
 		empower = 20,
 	},
 	{

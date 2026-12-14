@@ -16,7 +16,14 @@ local SpellExperiments = {}
 SpellExperiments.active = {} :: { string }
 
 SpellExperiments.Patches = {
-	-- P16A: Verdant's own attack spells (no new spells).
+	-- P16A: Verdant's own attack spells (no new spells). VerdantGuardian and VerdantEmpower were approved and are now
+	-- the game's numbers (so they change nothing); VerdantBefore puts back the pre-P16 numbers, for comparison.
+	VerdantBefore = {
+		spells = {
+			verdant_natures_touch = { empower = 20 },
+			verdant_ancient_guardian = { effects = { { kind = "Damage", min = 280, max = 340 } } },
+		},
+	},
 	VerdantTouch = { -- Nature's Touch hits harder: 160-180 -> 190-210 (+18%)
 		spells = { verdant_natures_touch = { effects = { { kind = "Damage", min = 190, max = 210 } } } },
 	},
