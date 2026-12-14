@@ -109,6 +109,12 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	onPass = function()
 		send(BattleState.pass(state))
 	end,
+	onDiscard = function() -- P15
+		send(BattleState.discard(state))
+	end,
+	onDeck = function() -- P15
+		BattleState.toggleDeck(state)
+	end,
 	onLeave = function()
 		send(BattleState.leave(state))
 	end,

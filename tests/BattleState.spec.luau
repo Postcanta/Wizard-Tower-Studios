@@ -523,6 +523,68 @@ return function(T)
 		end
 	)
 
+	T.test("P15: finite decks: the deck counter and list, warnings, Discard, and why a fight was lost", function()
+		local function finite(deckLeft: number): BattleState.State
+			local state = BattleState.new()
+			local snapshot = CombatFixtures.planningSnapshot() :: any
+			snapshot.finiteDeck = true
+			BattleState.applySnapshot(state, snapshot)
+			local hand = CombatFixtures.privateHand() :: any
+			hand.pile = {
+				{ spellId = "ember_cinder_bolt", deck = deckLeft, hand = 1, used = 2 },
+				{ spellId = "glacier_crystal_barrier", deck = 0, hand = 1, used = 1 },
+			}
+			BattleState.applyHand(state, hand)
+			return state
+		end
+		-- Off: nothing new shows.
+		local plain = ready()
+		local off = BattleState.view(plain, NOW)
+		T.equal(off.deck, nil)
+		T.equal(off.discardEnabled, false)
+		BattleState.tapCard(plain, cardId("ember_cinder_bolt"), NOW)
+		T.equal(BattleState.discard(plain), nil, "no discards without finite decks")
+
+		local state = finite(5)
+		local view = BattleState.view(state, NOW)
+		T.equal((view.deck :: any).text, "Deck 5/10 · Used 3")
+		T.equal((view.deck :: any).warning, "None")
+		T.equal(view.discardEnabled, false, "nothing picked")
+		BattleState.toggleDeck(state)
+		view = BattleState.view(state, NOW)
+		T.equal((view.inspect :: any).title, "Your deck")
+		T.equal((view.inspect :: any).lines[1], "Cinder Bolt: 5 of 8 left to draw, 1 in hand")
+		T.equal(view.inspectHeld, true, "shown on phones too")
+		-- Pick a card: Discard is offered, and sends the card (it isn't the action).
+		BattleState.tapCard(state, cardId("ember_cinder_bolt"), NOW)
+		view = BattleState.view(state, NOW)
+		T.equal(view.discardEnabled, true)
+		T.truthy(string.find(view.hint, "(or Discard it)", 1, true))
+		local request = BattleState.discard(state) :: any
+		T.equal(request.kind, "Discard")
+		T.equal(request.cardId, cardId("ember_cinder_bolt"))
+		T.equal(state.submitted, false, "still free to act")
+		-- Warnings.
+		T.equal((BattleState.view(finite(2), NOW).deck :: any).warning, "Low")
+		T.truthy(string.find(BattleState.view(finite(2), NOW).hint, "Only 2 cards left to draw", 1, true))
+		local empty = BattleState.view(finite(0), NOW)
+		T.equal((empty.deck :: any).warning, "Empty")
+		T.equal(empty.hint, "Your deck is empty: these are your last cards.")
+		local out = finite(0)
+		local snapshot = CombatFixtures.planningSnapshot() :: any
+		snapshot.finiteDeck = true
+		snapshot.participants[1].exhausted = true
+		snapshot.participants[1].hasActed = true
+		snapshot.seq += 1
+		BattleState.applySnapshot(out, snapshot)
+		T.equal(BattleState.view(out, NOW).hint, "You're out of spells: you pass each round.")
+		-- Lost for want of spells.
+		T.equal(
+			BattleState.describe(out, { kind = "BattleEnded", outcome = "Defeat", reason = "OutOfSpells" } :: any),
+			"Defeat: out of spells"
+		)
+	end)
+
 	T.test(
 		"G42: an initiative battle labels cards, marks fast enemy plans, and shows and logs the turn order",
 		function()

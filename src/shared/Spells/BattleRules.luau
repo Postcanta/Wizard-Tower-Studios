@@ -159,6 +159,24 @@ BattleRules.Initiative = table.freeze({
 
 BattleRules.PlanningSeconds = 30
 BattleRules.MaxRounds = 20
+
+-- P15 (experimental, off): finite decks. A player's draw pile never refills: cast, fizzled and discarded cards are
+-- gone for the rest of the fight (enemies still reshuffle). Hands still draw back up to Player.HandSize each round and
+-- unplayed cards stay. Players may discard cards from their hand while planning (free, it isn't their action). The
+-- round limit stops deciding fights: a player with no cards left in hand or deck passes on their own; once every
+-- connected, living player is out at a round's start, the fight is lost at the end of the ExhaustedGraceRounds-th
+-- such round (nil: fight on until the party falls). SafetyRounds is a server-only backstop against endless fights
+-- (Defeat). The deck is rebuilt from the player's saved deck every fight and rematch.
+-- On: Enabled, or (in Studio only) the DevAttribute attribute (true) on ServerScriptService.
+-- DeckCapacity is the proposed deck size; the deck editor and saves still use ProgressionConfig.Deck (6-16 cards,
+-- 3 copies) until a change is approved. The sims use it (tests/balance).
+BattleRules.FiniteDeck = table.freeze({
+	Enabled = false,
+	DevAttribute = "FiniteDeckDev",
+	DeckCapacity = 20,
+	SafetyRounds = 50,
+	ExhaustedGraceRounds = 1 :: number?,
+})
 BattleRules.ShieldCap = 300
 BattleRules.MaxBurnsPerTarget = 3 -- per caster (G25)
 BattleRules.MaxPlayers = 4 -- P11: was 2 (ArenaLayout.ActiveSeals, enemy health past two players)

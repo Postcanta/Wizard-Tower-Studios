@@ -67,7 +67,14 @@ export type LeaveIntent = {
 	kind: "Leave",
 	battleId: BattleId,
 }
-export type ClientRequest = ActionIntent | RematchIntent | LeaveIntent
+-- P15 (finite decks only): throw a card from the hand onto the discard pile while planning. Not the action.
+export type DiscardIntent = {
+	kind: "Discard",
+	battleId: BattleId,
+	round: number,
+	cardId: CardInstanceId,
+}
+export type ClientRequest = ActionIntent | RematchIntent | LeaveIntent | DiscardIntent
 
 -- Why a request was refused. Shape reasons come from CombatValidation; battle reasons from the server battle (T10).
 export type RejectReason =
@@ -89,6 +96,7 @@ export type RejectReason =
 	| "NotInHand"
 	| "NotEnoughEnergy"
 	| "BadTarget"
+	| "NoDiscard" -- P15: discarding is off (no finite decks), or that card is the one chosen to cast
 
 -- Server -> the requesting player only, when a request is refused.
 export type RejectionNotice = {
@@ -137,6 +145,7 @@ export type ParticipantPublic = {
 	statuses: { StatusEffect },
 	handCount: number,
 	deckCount: number,
+	exhausted: boolean?, -- P15: finite decks: no cards left in hand or deck (it passes on its own)
 	discardCount: number,
 	hasActed: boolean, -- planning only: whether an action was accepted this round
 	connected: boolean,
@@ -160,6 +169,7 @@ export type BattleSnapshot = {
 	participants: { ParticipantPublic },
 	outcome: Outcome?,
 	initiative: boolean?, -- G42: this battle is ordered by initiative (not the legacy player-first order)
+	finiteDeck: boolean?, -- P15: decks don't reshuffle and players may discard (BattleRules.FiniteDeck)
 	-- G42: during Planning, in an initiative battle: the order the actions chosen so far will resolve in.
 	turnOrder: { TurnSlot }?,
 	circleId: string?, -- P12: the dueling circle (DuelCircles) it is fought in; nil: the Battle Gate's
@@ -186,7 +196,12 @@ export type PrivateHandSnapshot = {
 	participantId: ParticipantId,
 	round: number,
 	cards: { CardInHand },
+	-- P15, finite decks: every spell in the fight's deck, with its copies still in the draw pile, in hand, and used
+	-- (cast, fizzled or discarded). Sorted by spell id.
+	pile: { PileEntry }?,
 }
+
+export type PileEntry = { spellId: SpellId, deck: number, hand: number, used: number }
 
 -- Server -> all participants, in resolution order. Presentation only: never drives outcomes.
 export type PresentationEvent =
@@ -253,7 +268,7 @@ export type PresentationEvent =
 	-- G44: a fallen participant was brought back with `health`; its old statuses are gone.
 	| { kind: "Revived", sourceId: ParticipantId, targetId: ParticipantId, health: number }
 	| { kind: "Defeated", participantId: ParticipantId }
-	| { kind: "BattleEnded", outcome: Outcome }
+	| { kind: "BattleEnded", outcome: Outcome, reason: ("OutOfSpells" | "TimeLimit")? } -- P15: why, if not a knockout
 
 export type PresentationBatch = {
 	protocolVersion: number,

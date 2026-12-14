@@ -58,6 +58,8 @@ export type State = {
 	holdRowId: string?, -- P8b: the panel row held down by touch
 	holdCardId: string?, -- P8f: the card held down by touch (shows its details)
 	submitted: boolean, -- request sent this round, waiting for the server
+	deckOpen: boolean, -- P15: the deck list is shown (finite decks)
+	endReason: string?, -- P15: why the last battle ended, if not a knockout (BattleEnded reason)
 	rematchRequested: boolean,
 	leaving: boolean, -- Leave sent: waiting for the server to close the battle for us
 	notice: string?, -- short message for the hint line (refusals, "needs energy")
@@ -169,6 +171,10 @@ export type View = {
 	handLowered: boolean, -- P8f: spells are playing out: the hand sinks out of the battle's way until planning
 	initiative: boolean, -- P8f: the battle orders turns by initiative (card details say Fast / Slow)
 	passEnabled: boolean,
+	-- P15, finite decks: the selected card can be discarded now; the deck counter ("Deck 12/20 · Used 6") and how
+	-- urgent it is (Low: 3 or fewer left to draw; Empty: nothing left to draw; Out: nothing left to cast).
+	discardEnabled: boolean,
+	deck: { text: string, warning: "None" | "Low" | "Empty" | "Out" }?,
 	hint: string,
 	log: { string },
 	logOpen: boolean, -- P8c
@@ -207,6 +213,7 @@ local REJECT_TEXT: { [string]: string } = {
 	WrongPhase = "You can't do that right now",
 	Defeated = "You've been defeated this battle",
 	RateLimited = "Slow down a little",
+	NoDiscard = "You can't discard that card now", -- P15
 }
 
 function BattleState.new(): State
@@ -226,6 +233,8 @@ function BattleState.new(): State
 		holdRowId = nil,
 		holdCardId = nil,
 		submitted = false,
+		deckOpen = false,
+		endReason = nil,
 		rematchRequested = false,
 		leaving = false,
 		notice = nil,
@@ -323,6 +332,9 @@ function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot, now: 
 			state.pendingSnapshot = nil
 		end
 	end
+	if snapshot.phase == "Planning" and snapshot.round == 1 then
+		state.endReason = nil -- P15: a rematch began
+	end
 	if not current or current.battleId ~= snapshot.battleId then
 		-- A new battle: start clean, keeping a hand that already arrived for it.
 		local hand = state.hand
@@ -333,6 +345,8 @@ function BattleState.applySnapshot(state: State, snapshot: BattleSnapshot, now: 
 		state.submitted = false
 		state.rematchRequested = false
 		state.leaving = false
+		state.deckOpen = false -- P15
+		state.endReason = nil
 		state.notice = nil
 		state.noticeUntil = 0
 		state.log = {}
@@ -626,7 +640,14 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 	elseif e.kind == "Defeated" then
 		return `{nameOf(state, e.participantId)} fell`
 	elseif e.kind == "BattleEnded" then
-		return if e.outcome == "Victory" then "Victory!" else "Defeat"
+		if e.outcome == "Victory" then
+			return "Victory!"
+		elseif e.reason == "OutOfSpells" then
+			return "Defeat: out of spells" -- P15
+		elseif e.reason == "TimeLimit" then
+			return "Defeat: the battle ran too long" -- P15
+		end
+		return "Defeat"
 	end
 	return nil
 end
@@ -747,6 +768,11 @@ end
 -- Queues a round's events to be shown (U23) and returns how many seconds from `now` its effects start playing:
 -- after any batch still playing. Without `now`, the log lines are added at once and nothing waits.
 function BattleState.applyPresentation(state: State, batch: PresentationBatch, now: number?): number
+	for _, event in batch.events do
+		if event.kind == "BattleEnded" then
+			state.endReason = event.reason -- P15
+		end
+	end
 	if not now then
 		for _, event in batch.events do
 			pushLog(state, BattleState.describe(state, event))
@@ -1158,6 +1184,62 @@ function BattleState.pass(state: State): ClientRequest?
 	return { kind = "Pass", battleId = snapshot.battleId, round = snapshot.round }
 end
 
+-- P15: throw the selected card away (finite decks). It isn't the round's action.
+function BattleState.discard(state: State): ClientRequest?
+	local snapshot, cardId = state.snapshot, state.selectedCardId
+	if not snapshot or not snapshot.finiteDeck or not cardId or not BattleState.canAct(state) then
+		return nil
+	end
+	state.selectedCardId = nil
+	return { kind = "Discard", battleId = snapshot.battleId, round = snapshot.round, cardId = cardId }
+end
+
+-- P15: open or close the deck list.
+function BattleState.toggleDeck(state: State)
+	state.deckOpen = not state.deckOpen
+end
+
+-- P15: the deck counter and list (finite decks), from the private hand.
+local function deckInfo(
+	state: State
+): ({ text: string, warning: "None" | "Low" | "Empty" | "Out" }?, SpellDetails.Details?)
+	local hand, snapshot = state.hand, state.snapshot
+	local pile = hand and hand.pile
+	if not snapshot or not snapshot.finiteDeck or not pile then
+		return nil, nil
+	end
+	local left, inHand, used = 0, 0, 0
+	local lines = {}
+	for _, entry in pile do
+		left += entry.deck
+		inHand += entry.hand
+		used += entry.used
+		local spell = SpellConfig.get(entry.spellId)
+		local total = entry.deck + entry.hand + entry.used
+		table.insert(
+			lines,
+			`{if spell then spell.displayName else entry.spellId}: {entry.deck} of {total} left to draw`
+				.. (if entry.hand > 0 then `, {entry.hand} in hand` else "")
+		)
+	end
+	table.sort(lines)
+	local total = left + inHand + used
+	local warning: "None" | "Low" | "Empty" | "Out" = if left + inHand == 0
+		then "Out"
+		elseif left == 0 then "Empty"
+		elseif left <= 3 then "Low"
+		else "None"
+	local details: SpellDetails.Details = {
+		title = "Your deck",
+		school = "",
+		titleColor = "Gold",
+		header = `{total} cards · {left} to draw · {inHand} in hand · {used} used. No reshuffle.`,
+		lines = lines,
+		teamUps = {},
+	}
+	return { text = `Deck {left}/{total} · Used {used}`, warning = warning }, details
+end
+
 function BattleState.rematch(state: State): ClientRequest?
 	local snapshot = state.snapshot
 	if not snapshot or snapshot.phase ~= "Finished" or state.rematchRequested then
@@ -1469,6 +1551,8 @@ function BattleState.view(state: State, now: number): View
 			and snapshot.phase ~= "Finished"
 			and (snapshot.phase ~= "Planning" or BattleState.isPlaying(state)),
 		passEnabled = BattleState.canAct(state),
+		discardEnabled = false,
+		deck = nil,
 		hint = "",
 		log = table.clone(state.log),
 		logOpen = state.logOpen,
@@ -1565,6 +1649,13 @@ function BattleState.view(state: State, now: number): View
 	end
 	local held = rowDetails(state.holdRowId)
 	view.inspect, view.inspectHeld = held or rowDetails(state.hoverRowId), held ~= nil
+	-- P15: the deck counter; its list shows in the details panel while open (a held or hovered row wins).
+	local deck, deckDetails = deckInfo(state)
+	view.deck = if snapshot.phase ~= "Finished" then deck else nil
+	if deckDetails and state.deckOpen and not view.inspect and snapshot.phase ~= "Finished" then
+		view.inspect, view.inspectHeld = deckDetails, true
+	end
+	view.discardEnabled = snapshot.finiteDeck == true and state.selectedCardId ~= nil and BattleState.canAct(state)
 
 	-- A batch 7: the callout showing now.
 	for _, item in state.callouts do
@@ -1594,11 +1685,19 @@ function BattleState.view(state: State, now: number): View
 	elseif not state.myId and BattleState.joining(state) then
 		view.hint = "Joining next round..." -- P12: walked in; in at the start of the next round
 	elseif snapshot.phase == "Finished" then
-		view.hint = if snapshot.outcome == "Victory" then "Victory!" else "Defeat. Try more attack spells in your deck."
+		view.hint = if snapshot.outcome == "Victory"
+			then "Victory!"
+			elseif
+				state.endReason == "OutOfSpells"
+			then "Defeat: your party ran out of spells. Bring a bigger deck." -- P15
+			elseif state.endReason == "TimeLimit" then "Defeat: the battle ran too long."
+			else "Defeat. Try more attack spells in your deck."
 	elseif snapshot.phase ~= "Planning" then
 		view.hint = "Spells are resolving..."
 	elseif mine and mine.health <= 0 then
 		view.hint = "You were defeated. Your team fights on."
+	elseif mine and mine.exhausted then
+		view.hint = "You're out of spells: you pass each round." -- P15
 	elseif state.submitted or (mine and mine.hasActed) then
 		view.hint = waitingFor(state)
 		local order = snapshot.turnOrder -- G42: the projected order so far
@@ -1611,8 +1710,15 @@ function BattleState.view(state: State, now: number): View
 		view.hint = `Tap {spell.displayName} again to cast it on your whole team`
 	elseif spell then
 		view.hint = `Choose a target for {spell.displayName}`
+	elseif deck and deck.warning == "Empty" then
+		view.hint = "Your deck is empty: these are your last cards." -- P15
+	elseif deck and deck.warning == "Low" then
+		view.hint = `Pick a card, or Pass. Only {string.match(deck.text, "Deck (%d+)")} cards left to draw.` -- P15
 	else
 		view.hint = "Pick a card, or Pass"
+	end
+	if view.discardEnabled and spell then
+		view.hint ..= " (or Discard it)" -- P15
 	end
 	return view
 end
