@@ -178,6 +178,9 @@ function ProgressHub.loadout(hub: Hub, player: PlayerRef): Battle.Loadout?
 		bonusPower = bonuses.power,
 		bonusEnergy = ProgressionConfig.levelEnergy(data.level),
 		school = data.school, -- P10h: their seal's color in the arena
+		finiteDeck = data.level >= ProgressionConfig.FiniteDeck.FromLevel, -- P17 (if finite decks are on)
+		wand = data.equipped.Wand, -- P17: Equipment (no combat row: the default wand)
+		deckItem = data.equipped.Deck, -- P17: no deck items yet
 	}
 end
 

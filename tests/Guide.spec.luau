@@ -239,7 +239,11 @@ return function(T)
 		local guide = sent[#sent].view.guide
 		T.equal(guide.tipsOn, false)
 		T.equal(guide.done, true)
-		T.equal(#guide.seen, #GuideConfig.Tips)
+		local early = 0
+		for _, tip in GuideConfig.Tips do
+			early += if tip.late then 0 else 1
+		end
+		T.equal(#guide.seen, early, "every early tip (P17: the late deck tips stay for level 3)")
 		T.equal(GuideConfig.needsGuide(data), false, "skipping skips the guided battle too")
 		-- Saved as claimed keys: a reload keeps them.
 		local reloaded = Profile.migrate(data, 0) :: Profile.ProfileData
@@ -367,6 +371,33 @@ return function(T)
 			end
 			T.truthy(layout.partyRows[2] ~= nil, `{screen.name}: a second party row`)
 		end
+	end)
+
+	T.test("P17: the deck tips show from level 3 even after the first battles or Skip; one at a time", function()
+		local g = GuideTips.new()
+		GuideTips.applyView(g, { tipsOn = false, seen = {}, done = true })
+		local ctx: any = {
+			visible = true,
+			planning = true,
+			round = 4,
+			guided = false,
+			players = 1,
+			picked = false,
+			cards = 5,
+			cardsLocked = false,
+			teamUps = false,
+			enemyPlans = false,
+			finite = false,
+			wand = false,
+		}
+		T.equal(GuideTips.step(g, ctx), nil, "nothing for a reshuffling deck")
+		ctx.finite, ctx.wand = true, true
+		T.equal((GuideTips.step(g, ctx) :: any).id, "deck_finite")
+		T.equal(GuideTips.dismiss(g), "deck_finite")
+		T.equal((GuideTips.step(g, ctx) :: any).id, "wand")
+		GuideTips.dismiss(g)
+		ctx.picked = true
+		T.equal((GuideTips.step(g, ctx) :: any).id, "deck_discard")
 	end)
 
 	T.test("P10c: every tip has an id, anchor and words", function()

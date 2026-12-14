@@ -178,8 +178,7 @@ BattleRules.MaxRounds = 20
 BattleRules.Wand = table.freeze({
 	Enabled = false,
 	DevAttribute = "WandDev",
-	CardId = "wand",
-	SpellId = "wand_spark",
+	CardId = "wand", -- the attack itself (damage, look) comes from the player's wand: Equipment
 })
 
 BattleRules.FiniteDeck = table.freeze({

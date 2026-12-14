@@ -170,7 +170,6 @@ export type BattleSnapshot = {
 	outcome: Outcome?,
 	initiative: boolean?, -- G42: this battle is ordered by initiative (not the legacy player-first order)
 	finiteDeck: boolean?, -- P15: decks don't reshuffle and players may discard (BattleRules.FiniteDeck)
-	wand: boolean?, -- P17: players have the wand (BattleRules.Wand): cast its card id for a free weak attack
 	-- G42: during Planning, in an initiative battle: the order the actions chosen so far will resolve in.
 	turnOrder: { TurnSlot }?,
 	circleId: string?, -- P12: the dueling circle (DuelCircles) it is fought in; nil: the Battle Gate's
@@ -200,6 +199,8 @@ export type PrivateHandSnapshot = {
 	-- P15, finite decks: every spell in the fight's deck, with its copies still in the draw pile, in hand, and used
 	-- (cast, fizzled or discarded). Sorted by spell id.
 	pile: { PileEntry }?,
+	-- P17: with the wand (BattleRules.Wand): its attack's spell id. Cast as the card BattleRules.Wand.CardId.
+	wand: SpellId?,
 }
 
 export type PileEntry = { spellId: SpellId, deck: number, hand: number, used: number }

@@ -9,6 +9,7 @@ export type Patch = {
 	spells: { [string]: { [string]: any } }?,
 	add: { { [string]: any } }?,
 	enemyHealth: { [string]: number }?,
+	wands: { [string]: { [string]: any } }?, -- P17: fields of an Equipment wand row
 }
 
 local SpellExperiments = {}
@@ -44,9 +45,9 @@ SpellExperiments.Patches = {
 	},
 	-- P16B/C: encounter length.
 	ColossusShorter = { enemyHealth = { stormbound_colossus = 0.85 } },
-	-- P17: the wand's damage (BattleRules.Wand; 30-40 in the game data).
-	WandWeak = { spells = { wand_spark = { effects = { { kind = "Damage", min = 20, max = 30 } } } } },
-	WandStrong = { spells = { wand_spark = { effects = { { kind = "Damage", min = 45, max = 55 } } } } },
+	-- P17: the default wand's damage (Equipment; 30-40 in the game data).
+	WandWeak = { wands = { apprentice_wand = { damage = { min = 20, max = 30 } } } },
+	WandStrong = { wands = { apprentice_wand = { damage = { min = 45, max = 55 } } } },
 } :: { [string]: Patch }
 
 function SpellExperiments.isActive(name: string): boolean

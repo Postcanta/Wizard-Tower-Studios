@@ -530,9 +530,10 @@ return function(T)
 		T.equal(plain.selectedCardId, nil, "no wand without the flag")
 		local state = BattleState.new()
 		local snapshot = CombatFixtures.planningSnapshot() :: any
-		snapshot.wand = true
 		BattleState.applySnapshot(state, snapshot)
-		BattleState.applyHand(state, CombatFixtures.privateHand())
+		local withWand = CombatFixtures.privateHand() :: any
+		withWand.wand = "wand_spark"
+		BattleState.applyHand(state, withWand)
 		local view = BattleState.view(state, NOW)
 		T.equal((view.wand :: any).enabled, true)
 		T.equal((view.wand :: any).selected, false)
@@ -541,7 +542,7 @@ return function(T)
 		T.equal((view.wand :: any).selected, true)
 		T.equal(view.hint, "Choose a target for Wand Spark")
 		T.truthy(BattleState.validTargets(state)["E1"], "enemies are targets")
-		BattleState.applyHand(state, CombatFixtures.privateHand())
+		BattleState.applyHand(state, withWand)
 		T.equal(state.selectedCardId, "wand", "a new hand keeps it picked")
 		local request = BattleState.tapTarget(state, "E1") :: any
 		T.equal(request.cardId, "wand")

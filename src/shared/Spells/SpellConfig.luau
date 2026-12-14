@@ -627,18 +627,22 @@ local ENEMY_SPELLS: { Spell } = {
 }
 
 -- P17: the wand's spell (BattleRules.Wand): in ById, in no deck, unlock or SpellConfig.All.
-local BASIC: { Spell } = {
-	{
-		id = "wand_spark",
+-- Built from the wands (Equipment): each wand's attack, with that wand's damage, so a new wand needs no spell here.
+local Equipment = require("../Progression/Equipment")
+local BASIC: { Spell } = {}
+for _, wand in Equipment.Wands do
+	local d = wand.damage
+	table.insert(BASIC, {
+		id = wand.spellId,
 		school = "Arcane" :: any,
 		displayName = "Wand Spark",
-		description = "A spark from your wand: 30-40 damage. Free: no card and no energy. Can't start a team-up.",
+		description = `A spark from your wand: {d.min}-{d.max} damage. Free: no card and no energy. Can't start a team-up.`,
 		cost = 0,
 		targeting = "SingleEnemy",
-		effects = { { kind = "Damage", min = 30, max = 40 } },
+		effects = { { kind = "Damage", min = d.min, max = d.max } },
 		basic = true,
-	},
-}
+	})
+end
 
 -- P16: balance prototypes, only when a sim turned them on (SpellExperiments; nothing in the game does).
 local SpellExperiments = require("./SpellExperiments")

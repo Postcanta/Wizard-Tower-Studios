@@ -7,13 +7,16 @@
 -- the first time each matters, in any battle; each shows once per player. "Skip tips" ends them all, and the guided
 -- battle with them. All of it is saved as Profile.claimed keys, so no save migration is needed.
 
-export type Anchor = "TopBar" | "Hand" | "MyRow" | "Enemies"
+export type Anchor = "TopBar" | "Hand" | "MyRow" | "Enemies" | "Deck" | "Wand"
 
 export type Tip = {
 	id: string,
 	anchor: Anchor, -- the HUD region it points at (HudLayout)
 	title: string,
 	text: string,
+	-- P17: a tip for later in the game (the move to finite decks at ProgressionConfig.FiniteDeck.FromLevel): it shows
+	-- the first time it matters whenever that is, past the first battles too, and "Skip tips" (early on) doesn't skip it.
+	late: boolean?,
 }
 
 local GuideConfig = {}
@@ -66,6 +69,28 @@ local TIPS: { Tip } = {
 		anchor = "Hand",
 		title = "Team-ups",
 		text = 'With friends, some spells set off a team-up after an ally\'s school. Look for "Sets off" on a card.',
+	},
+	-- P17: the short deck tutorial, in a player's first fights with a finite deck (from level 3).
+	{
+		id = "deck_finite",
+		anchor = "Deck",
+		title = "Your deck runs out now",
+		text = "From level 3, each card is used once per fight. This shows how many are left to draw. Tap it to see your deck.",
+		late = true,
+	},
+	{
+		id = "deck_discard",
+		anchor = "Deck",
+		title = "Discard",
+		text = "Don't need this card now? Tap Discard to throw it away and draw a fresh one. It doesn't use your turn.",
+		late = true,
+	},
+	{
+		id = "wand",
+		anchor = "Wand",
+		title = "Your wand",
+		text = "No card worth playing? Tap Wand, then an enemy, for a small free hit. It uses your turn, but no card or energy.",
+		late = true,
 	},
 }
 
@@ -130,7 +155,9 @@ end
 -- "Skip tips": every tip seen, the guided battle done, and no more tips.
 function GuideConfig.skip(data: Progress)
 	for _, tip in TIPS do
-		data.claimed[GuideConfig.tipKey(tip.id)] = true
+		if not tip.late then -- P17: later tips stay
+			data.claimed[GuideConfig.tipKey(tip.id)] = true
+		end
 	end
 	data.claimed[GuideConfig.DoneKey] = true
 	data.claimed[GuideConfig.SkippedKey] = true

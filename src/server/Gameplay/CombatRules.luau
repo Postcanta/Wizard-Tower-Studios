@@ -412,9 +412,8 @@ function CombatRules.new(): Battle.Rules
 	-- The spell a card in the caster's hand casts, or the wand's (P17) for its card when the battle has the wand.
 	local function castSpell(battle: Battle, caster: Participant, cardId: string): Spell?
 		if cardId == BattleRules.Wand.CardId then
-			return if caster.kind == "Player" and Battle.wandOn(battle)
-				then SpellConfig.ById[BattleRules.Wand.SpellId]
-				else nil
+			local id = Battle.wandSpell(battle, caster) -- P17: their wand's (Equipment)
+			return if id then SpellConfig.ById[id] else nil
 		end
 		local index = Deck.findInHand(caster, cardId)
 		return if index then SpellConfig.ById[caster.hand[index].spellId] else nil

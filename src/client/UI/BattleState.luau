@@ -1073,7 +1073,7 @@ local function selectedSpell(state: State): SpellConfig.Spell?
 		return nil
 	end
 	if state.selectedCardId == BattleRules.Wand.CardId then
-		return SpellConfig.get(BattleRules.Wand.SpellId) -- P17
+		return if hand.wand then SpellConfig.get(hand.wand) else nil -- P17
 	end
 	for _, card in hand.cards do
 		if card.cardId == state.selectedCardId then
@@ -1192,7 +1192,7 @@ end
 -- P15: throw the selected card away (finite decks). It isn't the round's action.
 function BattleState.discard(state: State): ClientRequest?
 	local snapshot, cardId = state.snapshot, state.selectedCardId
-	if not snapshot or not snapshot.finiteDeck or not cardId or not BattleState.canAct(state) then
+	if not snapshot or not (state.hand and state.hand.pile) or not cardId or not BattleState.canAct(state) then
 		return nil
 	end
 	state.selectedCardId = nil
@@ -1202,7 +1202,7 @@ end
 -- P17: pick the wand (or put it down): then a target, like a single-target card.
 function BattleState.tapWand(state: State)
 	local snapshot = state.snapshot
-	if not snapshot or not snapshot.wand or not BattleState.canAct(state) then
+	if not snapshot or not (state.hand and state.hand.wand) or not BattleState.canAct(state) then
 		return
 	end
 	local id = BattleRules.Wand.CardId
@@ -1673,11 +1673,13 @@ function BattleState.view(state: State, now: number): View
 	if deckDetails and state.deckOpen and not view.inspect and snapshot.phase ~= "Finished" then
 		view.inspect, view.inspectHeld = deckDetails, true
 	end
-	view.discardEnabled = snapshot.finiteDeck == true
+	view.discardEnabled = state.hand ~= nil
+		and state.hand.pile ~= nil -- P17: this player's deck is finite
 		and state.selectedCardId ~= nil
 		and state.selectedCardId ~= BattleRules.Wand.CardId
 		and BattleState.canAct(state)
-	if snapshot.wand then -- P17
+	local hasWand = state.hand ~= nil and state.hand.wand ~= nil
+	if hasWand then -- P17
 		view.wand = {
 			enabled = BattleState.canAct(state),
 			selected = state.selectedCardId == BattleRules.Wand.CardId,
@@ -1724,9 +1726,9 @@ function BattleState.view(state: State, now: number): View
 	elseif mine and mine.health <= 0 then
 		view.hint = "You were defeated. Your team fights on."
 	elseif mine and mine.exhausted then
-		view.hint = if snapshot.wand and not spell
+		view.hint = if hasWand and not spell
 			then "You're out of spells: fight on with your Wand." -- P17
-			elseif snapshot.wand then `Choose a target for {spell.displayName}`
+			elseif hasWand then `Choose a target for {spell.displayName}`
 			else "You're out of spells: you pass each round." -- P15
 	elseif state.submitted or (mine and mine.hasActed) then
 		view.hint = waitingFor(state)

@@ -4,8 +4,10 @@
 -- the party losing, and the safety backstop stays. Off by default: casting its card is refused.
 local Battle = require("@game/ServerScriptService/Server/Combat/Battle")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local Equipment = require("@game/ReplicatedStorage/Shared/Progression/Equipment")
 local CombatRules = require("@game/ServerScriptService/Server/Gameplay/CombatRules")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
+local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
 local ReactionRules = require("@game/ReplicatedStorage/Shared/Spells/ReactionRules")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 
@@ -116,9 +118,9 @@ return function(T)
 		local h = start(1)
 		T.equal(submit(h, "P1", { kind = "Cast", cardId = WAND, targetId = "E1" }), "NotInHand")
 		for _, spell in SpellConfig.All do
-			T.truthy(spell.id ~= BattleRules.Wand.SpellId, "not a player spell")
+			T.truthy(spell.id ~= Equipment.wand().spellId, "not a player spell")
 		end
-		local spark = SpellConfig.ById[BattleRules.Wand.SpellId]
+		local spark = SpellConfig.ById[Equipment.wand().spellId]
 		T.truthy(spark ~= nil and spark.cost == 0 and spark.basic == true, "free, basic")
 		local setsOff, setsUp = ReactionRules.roles(spark :: any)
 		T.equal(#setsOff + #setsUp, 0, "no team-up starts or ends with it")
@@ -130,7 +132,7 @@ return function(T)
 		local hand, energy, before = #p1.hand, p1.energy, get(h, "E1").health
 		quietEnemy(h)
 		T.equal(submit(h, "P1", { kind = "Cast", cardId = WAND, targetId = "E1" }), nil)
-		local spark = SpellConfig.ById[BattleRules.Wand.SpellId].effects[1] :: any
+		local spark = SpellConfig.ById[Equipment.wand().spellId].effects[1] :: any
 		local hit = before - get(h, "E1").health
 		T.truthy(hit >= spark.min and hit <= spark.max, `hit {hit}`)
 		T.equal(#p1.hand, hand, "no card used")
@@ -174,25 +176,67 @@ return function(T)
 		T.equal(ended(h).reason, "TimeLimit")
 	end)
 
-	T.test("P17: finite deck limits by level; starter decks use level-1 spells only, within the limits", function()
+	T.test("P17: deck limits come from the equipped deck; finite only from FromLevel; today's rules below", function()
 		local expect = { [1] = 16, [2] = 16, [3] = 20, [4] = 20, [5] = 24, [6] = 24, [7] = 28, [9] = 28, [10] = 30 }
 		for level, size in expect do
-			local cap, copies = ProgressionConfig.deckLimits(level)
+			local cap, copies = Equipment.deckLimits(level)
 			T.equal(cap, size, `level {level}`)
 			T.equal(copies, 5)
 		end
-		T.equal(ProgressionConfig.deckLimits(1, 4), 20, "an extra-capacity bonus adds on")
-		for school, deck in ProgressionConfig.FiniteDeck.StarterDecks do
-			local total = 0
-			for spellId, n in deck do
-				total += n
-				T.truthy(n <= ProgressionConfig.FiniteDeck.MaxCopies, `{school} {spellId} copies`)
-				local unlock = ProgressionConfig.Unlocks[spellId]
-				local spell = SpellConfig.ById[spellId]
-				local at = if spell.school == school then unlock.own else unlock.other
-				T.equal(at, 1, `{school}: {spellId} is a level-1 spell`)
-			end
-			T.truthy(total >= 12 and total <= ProgressionConfig.deckLimits(1), `{school} starter {total}`)
+		T.equal(Equipment.deck("no_such_deck").id, Equipment.DefaultDeck, "unknown deck: the default")
+		T.equal(Equipment.wand("adept_wand").id, Equipment.DefaultWand, "a wand without a combat row: the default")
+		local data = Profile.new(1)
+		data.school = "Verdant"
+		data.deck = table.clone(ProgressionConfig.StarterDecks.Verdant)
+		data.level = 2
+		local below = Profile.deckLimits(data, true)
+		T.equal(below.finite, false, "level 2 keeps today's deck")
+		T.equal(below.max, ProgressionConfig.Deck.MaxSize)
+		T.equal(Profile.topUpDeck(data, true), 0, "no fill-up below FromLevel")
+		data.level = ProgressionConfig.FiniteDeck.FromLevel
+		local at = Profile.deckLimits(data, true)
+		T.equal(at.finite, true)
+		T.equal(at.max, 20)
+		T.equal(at.copies, 5)
+		T.equal(at.min, ProgressionConfig.Deck.MinSize, "nothing makes a player fill the deck")
+		T.equal(Profile.deckLimits(data).finite, BattleRules.FiniteDeck.Enabled, "the flag decides (off)")
+		-- The one-time fill-up: up to capacity, unlocked spells only, within the copy limit; a valid deck.
+		local added = Profile.topUpDeck(data, true)
+		local total = 0
+		for id, n in data.deck do
+			total += n
+			T.truthy(Profile.isUnlocked(data, id), `{id} unlocked`)
+			T.truthy(n <= 5, `{id} copies`)
 		end
+		T.equal(total, 20)
+		T.equal(added, 13)
+		T.equal(Profile.topUpDeck(data, true), 0, "once only")
+	end)
+
+	T.test("P17: a battle of players below FromLevel plays as today; mixed parties: per player", function()
+		local function battle(levels: { boolean })
+			local players = {}
+			for i, finite in levels do
+				table.insert(players, { id = `P{i}`, displayName = `P{i}`, loadout = { finiteDeck = finite } })
+			end
+			return Battle.new({
+				battleId = "b",
+				players = players,
+				enemies = { { id = "E1", displayName = "Hollow Sentinel" } },
+				rules = CombatRules.new(),
+				callbacks = { snapshot = function() end, hand = function() end, presentation = function() end } :: any,
+				clock = function()
+					return 0
+				end,
+				finiteDeck = true,
+			} :: any)
+		end
+		local low = battle({ false, false })
+		T.equal(Battle.finiteDeckOn(low), false)
+		T.equal(low.maxRounds, BattleRules.MaxRounds, "the usual round limit")
+		local mixed = battle({ false, true })
+		T.equal(Battle.finiteDeckOn(mixed), true)
+		T.equal(Battle.finiteFor(mixed, Battle.participant(mixed, "P1") :: any), false, "level 1-2 reshuffles")
+		T.equal(Battle.finiteFor(mixed, Battle.participant(mixed, "P2") :: any), true)
 	end)
 end

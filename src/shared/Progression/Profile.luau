@@ -7,6 +7,8 @@
 
 local ItemConfig = require("@game/ReplicatedStorage/Shared/Progression/ItemConfig")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
+local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local Equipment = require("@game/ReplicatedStorage/Shared/Progression/Equipment")
 local QuestConfig = require("@game/ReplicatedStorage/Shared/Progression/QuestConfig")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
@@ -105,7 +107,7 @@ function Profile.migrate(raw: unknown, now: number): (ProfileData?, string?)
 	if type(old.deck) == "table" then
 		for id, copies in old.deck do
 			if type(id) == "string" and SpellConfig.get(id) then
-				local n = wholeNumber(copies, 0, Config.Deck.MaxCopies, 0)
+				local n = wholeNumber(copies, 0, math.max(Config.Deck.MaxCopies, Equipment.deck().maxCopies), 0) -- P17
 				if n > 0 then
 					data.deck[id] = n
 				end
@@ -173,8 +175,72 @@ function Profile.unlockedSpells(data: ProfileData): { string }
 	return list
 end
 
+export type DeckLimits = { min: number, max: number, copies: number, finite: boolean }
+
+-- P17: whether this player's deck is finite in fights: finite decks on (BattleRules.FiniteDeck) and at or above
+-- ProgressionConfig.FiniteDeck.FromLevel.
+function Profile.finiteDeck(data: ProfileData): boolean
+	return BattleRules.FiniteDeck.Enabled and data.level >= Config.FiniteDeck.FromLevel
+end
+
+-- P17: the deck rules for this player: today's (ProgressionConfig.Deck), or with a finite deck their equipped deck's
+-- (Equipment) at their level. The smallest deck stays MinSize: nothing makes a player fill a deck.
+function Profile.deckLimits(data: ProfileData, finite: boolean?): DeckLimits -- `finite`: tests override the flag
+	if
+		not (if finite ~= nil then finite and data.level >= Config.FiniteDeck.FromLevel else Profile.finiteDeck(data))
+	then
+		return { min = Config.Deck.MinSize, max = Config.Deck.MaxSize, copies = Config.Deck.MaxCopies, finite = false }
+	end
+	local max, copies = Equipment.deckLimits(data.level, data.school, data.equipped and data.equipped.Deck)
+	return { min = Config.Deck.MinSize, max = max, copies = copies, finite = true }
+end
+
+-- P17: once, on reaching FiniteDeck.FromLevel with finite decks on: fills a smaller deck up to the level's capacity
+-- with unlocked spells: more copies of the spells already in it first (own school first), then other unlocked spells
+-- of their school, then the rest, one copy at a time in turns, within the copy limit. Returns how many cards it added.
+function Profile.topUpDeck(data: ProfileData, finite: boolean?): number
+	local limits = Profile.deckLimits(data, finite)
+	if not limits.finite or data.school == nil or data.claimed[Config.FiniteDeck.TopUpKey] then
+		return 0
+	end
+	data.claimed[Config.FiniteDeck.TopUpKey] = true
+	local total = 0
+	for _, copies in data.deck do
+		total += copies
+	end
+	local order: { string } = {}
+	for _, pass in { 1, 2, 3, 4 } do
+		for _, id in Profile.unlockedSpells(data) do
+			local inDeck = (data.deck[id] or 0) > 0
+			local own = (SpellConfig.get(id) :: any).school == data.school
+			if
+				(pass == 1 and inDeck and own)
+				or (pass == 2 and inDeck and not own)
+				or (pass == 3 and not inDeck and own)
+				or (pass == 4 and not inDeck and not own)
+			then
+				table.insert(order, id)
+			end
+		end
+	end
+	local added, progress = 0, true
+	while total < limits.max and progress do
+		progress = false
+		for _, id in order do
+			if total < limits.max and (data.deck[id] or 0) < limits.copies then
+				data.deck[id] = (data.deck[id] or 0) + 1
+				total += 1
+				added += 1
+				progress = true
+			end
+		end
+	end
+	return added
+end
+
 -- Checks a deck against the rules for this player. Returns true, or false and a reason.
 function Profile.validateDeck(data: ProfileData, deck: unknown): (boolean, string?)
+	local limits = Profile.deckLimits(data) -- P17
 	if data.school == nil then
 		return false, "pick a school first"
 	end
@@ -189,16 +255,16 @@ function Profile.validateDeck(data: ProfileData, deck: unknown): (boolean, strin
 		if type(copies) ~= "number" or copies ~= math.floor(copies) or copies < 0 then
 			return false, `bad copy count for {id}`
 		end
-		if copies > Config.Deck.MaxCopies then
-			return false, `at most {Config.Deck.MaxCopies} copies of {id}`
+		if copies > limits.copies then
+			return false, `at most {limits.copies} copies of {id}`
 		end
 		if copies > 0 and not Profile.isUnlocked(data, id) then
 			return false, `{id} is not unlocked yet`
 		end
 		total += copies
 	end
-	if total < Config.Deck.MinSize or total > Config.Deck.MaxSize then
-		return false, `deck must have {Config.Deck.MinSize}-{Config.Deck.MaxSize} cards, has {total}`
+	if total < limits.min or total > limits.max then
+		return false, `deck must have {limits.min}-{limits.max} cards, has {total}`
 	end
 	return true, nil
 end

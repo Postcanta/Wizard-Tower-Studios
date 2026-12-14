@@ -37,7 +37,7 @@ end
 
 -- Draw up to handSize. An empty deck takes the shuffled discard pile, except a player's with finite decks (P15).
 function Deck.drawTo(battle: Battle, participant: Participant, handSize: number)
-	local finite = participant.kind == "Player" and Battle.finiteDeckOn(battle)
+	local finite = Battle.finiteFor(battle, participant) -- P17: per player
 	while #participant.hand < handSize do
 		if #participant.deck == 0 then
 			if #participant.discard == 0 or finite then

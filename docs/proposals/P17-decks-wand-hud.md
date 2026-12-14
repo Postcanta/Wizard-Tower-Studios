@@ -5,28 +5,42 @@ Branch `g/P17-decks-wand-hud` (from 54d5127). Combat only. Everything new is off
 `ServerScriptService` attributes `FiniteDeckDev` and `WandDev` turn them on for testing. Nothing was uploaded,
 published or merged, and nothing changes for players until the flags go on.
 
-## 1. Deck progression (data only until finite decks go on)
+## 1. Deck progression (P17b, as decided 2026-12-14)
 
-`ProgressionConfig.FiniteDeck` and `ProgressionConfig.deckLimits(level, bonus)`:
+- **Levels 1-2 are unchanged.** They keep today's 7-card reshuffling starter decks.
+- **Finite decks start at level 3, per player** (`ProgressionConfig.FiniteDeck.FromLevel`).
+  - In a mixed party, a level-2 player's deck still reshuffles.
+  - A battle with nobody at level 3 or above plays exactly as today, round limit included.
+- **Limits come from the player's deck** (`Equipment`, default "apprentice_deck"):
 
-| Levels | Most cards |
-|---|---|
-| 1-2 | 16 |
-| 3-4 | 20 |
-| 5-6 | 24 |
-| 7-9 | 28 |
-| 10 | 30 |
+  | Levels | Most cards |
+  |---|---|
+  | 1-2 | 16 |
+  | 3-4 | 20 |
+  | 5-6 | 24 |
+  | 7-9 | 28 |
+  | 10 | 30 |
 
-- At most 5 copies of one spell, at every level. Hands stay at 5 cards. Capacity is a most, never a size to fill.
-- `bonus` adds capacity (for an equippable deck later).
-- Bigger starter decks (14 cards each) from the same level-1 spells, e.g. Verdant: Nature's Touch 5, Bloom 4,
-  Cinder Bolt 5.
-- The deck editor keeps today's limits (16 cards, 3 copies) until finite decks are switched on. Wiring it to
-  `deckLimits` is part of switching them on.
+  At most 5 copies of one spell. Hands stay at 5 cards. The smallest deck stays 6: nothing makes a player fill
+  their deck.
+- **The move to finite decks at level 3** (only while finite decks are on):
+  - The deck is filled once to 20 cards from the player's unlocked spells: more copies of what is in it first,
+    own school first. A Verdant starter (7) becomes Nature's Touch 5, Bloom 5, Cinder Bolt 5, Crystal Barrier 5,
+    for example.
+  - The level-up message says so: "Your deck grew by 13 cards. From now on each card is used once per fight."
+- **A short deck tutorial.** Three tips use the existing battle-tips system and show in the first fights with a
+  finite deck:
+  - the deck counter ("Your deck runs out now");
+  - Discard;
+  - the Wand.
+  They show once each, even past the first battles, and an early "Skip tips" doesn't skip them.
+- **The deck editor** uses the same limits once finite decks are on.
 
 ## 2. The wand
 
-- **A free attack every player always has.** It costs no card and no energy, does 30-40 damage, and has one target.
+- **A free attack every player always has.** It costs no card and no energy, does 30-40 damage (approved as a
+  starting value), has one target, and uses the player's action for the round. Its damage comes from the player's
+  wand (`Equipment`; see docs/EQUIPMENT.md), not from combat code.
 - **No bonuses or team-ups.** It is of no school, so it can't start or finish a team-up. It ignores charm,
   weakness and marks.
 - **How you use it.** A WAND button beside Pass; pick it, then a target. It fizzles into a telegraphed interrupt
@@ -109,6 +123,48 @@ telegraphed interrupt aimed at them. Runner: `lune run tests/balance/p17 progres
     every time (0%).
   - I tried 12-14 card mixes; none gets back to today's numbers for Glacier, Tempest or Zephyr.
 
+## 3b. Combined simulations (P17b: finite from level 3, 30-40 wand)
+
+Same set-up as above: 140 cells per mode, 100 battles each, seed 1234.
+
+**Deck modes**
+- **base:** today's game.
+- **full:** finite from level 3, deck built to capacity, no wand.
+- **full + wand:** the same, with the wand.
+- **lazy + wand:** the player kept the deck the level-3 fill-up gave them and never added later spells.
+
+| | base | full | full + wand | lazy + wand |
+|---|---|---|---|---|
+| Levels 1-2 win % | 71.9 | 71.9 | 71.9 | 71.9 |
+| Level 3 win % | 43.5 | 41.2 | 43.8 | 51.3 |
+| Levels 5-10 win % | 77.0 | 77.7 | 79.2 | 58.0 |
+| Levels 3-10 win %: solo / pair / four | 61.1 / 86.6 / 88.1 | 61.6 / 85.8 / 86.2 | 63.6 / 86.4 / 87.7 | 46.0 / 83.8 / 80.3 |
+| Average rounds (levels 3-10) | 10.0 | 10.3 | 10.3 | 10.8 |
+| Longest fight | 20 (time limit) | 30 | 37 | 36 |
+| Worst out-of-cards defeats in one cell | - | 98% | 0 | 0 |
+| Fights reaching the 50-round cap | - | 0 | 0 | 0 |
+| Wand share of casts (levels 3-10) | - | - | 5.0% | 1.3% |
+
+- **Early levels.** Levels 1-2 are exactly as today. Level 3 is level with today (43.8% vs 43.5%). A player who
+  keeps the level-3 fill-up does better there (51.3%), since it holds 20 cards of their best early spells.
+- **Deck exhaustion.** Without the wand, decks still run out (the Colossus at level 3: 98% of fights lost that
+  way). With the wand: none in any cell.
+- **Wand efficiency.**
+  - At 30-40 it is 5% of casts.
+  - A bot that uses only the wand wins 0%, at 30-40 and at 45-55.
+  - Damage hardly moves results: levels 3-10 win 70.4 / 70.3 / 71.4% at 20-30 / 30-40 / 45-55.
+  - A turn of wand (35 on average) is worth well under the cheapest attack card (Cinder Bolt 70-90 for 1 energy),
+    so it can't become the best plan.
+- **Solo Verdant.**
+  - Level 3: Sentinel 52% (lazy 81%; today 77%), boss 6% (lazy 22%; today 8%), Colossus 4% (lazy 74%; today 8%).
+  - Levels 5-10: Sentinel 85-93% (today 90-97%), Thicket 65-70% (today 69-82%), boss 20-30% (today 31-41%),
+    Colossus 100% (today 65-68%, lost on time).
+- **Stalling.** The longest fight is 37 rounds (solo Verdant against the Colossus at level 3). Averages are
+  unchanged.
+- **New finding: players must add the spells they unlock.** Keeping the level-3 deck falls behind from level 5
+  (58% vs 77%), worst for Zephyr (13%) and Tempest (30%). The game already says "New spell: add it to your deck".
+  A stronger nudge, or another fill-up when capacity grows, may be worth it (a decision below).
+
 ## 4. Phone HUD (in the game code; tests and Studio previews)
 
 - **Dense rows on phones with 3-4 fighters a side.** Each row has two lines: the name, with energy (players) or
@@ -130,6 +186,14 @@ telegraphed interrupt aimed at them. Runner: `lune run tests/balance/p17 progres
   1. a notched phone, wand picked;
   2. a Galaxy A06, a card picked (Discard);
   3. a small phone, an enemy row held.
+- **4v4 combat check (P17b).** The server's real Battle and CombatRules ran a 4 v 4 locally in Studio Edit mode
+  (finite decks and the wand on), feeding Player 1's real HUD at three phone sizes (705x280, 667x317, 750x311).
+  - Picking a card and tapping enemy row 4 hits that row and casts at it.
+  - The Wand at row 3 casts without using a card.
+  - Holding a card opens its details; holding a row opens the enemy's effects.
+  - Pass, Wand and the deck counter each get their own tap.
+  - None of the 17-18 visible parts overlap at any step.
+  - Preview 4 is from that run. This is not a live phone test: that is yours to run.
 - **Limits.**
   - On a 338-px-tall phone (A06) the rows are 36 px tall, under the 44-px touch guideline: four rows must fit above
     the cards.
@@ -145,7 +209,7 @@ telegraphed interrupt aimed at them. Runner: `lune run tests/balance/p17 progres
   orbiting glints. When it stops an interrupt, the rings swell and fade, and a puff of gold motes rises (0.8 s).
   Reduced motion fades it simply.
 
-## 6. Fizzle sounds: candidates (not wired in yet)
+## 6. Fizzle sounds: candidates (superseded by 6b below)
 
 - **Checks done.** Each ID below was checked in Studio: it is public, free, of type Audio, and loads in this game.
 - **Layering.** The idea is one universal descending tone plus a short school layer.
@@ -176,12 +240,66 @@ telegraphed interrupt aimed at them. Runner: `lune run tests/balance/p17 progres
 - **Verdant gap.** There is no true "wilting leaves" sound. The grass and paper rustles are the nearest.
 - **Trimming.** Sounds over 1.5 s would be cut short in play.
 
-## Decisions for you
+## 5b. Focused icon (P17b)
 
-1. **Level 1-2 decks.** Recommended: finite decks start at level 3 (levels 1-2 keep today's reshuffling 7-card
-   starters). Other choices: accept the level-1 drop, or tune further.
-2. **Wand.** Damage 30-40 (recommended), and turn it on with finite decks.
-3. **When finite decks go on** (with the wand). Levels 3-10 come out at 70.3% vs 68.6% today.
-4. **Phone HUD.** Approve the previews. A real-phone check is still to do.
-5. **Focused icon.** Approve the sheet, then upload.
-6. **Fizzle sounds.** Pick one universal sound and one per school.
+The final sheet is unchanged since the gold redraw. Sent beside the existing atlas (`StatusIcons.png`) to compare.
+- **Same as the atlas:** the tile, stroke weights, corner radius and 200-px glyph grid (the same Blender build
+  script), and the same 20 / 32 / 48 px previews.
+- **Different:** gold on a gold tile, as you asked.
+- Not uploaded.
+
+## 6b. Fizzle sounds (P17b): verified candidates
+
+- **The layers.** Each fizzle plays one universal sound plus one school layer. Both start `Fizzle.SoundLead`
+  (0.25 s) before the fizzle animation's pop, so they land with it. The slots exist and stay silent until you pick
+  IDs.
+- **Checks.** Every ID below was checked in Studio on 2026-12-14: Audio type, free, public, and loads in this game.
+- **Permissions.** Free public audio on the Creator Store may be used in experiences. I left out anything named
+  after another game or its characters (e.g. Touhou, Mega Man, Minecraft, Pokemon), because those are likely ripped
+  and a rights risk. That removes "flandre_flamekill" from the first list.
+- **Previews.** Each Creator Store page plays the sound: `https://create.roblox.com/store/asset/<id>`.
+
+| Layer | Asset ID | Name (creator) | Length (s) |
+|---|---|---|---|
+| Universal (descending tone, soft pop) | 6496063241 | Spell Fail (Spectral Party) | 1.36 |
+| Universal | 5405414521 | Spell Fail (SpectrumSprinkles) | 2.44 |
+| Universal | 160247625 | Fizzle 1 (Stickmasterluke) | 0.85 |
+| Universal | 137810802402298 | Energy Fizzle (Beaconmaster127) | 0.37 |
+| Universal | 104120749893370 | Poof SFX (C1RAXY) | 0.93 |
+| Universal | 9125640290 | Magic Poofs Short Breathy (ProSoundEffects) | 1.04 |
+| Ember (flame sputter, embers) | 9114437231 | Fire Extinguisher 1 (ProSoundEffects) | 0.99 |
+| Ember | 7102029389 | Extinguish (gaugeweister) | 1.25 |
+| Ember | 107486999351845 | damage_extinguish (gdaget) | 1.95 |
+| Glacier (cracking, shattering ice) | 97439969644039 | Ice Spell SFX 6, shattering part (RbxVngSUCK) | 1.66 |
+| Glacier | 140692325552736 | WX_Ice_Crack_02 (MSDLF) | 1.44 |
+| Glacier | 77180791455569 | ice_shatter (UnknwnAlias) | 2.06 |
+| Glacier | 80067573243829 | ice shattering (LLamentful) | 2.31 |
+| Glacier | 9114855870 | Ice Block Drop To Concrete Shatter 1 (ProSoundEffects) | 2.10 |
+| Tempest (short circuit) | 6851589964 | Short_Circuit2 (wafflesforall) | 1.56 |
+| Tempest | 6851589701 | Short_Circuit1 (wafflesforall) | 2.15 |
+| Tempest | 6851590204 | Short_Circuit3 (wafflesforall) | 2.10 |
+| Tempest | 118156993756758 | Electricity Short Circuit 1 (lukaian3900hm) | 1.86 |
+| Tempest | 9119588633 | Static Rough 30 (ProSoundEffects) | 1.14 |
+| Verdant (wilting leaves, rustle) | 5108956689 | Leaves Rustling (RealSirStrider) | 3.13 |
+| Verdant | 102870135066164 | crouch_grass_right (Bloonkii) | 1.12 |
+| Verdant | 9117088526 | Newspaper Wadding 16 (ProSoundEffects) | 1.44 |
+| Zephyr (wind dispersing) | 82350770186332 | Silent Wind Gust (ConeExpierence) | 1.08 |
+| Zephyr | 74818885604525 | Woosh - Fast - Gust (lorenzosaudiostash) | 1.16 |
+| Zephyr | 110536638811166 | wind_gust (Ragdoll Labs) | 1.73 |
+| Zephyr | 130945366711915 | AvatarArcticWindGust2 (Konto3430) | 2.26 |
+
+- **What I could and couldn't check.** I can check type, permissions and length, but I can't hear them. Whether
+  each "descends", "sputters" or "wilts" needs your ear.
+- **Timing.** Sounds over about 1.5 s get cut by the fizzle's end. After you pick, I'll set each layer's volume
+  and any start offset so its loudest moment meets the pop.
+
+## Decisions for you (P17b)
+
+1. **Balance results.** Review them; finite decks and the wand stay off until you approve.
+2. **Unlocked spells.** Players who keep their level-3 deck fall behind from level 5. Choose one:
+   - a stronger "add your new spell" nudge;
+   - a fill-up again whenever deck capacity grows;
+   - leave it.
+3. **Focused icon sheet.** Approve it for upload.
+4. **Fizzle sounds.** Pick one universal sound and one per school from 6b.
+5. **Phone HUD.** A live 4v4 phone test, with `FiniteDeckDev` and `WandDev` on in a Team Test.

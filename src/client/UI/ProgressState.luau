@@ -493,6 +493,10 @@ function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, n
 			for _, l in hint or {} do
 				table.insert(lines, l)
 			end
+			local topUp = (reward :: any).deckTopUp -- P17: the move to finite decks, said once
+			if topUp then
+				table.insert(lines, `Your deck grew by {topUp} cards. From now on each card is used once per fight.`)
+			end
 			table.insert(state.toasts, {
 				lines = lines,
 				until_ = now + ProgressState.ToastSeconds + (if hint then 3 else 1),
@@ -722,6 +726,7 @@ function ProgressState.spellRows(state: State): { SpellRow }
 		return rows
 	end
 	local data = asProfile(view)
+	local limits = Profile.deckLimits(data)
 	local draft = state.spellbook.draft
 	local total = draftTotal(draft)
 	for _, spell in SpellConfig.All do
@@ -736,7 +741,7 @@ function ProgressState.spellRows(state: State): { SpellRow }
 			copies = copies,
 			unlocked = unlocked,
 			lockText = if unlocked then nil elseif level then `Level {level}` else "Locked",
-			canAdd = unlocked and copies < ProgressionConfig.Deck.MaxCopies and total < ProgressionConfig.Deck.MaxSize,
+			canAdd = unlocked and copies < limits.copies and total < limits.max, -- P17: the player's deck rules
 			canRemove = copies > 0,
 			isNew = state.newSpells[spell.id] == true,
 		})
@@ -762,7 +767,10 @@ function ProgressState.deckStatus(state: State): { total: number, canSave: boole
 	local view = state.view
 	local draft = state.spellbook.draft
 	local total = draftTotal(draft)
-	local limits = `{total} cards ({ProgressionConfig.Deck.MinSize}-{ProgressionConfig.Deck.MaxSize})`
+	local rules = if view then Profile.deckLimits(asProfile(view)) else nil -- P17
+	local low = if rules then rules.min else ProgressionConfig.Deck.MinSize
+	local high = if rules then rules.max else ProgressionConfig.Deck.MaxSize
+	local limits = `{total} cards ({low}-{high})`
 	if not view then
 		return { total = total, canSave = false, message = limits }
 	end
@@ -785,9 +793,7 @@ function ProgressState.deckStatus(state: State): { total: number, canSave: boole
 		return {
 			total = total,
 			canSave = false,
-			message = if total < ProgressionConfig.Deck.MinSize
-				then `Add {ProgressionConfig.Deck.MinSize - total} more`
-				else reason or limits,
+			message = if total < low then `Add {low - total} more` else reason or limits,
 		}
 	end
 	return { total = total, canSave = not same, message = if same then `{limits}, saved` else limits }

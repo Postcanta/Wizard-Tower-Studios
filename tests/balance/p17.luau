@@ -1,6 +1,7 @@
 --!strict
 -- P17 sims. Run: lune run tests/balance/p17 <suite> [patches] [battles]
---   progression: today's game vs finite decks at the proposed capacities (full and lean), with and without the wand
+--   progression: today's game vs finite decks from level 3 (built to capacity: full; the level-3 fill-up kept: lazy),
+--   with and without the wand; levels 1-2 always reshuffle
 --   wand: finite + full decks + wand, for a wand damage patch (WandWeak, WandStrong); with "only": the wand-only bot
 -- Seeded (1234). One line per cell: win% / average rounds / longest / lost out of cards % / backstop % / wand share
 -- of casts %.
@@ -17,6 +18,7 @@ local only = process.args[4] == "only"
 local BalanceSim = require("./BalanceSim")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local Equipment = require("@game/ReplicatedStorage/Shared/Progression/Equipment")
 
 local SEED = 1234
 local ENCOUNTERS = { "hollow_sentinel", "thornling_thicket", "hollow_sentinel_boss", "stormbound_colossus" }
@@ -31,16 +33,26 @@ local PARTIES = {
 }
 local LEVELS = { 1, 3, 5, 7, 10 }
 
-local function finiteDeck(school: string, level: number, lean: boolean): any
-	if level <= 2 then
-		return table.clone(ProgressionConfig.FiniteDeck.StarterDecks[school])
+local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
+local FROM = ProgressionConfig.FiniteDeck.FromLevel
+
+-- P17b: a finite deck at `level`: built to the deck's capacity (full), or a player who kept the deck the one-time
+-- fill-up gave them at FromLevel (lazy: the starter, filled to that level's capacity from spells unlocked by then).
+local function finiteDeck(school: string, level: number, lazy: boolean): any
+	if lazy then
+		local data = Profile.new(0)
+		data.school = school :: any
+		data.level = FROM
+		data.deck = table.clone(ProgressionConfig.StarterDecks[school :: any])
+		Profile.topUpDeck(data, true)
+		return data.deck
 	end
-	local cap, copies = ProgressionConfig.deckLimits(level)
-	return BalanceSim.buildDeck(school, level, if lean then math.min(cap, 16) else cap, copies)
+	local cap, copies = Equipment.deckLimits(level, school)
+	return BalanceSim.buildDeck(school, level, cap, copies)
 end
 
 local function cell(s: any): string
-	local total, wand = 0, s.casts[BattleRules.Wand.SpellId] or 0
+	local total, wand = 0, s.casts[Equipment.wand().spellId] or 0
 	for _, n in s.casts do
 		total += n
 	end
@@ -56,15 +68,17 @@ local function cell(s: any): string
 end
 
 local function run(e: string, level: number, schools: { string }, mode: string): string
-	BalanceSim.finiteDeck = if mode == "base" then nil else true
+	-- P17b: finite decks only from FROM; below it every mode plays today's reshuffling deck (with the wand if on).
+	local finite = mode ~= "base" and level >= FROM
+	BalanceSim.finiteDeck = if finite then true else nil
 	BalanceSim.wand = if string.find(mode, "wand") then true else nil
 	local decks = {}
 	for _, school in schools do
 		table.insert(
 			decks,
-			if mode == "base"
+			if not finite
 				then BalanceSim.schoolDeck(school, level, e == "stormbound_colossus")
-				else finiteDeck(school, level, string.find(mode, "lean") ~= nil)
+				else finiteDeck(school, level, string.find(mode, "lazy") ~= nil)
 		)
 	end
 	local s = BalanceSim.runParty(decks, BATTLES, SEED, if e == "hollow_sentinel" then nil else e, level)
@@ -72,7 +86,7 @@ local function run(e: string, level: number, schools: { string }, mode: string):
 end
 
 print(`P17 {suite}; patches: {table.concat(SpellExperiments.active, ",")}; {BATTLES} battles; seed {SEED}`)
-local modes = if suite == "progression" then { "base", "full", "lean", "full+wand", "lean+wand" } else { "full+wand" }
+local modes = if suite == "progression" then { "base", "full", "full+wand", "lazy+wand" } else { "full+wand" }
 BalanceSim.p16.wandOnly = only
 print("encounter L party | " .. table.concat(modes, " | "))
 for _, e in ENCOUNTERS do
