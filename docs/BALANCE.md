@@ -577,6 +577,34 @@ Comparison, same seeds (legacy -> initiative):
 Without the player bonus (G42) the average was -6.3; the bonus keeps the old advantage while leaving room for
 Zephyr to move actions (Haste/Delay of 2 overtake the bonus; 1 only ties it).
 
+## P10o: Initiative across party sizes (still off)
+
+Validation for going live (2026-12-13). `lune run tests/balance/initiative` now covers all five solos, six pairs,
+three trios and three parties of four against six fights (L1/L10 Sentinel and Thornlings, Sentinel boss, Colossus),
+same seed (1234, 400 battles a row), player-first -> initiative. Rules unchanged.
+
+| Party size | Average change | Rounds | Worst row |
+|---|---|---|---|
+| 1 | -0.6 | +0.02 | Tempest vs Sentinel boss 59 -> 54 |
+| 2 | -0.0 | +0.03 | Tempest+Tempest vs Colossus 90 -> 83 |
+| 3 | +0.8 | +0.02 | Glacier+Verdant+Zephyr vs L10 Sentinel 96 -> 93 |
+| 4 | +0.6 | +0.10 | Ember+Tempest+Verdant+Zephyr vs Sentinel boss 89 -> 85 |
+
+Overall +0.1 points over 102 rows; battle length unchanged (within 0.4 rounds everywhere). At 400 battles a row,
+moves under ~5 points are within noise. Outside it: burst pairs vs the Colossus (Tempest+Tempest -7, Ember+Tempest
+and Tempest+Verdant -5: their slow summons now land after its Guard), Tempest solo vs the Colossus +9, and Zephyr pairs
+and trios vs L1 Thornlings +4 to +7 (Haste and Delay start to matter).
+
+Checked by tests (CombatRules.spec): four players against three enemies resolve every action exactly once, quick
+before ordinary before slow, ties in seat order (players first), and the order projected during planning is the one
+that resolves; an interrupt (quick + player bonus, 2) still breaks a charged release even when the enemy is Hasted 2
+(release -1 + 2 = 1), with the telegraph showing that speed; Momentum adds its speed at PriorityAt.
+
+Seen while running it, not caused by initiative (same with it off): Verdant solo vs the Colossus runs into the
+20-round limit in 31% of fights (Zephyr 15%, Glacier 10%), and at level 1 four players do worse against the Sentinel
+than smaller parties (four Tempests 55%, Ember+Glacier+Tempest+Verdant 72%, against 63-96% solo): enemy growth for a
+party of four may be steep at level 1. Reported only; nothing retuned.
+
 ## P6: Zephyr (Air)
 
 Role: initiative, disruption and tactical control; fragile and timing-dependent. Colors turquoise / white-silver.

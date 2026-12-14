@@ -1638,6 +1638,94 @@ return function(T)
 		T.equal(Initiative.order(h.battle)[1].actor.id, "E1", "the quick strike beats a slow summon")
 	end)
 
+	T.test(
+		"G42: four players against three enemies: every action once, by speed, ties in seat order, as projected",
+		function()
+			local h = start(4, {
+				{ id = "E1", displayName = "Thornling", kind = "thornling" },
+				{ id = "E2", displayName = "Thornling", kind = "thornling" },
+				{ id = "E3", displayName = "Thornling", kind = "thornling" },
+			})
+			h.battle.initiative = true
+			local function cast(id: string, spellId: string, targetId: string)
+				local p = get(h, id)
+				p.energy = 10
+				p.actions = {
+					{ kind = "Cast", battleId = "b1", round = 1, cardId = give(h, id, spellId), targetId = targetId },
+				}
+			end
+			cast("P1", "ember_inferno_wyrm", "E1") -- slow (-1) + player bonus: 0
+			cast("P2", "glacier_crystal_barrier", "P2") -- quick (+1) + bonus: 2
+			cast("P3", "ember_cinder_bolt", "E1") -- ordinary + bonus: 1
+			local spells = { E1 = "enemy_static_strike", E2 = "enemy_cinder_bolt", E3 = "enemy_cinder_bolt" }
+			for _, id in { "E1", "E2", "E3" } do
+				local e = get(h, id)
+				e.hand = { { cardId = `c{id}`, spellId = spells[id] } }
+				e.actions = { { kind = "Cast", battleId = "b1", round = 1, cardId = `c{id}`, targetId = "P4" } }
+			end
+			local function ids(slots: { any }): string
+				local list = {}
+				for _, slot in slots do
+					table.insert(list, slot.participantId)
+				end
+				return table.concat(list, ",")
+			end
+			-- A thornling's Static Strike is quick for it (1): it ties the players' ordinary spells and players win ties.
+			T.equal(ids(Battle.snapshot(h.battle).turnOrder :: any), "P2,P3,E1,P1,E2,E3", "projected before P4 chooses")
+			get(h, "P4").energy = 10
+			T.equal(castSpell(h, "P4", "ember_cinder_bolt", "E1"), nil)
+			local events = resolveEvents(h)
+			local order = find(events, "TurnOrder")
+			T.equal(ids(order.slots), "P2,P3,P4,E1,P1,E2,E3", "resolved: P4 slots in by seat among the 1s")
+			local casters, seen = {}, {}
+			for _, event in events do
+				if event.kind == "SpellCast" then
+					T.truthy(not seen[event.casterId], `{event.casterId} acts once`)
+					seen[event.casterId] = true
+					table.insert(casters, event.casterId)
+				end
+			end
+			T.equal(table.concat(casters, ","), "P2,P3,P4,E1,P1,E2,E3", "and the spells go off in that order")
+		end
+	)
+
+	T.test("G42: an interrupt still beats a Hasted enemy's charged release; Momentum adds its speed", function()
+		local Initiative = require("@game/ServerScriptService/Server/Gameplay/Initiative")
+		local h = start(1)
+		h.battle.initiative = true
+		local p1, e = get(h, "P1"), get(h, "E1")
+		e.hand = { { cardId = "slam", spellId = "enemy_hollow_slam" } }
+		e.energy = 3
+		e.actions = h.battle.rules.chooseEnemyActions(h.battle, e)
+		h.now += 1
+		Battle.submit(h.battle, "P1", { kind = "Pass", battleId = "b1", round = 1 })
+		T.truthy(find(resolveEvents(h), "ChargeStarted"), "winding up")
+		e.haste = { amount = 2, fromRound = 2, untilRound = 2 }
+		for _, row in Battle.snapshot(h.battle).participants do
+			if row.id == "E1" then
+				T.equal((row.intents :: any)[1].speed, 1, "the release: slow (-1) + Haste 2, shown on its telegraph")
+			end
+		end
+		p1.energy = 5
+		T.equal(castSpell(h, "P1", "tempest_thunderclap", "E1"), nil)
+		local events = resolveEvents(h)
+		T.equal(find(events, "TurnOrder").slots[1].participantId, "P1", "the interrupt (2) goes first")
+		local broken = find(events, "ChargeBroken")
+		T.truthy(broken and broken.reason == "Interrupt", "and breaks the charge")
+		T.equal(p1.health, p1.maxHealth, "it never lands")
+
+		local g = start(1)
+		g.battle.initiative = true
+		local z = get(g, "P1")
+		local action = { kind = "Cast", battleId = "b1", round = 1, cardId = give(g, "P1", "ember_cinder_bolt") }
+		z.momentum = BattleRules.Momentum.PriorityAt - 1
+		T.equal(Initiative.score(g.battle, z, action :: any), 1, "below the mark: ordinary + bonus")
+		z.momentum = BattleRules.Momentum.PriorityAt
+		T.equal(Initiative.score(g.battle, z, action :: any), 1 + BattleRules.Momentum.Priority, "at it: faster")
+		g.battle.initiative = false
+		T.equal(Initiative.actionSpeed(g.battle, z, action :: any), nil, "and no speed at all with initiative off")
+	end)
+
 	-- P6: has the enemy cast `spellId` at `targetId` this round (planned, paid for).
 	local function enemyCasts(h: Harness, enemyId: string, spellId: string, targetId: string)
 		local e = get(h, enemyId)
