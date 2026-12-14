@@ -6,6 +6,7 @@
 
 local BattleRules = require("./BattleRules")
 local ReactionConfig = require("./ReactionConfig")
+local ReactionRules = require("./ReactionRules")
 local SpellConfig = require("./SpellConfig")
 local SpellSpeed = require("./SpellSpeed")
 
@@ -177,68 +178,10 @@ function SpellDetails.shortLine(effect: Effect, spell: Spell): string?
 	return nil
 end
 
-local function has(spell: Spell, kind: string): boolean
-	for _, effect in spell.effects do
-		if effect.kind == kind then
-			return true
-		end
-	end
-	return false
-end
-
-local function damages(spell: Spell): boolean
-	return has(spell, "Damage")
-end
-
--- P7, P7b: which spells can set each reaction off, and which leave what it needs. Mirrors CombatRules (the trigger
--- school must match; setups go by effect). Every ReactionConfig entry needs both (SpellDetails.spec checks).
-SpellDetails.Triggers = table.freeze({
-	ThermalShatter = function(spell: Spell)
-		return spell.school == "Glacier" and damages(spell)
-	end,
-	Overcharge = function(spell: Spell)
-		return spell.school == "Tempest" and damages(spell)
-	end,
-	Stormguard = function(spell: Spell)
-		return spell.school == "Tempest" and damages(spell)
-	end,
-	LivingBastion = function(spell: Spell)
-		return spell.school == "Verdant" and has(spell, "Heal")
-	end,
-	Wildfire = function(spell: Spell)
-		return spell.school == "Zephyr" and damages(spell)
-	end,
-	Thunderstorm = function(spell: Spell)
-		return spell.school == "Tempest" and spell.targeting == "SingleEnemy" and damages(spell)
-	end,
-	SecondWind = function(spell: Spell)
-		return spell.school == "Verdant" and (has(spell, "Heal") or has(spell, "Regen"))
-	end,
-} :: { [string]: (Spell) -> boolean })
-
-SpellDetails.Setups = table.freeze({
-	ThermalShatter = function(spell: Spell)
-		return has(spell, "Burn")
-	end,
-	Overcharge = function(spell: Spell)
-		return has(spell, "Burn")
-	end,
-	Stormguard = function(spell: Spell)
-		return spell.school == "Glacier" and has(spell, "Shield")
-	end,
-	LivingBastion = function(spell: Spell)
-		return spell.school == "Glacier" and has(spell, "Shield")
-	end,
-	Wildfire = function(spell: Spell)
-		return has(spell, "Burn")
-	end,
-	Thunderstorm = function(spell: Spell)
-		return has(spell, "Delay")
-	end,
-	SecondWind = function(spell: Spell)
-		return (spell.momentum or 0) > 0
-	end,
-} :: { [string]: (Spell) -> boolean })
+-- P7, P7b: which spells can set each reaction off, and which leave what it needs (P10p: ReactionRules, the rules the
+-- server plays by). Every ReactionConfig entry has both (SpellDetails.spec checks).
+SpellDetails.Triggers = ReactionRules.Triggers
+SpellDetails.Setups = ReactionRules.Setups
 
 function SpellDetails.describe(spell: Spell, options: Options?): Details
 	local header =
@@ -270,9 +213,9 @@ function SpellDetails.describe(spell: Spell, options: Options?): Details
 	for _, reaction in ReactionConfig.All do
 		local trigger, setup = SpellDetails.Triggers[reaction.id], SpellDetails.Setups[reaction.id]
 		if trigger and trigger(spell) then
-			table.insert(teamUps, `Sets off {reaction.displayName} with an ally's {reaction.setup}`)
+			table.insert(teamUps, `Sets off {reaction.displayName}: needs {reaction.needs}`)
 		elseif setup and setup(spell) then
-			table.insert(teamUps, `Sets up {reaction.displayName} for an ally's {reaction.trigger}`)
+			table.insert(teamUps, `Sets up {reaction.displayName} for a {reaction.trigger} spell`)
 		end
 	end
 	return {
@@ -451,14 +394,16 @@ function SpellDetails.rows(spell: Spell): { Row }
 	return out
 end
 
--- P8f: the team-ups a spell can take part in, for the card's footer and its inspection. Never certain: each needs an
--- ally of the other school, and `need` says what.
+-- P8f: the reactions a spell can take part in, for the card's footer and its inspection. Never certain: each needs
+-- its setup (P10p: ReactionConfig says which, and whether it can be the caster's own).
 export type TeamUp = {
 	id: string,
 	name: string,
 	role: "SetsOff" | "SetsUp",
-	need: string, -- e.g. "an ally's Zephyr effect on the target"
+	category: string, -- P10p: ReactionConfig category ("Elemental" or "TeamUp")
+	need: string, -- e.g. "needs a burn someone else put on the target"
 	result: string, -- the reaction's summary, its number filled in
+	uses: string, -- P10p: what it does to its setup
 }
 
 function SpellDetails.teamUps(spell: Spell): { TeamUp }
@@ -476,12 +421,40 @@ function SpellDetails.teamUps(spell: Spell): { TeamUp }
 				id = reaction.id,
 				name = reaction.displayName,
 				role = role,
+				category = reaction.category,
 				need = if role == "SetsOff"
-					then `if an ally's {reaction.setup} spell set it up`
-					else `when an ally's {reaction.trigger} spell follows`,
-				result = (string.gsub(reaction.summary, "percent", `{reaction.percent}%%`, 1)),
+					then `needs {reaction.needs}`
+					else `when a {reaction.trigger} spell follows{if reaction.category == "Elemental"
+						then " (yours too)"
+						else ""}`,
+				result = ReactionConfig.sentence(reaction),
+				uses = reaction.uses,
 			})
 		end
+	end
+	return out
+end
+
+-- P10p: the spellbook's reaction guide: every reaction, what kind it is, what sets it up and off, and what it does.
+export type GuideEntry = { id: string, title: string, kind: string, lines: { string } }
+
+function SpellDetails.reactionGuide(): { GuideEntry }
+	local out: { GuideEntry } = {}
+	for _, reaction in ReactionConfig.All do
+		local kind = if reaction.category == "Elemental" then "Elemental: works alone or with a teammate" else "Team-up"
+		if reaction.enemies then
+			kind ..= " · enemies can set it off on you"
+		end
+		table.insert(out, {
+			id = reaction.id,
+			title = reaction.displayName,
+			kind = kind,
+			lines = {
+				`{reaction.trigger} spell + {reaction.setup} setup ({string.lower(reaction.status)})`,
+				ReactionConfig.sentence(reaction),
+				`Needs {reaction.needs}. It {reaction.uses}; lasts {reaction.lasts}.`,
+			},
+		})
 	end
 	return out
 end

@@ -58,7 +58,8 @@ BattleRules.Energy = table.freeze({
 --     doesn't remove it (no enemy has one yet).
 --   Energy (G39): the target gains energy at once, up to its usual max (Energy.Max). One action a round, so it can't
 --     chain: the energy is for a bigger spell next round (or an ally's spell this round, if they act later).
---   Thermal Shatter (G40, cross-school): a Glacier spell's direct hit on a burning target ends all its burns (anyone's)
+--   Thermal Shatter (G40, elemental; P10p: works alone too, and enemies can set it off on players): a Glacier spell's
+--     direct hit on a burning target ends all its burns (anyone's, the caster's own included)
 --     and deals ThermalShatterPercent of the burn damage they had left at once. It ignores boosts, marks and school
 --     strengths (the burns already had them). Burn ticks and Glacier spells that deal no damage don't set it off.
 --   Regen (G41): heals at the end of each round, after burns, up to max health; one at a time (a new one replaces it
@@ -80,9 +81,11 @@ BattleRules.Energy = table.freeze({
 --   Cleanse (P9, G34): removes every burn on the target (anyone's), its weakness and a freeze that hasn't cost it a
 --     turn yet. Boosts, shields and other good effects stay. It works on a target with nothing to remove (shown as
 --     nothing cleansed), and the spell's other effects still land.
---   Cooperative reactions (P7, ReactionConfig): each needs two players: one player's spell meets what another player's spell of the other school left (a player's own burns
---     and shields never count), goes off on one hit or heal, and its own damage or shield never sets off another.
---     Only player spells set off Stormguard and Living Bastion.
+--   Team-up reactions (P7, ReactionConfig; P10p corrected this note): a spell meets what a spell of another school,
+--     cast by someone else, left behind (the caster's own burns, shields and Delays never count). Schools are the
+--     spells' schools, not the players'. Each goes off on one hit or heal, and its own damage or shield never sets off
+--     another. Only player spells set them off, except Overcharge, which an enemy's spell can set off on a player
+--     burning from another enemy (an enemy reaction).
 --     Overcharge: a Tempest spell's direct hit on a target takes one turn off each burn another caster put on it
 --       (ending those on their last turn) and deals ReactionConfig percent of those ticks at once, like Thermal
 --       Shatter's burst.
@@ -91,12 +94,12 @@ BattleRules.Energy = table.freeze({
 --       and caster of the last spell that added to it, and forgets them when it breaks.
 --     Living Bastion: a Verdant heal on a target whose shield came from someone else's Glacier spell adds
 --       ReactionConfig percent of the heal (before the health cap) to that shield, up to ShieldCap.
---     Wildfire (P7b): a Zephyr player's direct hit on a target raises each burn another caster put on it by
+--     Wildfire (P7b): a player's Zephyr spell's direct hit on a target raises each burn another caster put on it by
 --       ReactionConfig percent per turn for the rest of that burn. A burn is fanned once.
 --     Thunderstorm (P7b): a single-target Tempest hit from a player on a target holding a Delay another caster put on
 --       it (active or starting next round) deals ReactionConfig percent of that hit (shield included) to every other
 --       living foe at once. Those arcs ignore boosts and school strengths and set off nothing.
---     Second Wind (P7b): a Verdant player's Heal or Regen on another player holding Momentum heals ReactionConfig
+--     Second Wind (P7b): a player's Verdant Heal or Regen on another player holding Momentum heals ReactionConfig
 --       percent more (Regen: per turn).
 --   School strengths: each enemy kind takes more or less damage from some schools (EnemyKind.SchoolDamage).
 -- Damage order: roll, caster's power (gear/kind), the caster's charm and weaken plus the target's mark and any

@@ -405,15 +405,40 @@ local function turnOrder(battle: Battle): { CombatTypes.TurnSlot }?
 	return slots
 end
 
+-- P10p: a player's chosen spell this round, for their party (the snapshot only ever goes to the battle's players, who
+-- are all on one team). Nil until they choose, or when they passed.
+local function planned(p: Participant): CombatTypes.PlannedCast?
+	for _, action in p.actions do
+		if action.kind == "Cast" then
+			for _, card in p.hand do
+				if card.cardId == action.cardId then
+					return { spellId = card.spellId, targetId = action.targetId }
+				end
+			end
+		end
+	end
+	return nil
+end
+
 function Battle.snapshot(battle: Battle): BattleSnapshot
 	local participants = {}
 	for _, p in battle.order do
 		local statuses: { CombatTypes.StatusEffect } = {}
 		if p.shield > 0 then
-			table.insert(statuses, { kind = "Shield", amount = p.shield })
+			-- P10p: who added to it last, and with which school (Stormguard, Living Bastion previews).
+			table.insert(
+				statuses,
+				{ kind = "Shield", amount = p.shield, sourceId = p.shieldCasterId, school = p.shieldSchool }
+			)
 		end
 		for _, burn in p.burns do
-			table.insert(statuses, { kind = "Burn", amount = burn.damagePerTurn, turnsLeft = burn.turnsLeft })
+			table.insert(statuses, {
+				kind = "Burn",
+				amount = burn.damagePerTurn,
+				turnsLeft = burn.turnsLeft,
+				sourceId = burn.casterId, -- P10p
+				fanned = if burn.fanned then true else nil,
+			})
 		end
 		-- G29: frozen now or next round; charm and weakness waiting for the next damaging spell.
 		if p.frozenRound and p.frozenRound >= battle.round then
@@ -463,7 +488,10 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			local tempo = pair[2] :: Tempo?
 			if tempo and tempo.untilRound >= battle.round then
 				local turns = tempo.untilRound - math.max(battle.round, tempo.fromRound) + 1
-				table.insert(statuses, { kind = pair[1] :: any, amount = tempo.amount, turnsLeft = turns })
+				table.insert(
+					statuses,
+					{ kind = pair[1] :: any, amount = tempo.amount, turnsLeft = turns, sourceId = tempo.casterId }
+				)
 			end
 		end
 		if p.regen then
@@ -494,6 +522,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 			deckCount = #p.deck,
 			discardCount = #p.discard,
 			hasActed = battle.phase == "Planning" and p.kind == "Player" and #p.actions > 0,
+			plan = if battle.phase == "Planning" and p.kind == "Player" then planned(p) else nil, -- P10p
 			revived = if p.revived then true else nil, -- G44
 			connected = p.connected,
 			intents = if p.kind == "Enemy" and battle.phase == "Planning" then telegraphs(battle, p) else nil, -- P9

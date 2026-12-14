@@ -391,6 +391,9 @@ Revisit in P9 together with Purify and the bots' healing choices (bots only heal
 
 ## P7: Cooperative reactions
 
+(P10p: "cooperative" was loose: Thermal Shatter works alone, and enemies can set off Thermal Shatter and Overcharge.
+See "P10p: Reaction reference" below.)
+
 Registry: `ReactionConfig` (rules in BattleRules, code in CombatRules). Thermal Shatter (G40) is unchanged. New:
 Overcharge (Tempest hit on an ally's burns: one turn off each, 150% of those ticks at once), Stormguard (Tempest
 spell from a player holding another player's Glacier shield: +20% damage, shield kept) and Living Bastion (Verdant
@@ -865,3 +868,40 @@ Notes:
   one action each whatever the party size. Left for the playtest; a fix would give the pack more damage, not health.
 - Tried: 550 / 600 / 650 for the Sentinel (550 and 600 left three players above the 93% guard rail with the prototype
   deck), 600 / 650 for the boss and 700 / 750 for the Colossus.
+
+## P10p: Reaction reference (no rule or number changed)
+
+Registry: `ReactionConfig` (names, kinds, words). Rules: `ReactionRules` (when each goes off and its numbers), shared
+by the server (`CombatRules`) and the HUD (`ReactionHints`), so a preview can't drift from what happens. Schools are
+the spells' schools: a Tempest player's Kindle sets up Overcharge like an Ember player's.
+
+| Reaction | Kind | Trigger + setup | Effect | Uses up | Enemies? |
+|---|---|---|---|---|---|
+| Thermal Shatter | Elemental (alone or with a teammate) | Glacier hit + any burn on the target | 125% of the burn damage left, at once | ends every burn on the target | yes |
+| Overcharge | Team-up | Tempest hit + a burn someone else put on the target | 150% of one tick of each such burn, at once | one turn off each of those burns | yes (an enemy's lightning on a player burning from another enemy) |
+| Stormguard | Team-up | damaging Tempest spell + a shield on the caster last added to by someone else's Glacier spell | +20% damage on that spell | nothing (shield kept) | no |
+| Living Bastion | Team-up | Verdant heal + a shield on the target last added to by someone else's Glacier spell | +40% of the heal as shield, up to the cap | nothing (shield grows) | no |
+| Wildfire | Team-up | Zephyr hit + a burn someone else put on the target, not fanned yet | each such burn +50% per turn for the rest of it | marks each burn fanned (once per burn) | no |
+| Thunderstorm | Team-up | single-target Tempest hit + a Delay someone else put on the target | 40% of the hit (shield included) to every other living foe | nothing (Delay kept) | no |
+| Second Wind | Team-up | Verdant heal or Regen on a teammate + Momentum on them | +30% healing (Regen: per turn) | nothing (Momentum kept) | no |
+
+Everything rounds down. One hit can set off several, in this order: Stormguard (before the damage), the damage, then
+Thermal Shatter, Overcharge, Wildfire, Thunderstorm; heals: Second Wind (before), then Living Bastion (on the bigger
+heal). Each action resolves fully before the next, so order matters: Kindle, Wind Blade, Chain Surge, Frost Lance in
+seats 1-4 gives Wildfire, Overcharge on the fanned burn, then a shatter of what is left; with the frost first, the
+shatter ends the burn and nothing else goes off.
+
+Corrected (words only): the registry's summaries; BattleRules' note said every reaction needs two players (Thermal
+Shatter doesn't, and enemies set off Overcharge too); HUD hints said "an ally's" spell for Thermal Shatter.
+
+Checked in `tests/Reactions.spec.luau` (11 tests): four-player order both ways, stacked reactions (Stormguard +
+Overcharge + Thunderstorm on one Chain Surge; Second Wind + Living Bastion on one Bloom), cross-school decks, solo
+Thermal Shatter, enemy Overcharge, burn consumption, shield provenance (overwritten by Life Bond, own shield, broken
+shield), rounding (112.5 → 112, 67.5 → 67, 56.4 → 56, 72.8 → 72, cap 300), initiative on and off, and that each HUD
+preview equals what the battle then does.
+
+Sims: the refactor leaves `matrix 300` and `initiative 150` output byte-identical. Getting there fixed a test-only
+flaw: the balance bot picked a ward target by walking a table keyed by participants, which Luau orders by memory
+address, so rows with Zephyr changed by a few points from run to run with the same seed. It now walks the party in
+seat order (`tests/balance/BalanceSim.luau`). Earlier Zephyr numbers in these notes carry that noise (about ±5 points
+at 300 battles a row).

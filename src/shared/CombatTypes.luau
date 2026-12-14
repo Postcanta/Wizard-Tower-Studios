@@ -100,7 +100,18 @@ export type StatusEffect = {
 	kind: StatusKind,
 	amount: number, -- Burn: damage per tick. Shield: points remaining. Charm / Weakness / Mark: percent. Freeze, Taunt: 0. Reflect: points left. Regen: healing per tick.
 	turnsLeft: number?, -- nil = lasts until used up
+	-- P10p, for reaction previews: who put it there (Burn, Delayed; Shield: who added to it last) and, on a Shield,
+	-- the school of that spell; on a Burn, whether Wildfire fanned it already.
+	sourceId: ParticipantId?,
+	school: string?,
+	fanned: boolean?,
 }
+
+-- P10p: how a reaction counts (ReactionRules.classify): an enemy's, a caster's own setup alone, or a team-up.
+export type ReactionCategory = "Solo" | "TeamUp" | "Enemy"
+
+-- P10p: a player's chosen spell this round, shown to their party while they plan (a player's hand stays private).
+export type PlannedCast = { spellId: SpellId, targetId: ParticipantId }
 
 -- Server -> all participants. Public information only.
 -- P9: an enemy action shown ahead of time. `charged`: a charged spell going off this round (planned rounds ago).
@@ -134,6 +145,8 @@ export type ParticipantPublic = {
 	intents: { Telegraph }?,
 	-- P9: a charged spell winding up and the round it lands (shown until it goes off or breaks).
 	charging: { spellId: SpellId, targetId: ParticipantId, landsRound: number }?,
+	-- P10p: players during Planning: the spell they chose (nil until they choose, or when they passed).
+	plan: PlannedCast?,
 }
 
 export type BattleSnapshot = {
@@ -219,7 +232,14 @@ export type PresentationEvent =
 	| { kind: "EnergyGained", targetId: ParticipantId, amount: number }
 	-- G40: a reaction went off on the target (sourceId: whose spell set it off). ThermalShatter: a Glacier hit on a
 	-- burning target ends its burns; a Damage event with `reaction` follows (amount 0 if the burns had nothing left).
-	| { kind: "Reaction", reaction: ReactionKind, sourceId: ParticipantId, targetId: ParticipantId }
+	| {
+		kind: "Reaction",
+		reaction: ReactionKind,
+		sourceId: ParticipantId,
+		targetId: ParticipantId,
+		category: ReactionCategory?, -- P10p
+		partners: { ParticipantId }?, -- P10p: who set it up, other than the source
+	}
 	-- G44: a fallen participant was brought back with `health`; its old statuses are gone.
 	| { kind: "Revived", sourceId: ParticipantId, targetId: ParticipantId, health: number }
 	| { kind: "Defeated", participantId: ParticipantId }

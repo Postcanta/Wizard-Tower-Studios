@@ -138,7 +138,10 @@ local function botRequest(battle: Battle, p: Participant): any
 	end
 	local wardee: Participant = p
 	local threat = 0
-	for ally, amount in incoming do
+	-- P10p: in seat order (a table keyed by participants iterates in memory order, so ties went a different way
+	-- each run and Zephyr rows never repeated exactly).
+	for _, ally in allies do
+		local amount = incoming[ally] or 0
 		local ready = (ally.evadeRound or 0) >= battle.round
 			or (ally.deflectRound or 0) >= battle.round
 			or (ally.wardRestRound or 0) >= battle.round -- resting: a ward would be shrugged off

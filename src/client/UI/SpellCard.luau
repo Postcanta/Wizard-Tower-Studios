@@ -27,6 +27,9 @@ export type State = {
 	dimmed: boolean?, -- true: dims without the red ring (cards locked while waiting)
 	selected: boolean?, -- school glow round the card
 	cost: number?, -- the cost to show (the hand's own cost), else the spell's
+	-- P10p: a reaction this card would set off now (Ready: a gold ring and tag) or could if a teammate's spell lands
+	-- first (Potential: a softer ring); `names` for the tag.
+	reaction: { status: string, names: string }?,
 }
 
 type RowUi = {
@@ -71,6 +74,9 @@ export type Card = {
 	rows: { RowUi },
 	footer: TextLabel,
 	shade: Frame,
+	reactionRing: Frame, -- P10p
+	reactionStroke: UIStroke,
+	reactionTag: TextLabel,
 	key: string?, -- what was last laid out (spell, mode, size)
 	ornamentKind: string?,
 }
@@ -98,6 +104,7 @@ local PARCHMENT = Color3.fromHex("#EFE5CE")
 local INK = Color3.fromHex("#22263A")
 local SOFT_INK = Color3.fromHex("#5A5F78")
 local BLACK = Color3.new(0, 0, 0)
+local GOLD = Color3.fromHex("#E3B341") -- Palette.Gold (P10p: a reaction ready)
 
 local hexCache: { [string]: Color3 } = {}
 local function hex(value: string): Color3
@@ -411,6 +418,19 @@ function SpellCard.new(parent: Instance, name: string?): Card
 		frame(button, 10, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BackgroundColor3 = BLACK })
 	corner(shade, 0.07)
 
+	-- P10p: the reaction ring and its tag along the top edge.
+	local reactionRing = frame(button, 0, { Visible = false, Name = "ReactionRing" })
+	corner(reactionRing, 0.09)
+	local reactionStroke = make("UIStroke", { Parent = reactionRing, Thickness = 3 })
+	local reactionTag = text(button, 12, SpellCard.LabelFont, INK)
+	reactionTag.Name = "ReactionTag"
+	reactionTag.Visible = false
+	reactionTag.BackgroundTransparency = 0
+	reactionTag.TextScaled = true
+	reactionTag.AnchorPoint = Vector2.new(0.5, 0.5)
+	corner(reactionTag, 0.5)
+	make("UITextSizeConstraint", { Parent = reactionTag, MinTextSize = 7, MaxTextSize = 14 })
+	make("UIPadding", { Parent = reactionTag, PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) })
 	return {
 		button = button,
 		glow = glow,
@@ -444,6 +464,9 @@ function SpellCard.new(parent: Instance, name: string?): Card
 		rows = rows,
 		footer = footer,
 		shade = shade,
+		reactionRing = reactionRing,
+		reactionStroke = reactionStroke,
+		reactionTag = reactionTag,
 	}
 end
 
@@ -824,6 +847,24 @@ function SpellCard.draw(card: Card, spell: Spell, w: number, h: number, mode: Mo
 		card.badgeText.TextColor3 = Color3.fromHex("#1A1C28")
 	end
 	card.glow.Visible = state.selected == true
+	-- P10p: a reaction it would set off: Ready (setup there now) in gold, Potential (a teammate first) softer.
+	local reaction = state.reaction
+	card.reactionRing.Visible = reaction ~= nil
+	card.reactionTag.Visible = reaction ~= nil and h >= 80
+	if reaction then
+		local ready = reaction.status == "Ready"
+		local o = math.max(3, math.floor(w * 0.035))
+		place(card.reactionRing, -o, -o, w + 2 * o, h + 2 * o)
+		card.reactionStroke.Color = if ready then GOLD else Color3.fromHex("#C9CEE8")
+		card.reactionStroke.Thickness = if ready then 3 else 2
+		card.reactionStroke.Transparency = if ready then 0 else 0.3
+		card.reactionTag.Text = `{if ready then "READY" else "MAYBE"}: {string.upper(reaction.names)}`
+		card.reactionTag.BackgroundColor3 = if ready then GOLD else Color3.fromHex("#3D4363")
+		card.reactionTag.TextColor3 = if ready then INK else CREAM
+		local tagH = math.max(14, math.floor(h * 0.075))
+		card.reactionTag.Size = UDim2.fromOffset(math.floor(w * 0.92), tagH)
+		card.reactionTag.Position = UDim2.fromOffset(math.floor(w / 2), 0)
+	end
 	local dim = not state.affordable or state.dimmed == true
 	card.shade.BackgroundTransparency = if dim then 0.45 else 1
 	card.badge.ZIndex = if dim then 11 else 8 -- the grey badge stays bright on a dimmed card: it says why
@@ -882,8 +923,9 @@ local function escape(s: string): string
 	return (string.gsub(string.gsub(string.gsub(s, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
 end
 
--- Every line of SpellDetails.describe, then each team-up: what it needs and what it does (never promised).
-function SpellCard.detailsText(spell: Spell, initiative: boolean?): (string, string)
+-- Every line of SpellDetails.describe, then each reaction: what it needs and what it does (never promised). P10p:
+-- `live`: what it would set off right now in this battle (ReactionHints lines), first.
+function SpellCard.detailsText(spell: Spell, initiative: boolean?, live: { string }?): (string, string)
 	local details = SpellDetails.describe(spell, { initiative = initiative })
 	local lines = {}
 	for _, line in details.lines do
@@ -893,13 +935,21 @@ function SpellCard.detailsText(spell: Spell, initiative: boolean?): (string, str
 	if initiative and speed then
 		table.insert(lines, `• Acts {escape(string.lower(speed))} when turn order is by initiative`)
 	end
+	if live and #live > 0 then
+		table.insert(lines, "")
+		table.insert(lines, "<b>Right now</b>")
+		for _, line in live do
+			table.insert(lines, "• " .. escape(line))
+		end
+	end
 	local teamUps = SpellDetails.teamUps(spell)
 	if #teamUps > 0 then
 		table.insert(lines, "")
-		table.insert(lines, "<b>Team-ups</b> (need an ally of the other school)")
+		table.insert(lines, "<b>Reactions</b>")
 		for _, t in teamUps do
 			local role = if t.role == "SetsOff" then "Sets off" else "Sets up"
-			table.insert(lines, `• <b>{escape(t.name)}</b>: {role}, {escape(t.need)}. {escape(t.result)}`)
+			local kind = if t.category == "Elemental" then "elemental" else "team-up"
+			table.insert(lines, `• <b>{escape(t.name)}</b> ({kind}): {role}, {escape(t.need)}. {escape(t.result)}`)
 		end
 	end
 	return details.header, table.concat(lines, "\n")
@@ -912,12 +962,13 @@ function SpellCard.drawDetails(
 	y: number,
 	w: number,
 	h: number,
-	initiative: boolean?
+	initiative: boolean?,
+	live: { string }?
 )
 	local f = details.frame
 	f.Visible = true
 	place(f, x, y, w, h)
-	local key = `{spell.id}|{initiative == true}`
+	local key = `{spell.id}|{initiative == true}|{if live then table.concat(live, "/") else ""}`
 	if details.key == key then
 		return
 	end
@@ -927,7 +978,7 @@ function SpellCard.drawDetails(
 	details.stroke.Color = hex(theme.metal)
 	details.title.Text = spell.displayName
 	details.header.TextColor3 = hex(theme.glow)
-	local header, body = SpellCard.detailsText(spell, initiative)
+	local header, body = SpellCard.detailsText(spell, initiative, live)
 	details.header.Text = header
 	details.body.Text = body
 end

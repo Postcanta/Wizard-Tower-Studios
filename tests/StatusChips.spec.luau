@@ -175,8 +175,8 @@ return function(T)
 		T.equal(#details.lines, #StatusChips.forRow(everything()))
 		T.equal(details.lines[1], "Next: Hollow Slam lands on you this round!")
 		local hints = table.concat(details.teamUps, "|")
-		T.truthy(string.find(hints, "Burning: an ally's Glacier spell can set off Thermal Shatter", 1, true), hints)
-		T.truthy(string.find(hints, "Slowed: an ally's Tempest spell can set off Thunderstorm", 1, true), hints)
+		T.truthy(string.find(hints, "Burning: a Glacier spell can set off Thermal Shatter", 1, true), hints)
+		T.truthy(string.find(hints, "Slowed: a teammate's Tempest spell can set off Thunderstorm", 1, true), hints)
 		local calm = StatusChips.details({
 			name = "Calm",
 			healthText = "700 / 700",
@@ -190,7 +190,7 @@ return function(T)
 		})
 		T.equal(calm.header, "Health 700 / 700 · Energy 2 (+2 a round, up to 8) · Away")
 		T.equal(calm.titleColor, "Gold")
-		T.equal(calm.teamUps[1], "Momentum: an ally's Verdant spell can set off Second Wind")
+		T.equal(calm.teamUps[1], "Momentum: a teammate's Verdant spell can set off Second Wind")
 	end)
 
 	T.test("P8b: hovering or holding a row shows that fighter; a held row comes first", function()

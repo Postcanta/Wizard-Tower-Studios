@@ -61,8 +61,11 @@ return function(T)
 		T.equal(details.header, "Zephyr · 2 energy · One enemy")
 		T.truthy(contains(details.lines, "Damage 140-160"), "damage")
 		T.truthy(contains(details.lines, "Builds 1 Momentum when it lands"), "momentum")
-		T.truthy(contains(details.teamUps, "Sets off Wildfire with an ally's Ember"), "Wildfire")
-		T.truthy(contains(details.teamUps, "Sets up Second Wind for an ally's Verdant"), "Second Wind")
+		T.truthy(
+			contains(details.teamUps, "Sets off Wildfire: needs a burn someone else put on the target, not fanned yet"),
+			"Wildfire"
+		)
+		T.truthy(contains(details.teamUps, "Sets up Second Wind for a Verdant spell"), "Second Wind")
 		-- Speed only in initiative battles.
 		local veil = SpellConfig.get("zephyr_wind_veil") :: SpellConfig.Spell
 		T.equal(SpellDetails.describe(veil).header, "Zephyr · 1 energy · One ally or you")
@@ -75,9 +78,9 @@ return function(T)
 	T.test("P8a: burns, shields and empowered spells explain themselves", function()
 		local serpent = SpellDetails.describe(SpellConfig.get("ember_flame_serpent") :: SpellConfig.Spell)
 		T.truthy(contains(serpent.lines, "Burn 70 at the end of each round for 2 rounds"), "burn")
-		T.truthy(contains(serpent.teamUps, "Sets up Thermal Shatter for an ally's Glacier"), "shatter setup")
+		T.truthy(contains(serpent.teamUps, "Sets up Thermal Shatter for a Glacier spell"), "shatter setup")
 		local barrier = SpellDetails.describe(SpellConfig.get("glacier_crystal_barrier") :: SpellConfig.Spell)
-		T.truthy(contains(barrier.teamUps, "Sets up Stormguard for an ally's Tempest"), "stormguard setup")
+		T.truthy(contains(barrier.teamUps, "Sets up Stormguard for a Tempest spell"), "stormguard setup")
 		local sovereign = SpellDetails.describe(SpellConfig.get("zephyr_sky_sovereign") :: SpellConfig.Spell)
 		T.truthy(contains(sovereign.lines, "Spends all your Momentum: +20% per charge"), "empower")
 	end)
@@ -211,7 +214,10 @@ return function(T)
 			local tags = SpellDetails.teamUps(spell)
 			T.equal(#tags, #SpellDetails.describe(spell).teamUps, spell.id)
 			for _, t in tags do
-				T.truthy(string.find(t.need, "ally", 1, true) ~= nil, `{spell.id} {t.id}: says it needs an ally`)
+				-- P10p: each says what it needs (setting off) or what has to follow (setting up), never that it will.
+				local says = if t.role == "SetsOff" then "needs " else "when a "
+				T.equal(string.sub(t.need, 1, #says), says, `{spell.id} {t.id}: says what it depends on`)
+				T.truthy(t.uses ~= "", `{spell.id} {t.id}: says what it does to its setup`)
 				T.truthy(string.find(t.result, "percent", 1, true) == nil, `{spell.id} {t.id}: number filled in`)
 			end
 		end

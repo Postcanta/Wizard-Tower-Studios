@@ -531,17 +531,22 @@ local function spellShots(segment: Segment, events: { PresentationEvent }): { Sh
 		if reaction.at > lastShot.at and reaction.at < finish then
 			lastShot.duration = reaction.at - lastShot.at
 			local source = nil
+			local who: { string? } = { reaction.toId }
 			for _, index in segment.events do
 				local e = events[index]
 				if e.kind == "Reaction" then
 					source = e.sourceId
+					table.insert(who, e.sourceId)
+					for _, id in (e :: any).partners or {} do -- P10p: a team-up frames everyone who took part
+						table.insert(who, id)
+					end
 				end
 			end
 			table.insert(
 				list,
 				makeShot("Reaction", reaction.at, finish, {
 					anchor = { reaction.toId },
-					subjects = ids({ reaction.toId, source }),
+					subjects = ids(who),
 					toward = { source or caster },
 					look = reaction.look,
 					school = school,

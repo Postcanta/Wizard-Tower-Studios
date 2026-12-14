@@ -1010,6 +1010,7 @@ function BattleHud.render(hud: Hud, view: View)
 				dimmed = view.cardsLocked,
 				selected = card.selected,
 				cost = card.cost,
+				reaction = card.reaction, -- P10p
 			})
 			ui.button.ZIndex = if zoom then 2 else 1 -- over the other cards and the hint; under the log and details
 			-- Where it belongs: its bottom middle, turn and size.
@@ -1059,7 +1060,7 @@ function BattleHud.render(hud: Hud, view: View)
 				}
 			end
 			if card.inspected and not view.handLowered then
-				inspected = { spell = spell, zoom = zoom or rect }
+				inspected = { spell = spell, zoom = zoom or rect, live = card.reaction and card.reaction.lines }
 			end
 		end
 		place(hud.hint, hint)
@@ -1090,7 +1091,7 @@ function BattleHud.render(hud: Hud, view: View)
 			end
 		end
 		hud.cardDetails.frame.ZIndex = 3
-		SpellCard.drawDetails(hud.cardDetails, inspected.spell, x, y, w, h, view.initiative)
+		SpellCard.drawDetails(hud.cardDetails, inspected.spell, x, y, w, h, view.initiative, inspected.live)
 	else
 		hud.cardDetails.frame.Visible = false
 	end
@@ -1135,7 +1136,10 @@ function BattleHud.render(hud: Hud, view: View)
 		local first = color(callout.colors[1] or "Gold")
 		local second = color(callout.colors[2] or callout.colors[1] or "Gold")
 		hud.calloutText.Text = callout.text
-		hud.calloutText.TextColor3 = if callout.style == "Boss" then color("Gold") else color("Parchment")
+		hud.calloutText.TextColor3 = if callout.style == "Boss"
+			then color("Gold")
+			elseif callout.style == "Enemy" then color("EnemyLight") -- P10p
+			else color("Parchment")
 		hud.calloutGradient.Color = ColorSequence.new(first, second)
 		local p = callout.progress
 		local fade = math.clamp((p - 0.8) / 0.2, 0, 1)
