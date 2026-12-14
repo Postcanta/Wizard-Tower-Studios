@@ -314,7 +314,14 @@ local function place(view: ArenaView): boolean
 	local goal = CFrame.lookAt(at, Vector3.new(facing.X, at.Y, facing.Z))
 	local from = char:GetPivot()
 	local distance = (from.Position - goal.Position).Magnitude
-	if distance > 3 and distance < ArenaView.GlideFrom and view.placed ~= char then
+	local glide = distance > 3 and distance < ArenaView.GlideFrom and view.placed ~= char
+	-- Marked placed before the glide starts: the glide runs while this character is the placed one (set after it,
+	-- the glide stopped at once and the character stayed where it was).
+	view.placed = char
+	humanoid.WalkSpeed = 0
+	humanoid.JumpHeight = 0
+	humanoid.JumpPower = 0
+	if glide then
 		-- P12: glide onto the seal rather than appear on it.
 		task.spawn(function()
 			local started = os.clock()
@@ -330,10 +337,6 @@ local function place(view: ArenaView): boolean
 	else
 		char:PivotTo(goal)
 	end
-	humanoid.WalkSpeed = 0
-	humanoid.JumpHeight = 0
-	humanoid.JumpPower = 0
-	view.placed = char
 	return true
 end
 
