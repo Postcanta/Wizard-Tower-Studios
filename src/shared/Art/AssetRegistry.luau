@@ -225,12 +225,12 @@ local ENTRIES: { Entry } = {
 	{ key = "SfxShieldBreak", kind = "Sound", status = "Needed", volume = 0.7, note = "Crystal shatter" },
 	-- P13: a spell fizzling (Fizzle): one universal sound (a short build, then a sputter, pop or falling note, timed to
 	-- the pop by Fizzle.SoundLead) and a quieter layer per school. Silent until chosen from the Creator Store.
-	{ key = "SfxFizzle", kind = "Sound", status = "Needed", volume = 0.6, note = "Descending magical tone and soft pop" },
-	{ key = "SfxFizzleEmber", kind = "Sound", status = "Needed", volume = 0.4, note = "Fizzle layer: flame sputter and embers" },
-	{ key = "SfxFizzleGlacier", kind = "Sound", status = "Needed", volume = 0.4, note = "Fizzle layer: cracking and shattering ice" },
-	{ key = "SfxFizzleTempest", kind = "Sound", status = "Needed", volume = 0.4, note = "Fizzle layer: electrical short circuit" },
-	{ key = "SfxFizzleVerdant", kind = "Sound", status = "Needed", volume = 0.4, note = "Fizzle layer: wilting leaves, organic rustle" },
-	{ key = "SfxFizzleZephyr", kind = "Sound", status = "Needed", volume = 0.4, note = "Fizzle layer: wind dispersing fast" },
+	{ key = "SfxFizzle", kind = "Sound", status = "Needed", volume = 0.6, note = "Falling magic tone, soft pop" },
+	{ key = "SfxFizzleEmber", kind = "Sound", status = "Needed", volume = 0.4, note = "Layer: flame sputter, embers" },
+	{ key = "SfxFizzleGlacier", kind = "Sound", status = "Needed", volume = 0.4, note = "Layer: ice cracks, shatters" },
+	{ key = "SfxFizzleTempest", kind = "Sound", status = "Needed", volume = 0.4, note = "Layer: short circuit" },
+	{ key = "SfxFizzleVerdant", kind = "Sound", status = "Needed", volume = 0.4, note = "Layer: leaves wilt, rustle" },
+	{ key = "SfxFizzleZephyr", kind = "Sound", status = "Needed", volume = 0.4, note = "Layer: wind disperses" },
 
 	-- Spell-look sounds (A: VFX overhaul). Real store ids, checked to load in Studio.
 	{
