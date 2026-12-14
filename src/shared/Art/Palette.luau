@@ -14,6 +14,8 @@ local HEX = {
 	Mist = "#8C93B8", -- secondary text, disabled
 	Parchment = "#F2E8D5", -- primary text, card faces
 	Gold = "#E3B341", -- highlights, selected card, energy
+	Arcane = "#C9B6FF", -- P17: the wand's spark (no school)
+	ArcaneGlow = "#F1EBFF",
 
 	-- School colors are added from SchoolConfig below (P4): <id> and <id>Glow.
 

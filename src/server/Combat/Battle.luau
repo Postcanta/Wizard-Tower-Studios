@@ -170,6 +170,7 @@ export type Config = {
 	rateLimitWindow: number?,
 	initiative: boolean?, -- G42: opt this battle in to (or out of) initiative order
 	finiteDeck: boolean?, -- P15: opt this battle in to (or out of) finite decks
+	wand: boolean?, -- P17: opt this battle in to (or out of) the wand (BattleRules.Wand)
 	circleId: string?, -- P12: the dueling circle it is fought in (DuelCircles), sent in snapshots
 	joinable: boolean?, -- P12: players may walk in mid-battle (needs Rules.join)
 	reinforcements: { string }?, -- P12: enemy kinds that come in with each player who joins (the encounter's)
@@ -201,6 +202,7 @@ export type Battle = {
 	usedCardIds: { [string]: boolean },
 	initiative: boolean?, -- G42: this battle orders actions by initiative (nil: BattleRules.Initiative.Enabled)
 	finiteDeck: boolean?, -- P15: decks don't reshuffle (nil: BattleRules.FiniteDeck.Enabled)
+	wand: boolean?, -- P17: players have the wand (nil: BattleRules.Wand.Enabled)
 	exhaustedSince: number?, -- P15: the first round of the current run of rounds every player started out of cards
 	circleId: string?, -- P12
 	joinable: boolean, -- P12
@@ -290,6 +292,7 @@ function Battle.new(config: Config): Battle
 		usedCardIds = {},
 		initiative = config.initiative,
 		finiteDeck = config.finiteDeck,
+		wand = config.wand,
 		circleId = config.circleId,
 		joinable = config.joinable == true and config.rules.join ~= nil,
 		reinforcements = config.reinforcements or {},
@@ -366,6 +369,14 @@ function Battle.finiteDeckOn(battle: Battle): boolean
 		return battle.finiteDeck
 	end
 	return BattleRules.FiniteDeck.Enabled
+end
+
+-- P17: whether players have the wand in this battle.
+function Battle.wandOn(battle: Battle): boolean
+	if battle.wand ~= nil then
+		return battle.wand
+	end
+	return BattleRules.Wand.Enabled
 end
 
 -- P15: a player with finite decks who has nothing left to cast (no card in hand or deck, nothing charging).
@@ -744,6 +755,7 @@ function Battle.snapshot(battle: Battle): BattleSnapshot
 		outcome = battle.outcome,
 		initiative = if battle.rules.initiativeOn and battle.rules.initiativeOn(battle) then true else nil, -- G42
 		finiteDeck = if Battle.finiteDeckOn(battle) then true else nil, -- P15
+		wand = if Battle.wandOn(battle) then true else nil, -- P17
 		turnOrder = if battle.phase == "Planning" then turnOrder(battle) else nil, -- G42
 		circleId = battle.circleId, -- P12
 		joinable = if Battle.canJoin(battle) == nil then true else nil, -- P12: a seal is free and joining is open
@@ -900,7 +912,7 @@ local function startPlanning(battle: Battle, shownBefore: number?)
 		for _, p in battle.order do
 			if p.kind == "Player" and p.health > 0 and p.connected then
 				anyone = true
-				if Battle.exhausted(battle, p) then
+				if Battle.exhausted(battle, p) and not Battle.wandOn(battle) then -- P17: with the wand they fight on
 					table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
 				else
 					everyoneOut = false
@@ -1173,7 +1185,7 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 		for index, card in p.hand do
 			if card.cardId == request.cardId then
 				table.insert(p.discard, table.remove(p.hand, index) :: Card)
-				if #p.actions == 0 and Battle.exhausted(battle, p) then
+				if #p.actions == 0 and Battle.exhausted(battle, p) and not Battle.wandOn(battle) then
 					table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
 				end
 				battle.callbacks.snapshot(Battle.snapshot(battle))

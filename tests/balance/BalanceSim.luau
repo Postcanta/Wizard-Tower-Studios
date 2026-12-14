@@ -58,7 +58,7 @@ local SHIELD_FIRST = 1e6 -- a shield or heal's value when someone is hurt starts
 local ENEMY_TURN = 100 -- G30: what an enemy's lost turn (freeze) or a weakened hit is worth, in damage
 
 -- P16: switches the bots read (BalanceSim.p16): ignoreSnaps: they don't read telegraphed interrupts.
-local P16 = { ignoreSnaps = false }
+local P16 = { ignoreSnaps = false, wandOnly = false } -- P17: wandOnly: the bot only ever uses the wand
 
 local function effectOf(spell: SpellConfig.Spell, kind: string): any
 	for _, effect in spell.effects do
@@ -323,8 +323,17 @@ local function botRequest(battle: Battle, p: Participant): any
 			bestValue = SHIELD_FIRST
 		end
 	end
+	-- P17: the wand, when the battle has it: instead of passing (or always, for the wandOnly exploit test).
+	local wand = Battle.wandOn(battle) and target ~= nil
+	if wand and P16.wandOnly then
+		best = nil
+	end
 	-- Like a player: skip a weak card this round to afford a spell that hits every enemy next round.
 	if not best or (bestValue < SHIELD_FIRST and saveFor > bestValue * 1.6) then
+		if wand and snapped ~= p then
+			local id = BattleRules.Wand.CardId
+			return { kind = "Cast", battleId = battle.id, round = battle.round, cardId = id, targetId = target.id }
+		end
 		return { kind = "Pass", battleId = battle.id, round = battle.round }
 	end
 	local spell = SpellConfig.ById[best.spellId]
@@ -371,6 +380,7 @@ local BalanceSim = {}
 BalanceSim.initiative = nil :: boolean?
 -- P15: true plays every battle with finite decks (BattleRules.FiniteDeck); nil: the global switch.
 BalanceSim.finiteDeck = nil :: boolean?
+BalanceSim.wand = nil :: boolean? -- P17
 -- P16: bot switches (ignoreSnaps: they cast into telegraphed interrupts, like new players, to measure fizzles).
 BalanceSim.p16 = P16
 -- P16: players after the first walk in at the start of this round (P12 joining, with the encounter's reinforcements).
@@ -450,6 +460,7 @@ local function playOne(
 		rng = rng,
 		initiative = BalanceSim.initiative, -- G42
 		finiteDeck = BalanceSim.finiteDeck, -- P15
+		wand = BalanceSim.wand, -- P17
 	})
 	Battle.start(battle)
 	local exhausted = false

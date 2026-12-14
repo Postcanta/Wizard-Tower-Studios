@@ -170,6 +170,7 @@ export type BattleSnapshot = {
 	outcome: Outcome?,
 	initiative: boolean?, -- G42: this battle is ordered by initiative (not the legacy player-first order)
 	finiteDeck: boolean?, -- P15: decks don't reshuffle and players may discard (BattleRules.FiniteDeck)
+	wand: boolean?, -- P17: players have the wand (BattleRules.Wand): cast its card id for a free weak attack
 	-- G42: during Planning, in an initiative battle: the order the actions chosen so far will resolve in.
 	turnOrder: { TurnSlot }?,
 	circleId: string?, -- P12: the dueling circle (DuelCircles) it is fought in; nil: the Battle Gate's

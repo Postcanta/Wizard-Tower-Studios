@@ -15,7 +15,6 @@ local BalanceSim = require("./BalanceSim")
 local SpellConfig = require("@game/ReplicatedStorage/Shared/Spells/SpellConfig")
 
 local SEED = 1234
-local SCHOOLS = { "Ember", "Glacier", "Tempest", "Verdant", "Zephyr" }
 local ENCOUNTERS = { "hollow_sentinel", "thornling_thicket", "hollow_sentinel_boss", "stormbound_colossus" }
 local FOUR = { "Ember", "Glacier", "Verdant", "Zephyr" }
 

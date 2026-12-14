@@ -456,7 +456,8 @@ function StatusVisuals.burst(
 	elseif kind == "Bond" or kind == "Vitality" or kind == "Focused" then
 		-- P5. Bond placed: vines spiral up around the ally and close in. Bond sharing (pulse): a green flash.
 		-- Vitality gained: leaves drift up from the dais into a bright glow; spent (pulse): the glow bursts outward.
-		local color = if kind == "Bond" then "Verdant" else "VerdantGlow"
+		-- P17: Focused is gold (its icon and aura).
+		local color = if kind == "Bond" then "Verdant" elseif kind == "Focused" then "Gold" else "VerdantGlow"
 		if pulse then
 			local flash = newPart(model, "Flash", color)
 			flash.Shape = Enum.PartType.Ball

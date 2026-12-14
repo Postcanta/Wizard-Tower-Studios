@@ -95,6 +95,16 @@ local hub = BattleHub.new({
 		end
 		return nil
 	end,
+	-- P17: the wand behind a development flag, in Studio only (BattleRules.Wand.DevAttribute).
+	wand = function(): boolean?
+		if
+			RunService:IsStudio()
+			and game:GetService("ServerScriptService"):GetAttribute(BattleRules.Wand.DevAttribute) == true
+		then
+			return true
+		end
+		return nil
+	end,
 	-- P15: finite decks behind a development flag, in Studio only (BattleRules.FiniteDeck.DevAttribute).
 	finiteDeck = function(): boolean?
 		if

@@ -409,12 +409,19 @@ function CombatRules.new(): Battle.Rules
 		return events -- draws are private; snapshots and hands carry the new state
 	end
 
-	local function checkCast(battle: Battle, caster: Participant, intent: CastIntent): CombatTypes.RejectReason?
-		local index = Deck.findInHand(caster, intent.cardId)
-		if not index then
-			return "NotInHand"
+	-- The spell a card in the caster's hand casts, or the wand's (P17) for its card when the battle has the wand.
+	local function castSpell(battle: Battle, caster: Participant, cardId: string): Spell?
+		if cardId == BattleRules.Wand.CardId then
+			return if caster.kind == "Player" and Battle.wandOn(battle)
+				then SpellConfig.ById[BattleRules.Wand.SpellId]
+				else nil
 		end
-		local spell = SpellConfig.ById[caster.hand[index].spellId]
+		local index = Deck.findInHand(caster, cardId)
+		return if index then SpellConfig.ById[caster.hand[index].spellId] else nil
+	end
+
+	local function checkCast(battle: Battle, caster: Participant, intent: CastIntent): CombatTypes.RejectReason?
+		local spell = castSpell(battle, caster, intent.cardId)
 		if not spell then
 			return "NotInHand"
 		end
@@ -431,11 +438,7 @@ function CombatRules.new(): Battle.Rules
 	local land: (Battle, Participant, SpellConfig.Spell, string, (() -> ())?) -> { PresentationEvent }
 
 	local function resolveCast(battle: Battle, caster: Participant, intent: CastIntent): { PresentationEvent }
-		local index = Deck.findInHand(caster, intent.cardId)
-		if not index then
-			return {}
-		end
-		local spell = SpellConfig.ById[caster.hand[index].spellId]
+		local spell = castSpell(battle, caster, intent.cardId) -- P17: the wand's card is never in the hand
 		if not spell or spell.cost > caster.energy then
 			return {} -- can't happen for checked intents; never let a cast go through unpaid
 		end
@@ -614,7 +617,7 @@ function CombatRules.new(): Battle.Rules
 		table.insert(events, { kind = "SpellCast", casterId = caster.id, spellId = spell.id, targetId = targets[1].id })
 		-- G29: the caster's charm and weakness apply to this whole spell, then are used up.
 		local modifier = 0
-		if dealsDamage(spell) then
+		if dealsDamage(spell) and not spell.basic then -- P17: the wand neither uses nor spends them
 			modifier = caster.charm - caster.weakness
 			caster.charm = 0
 			caster.weakness = 0
@@ -683,7 +686,7 @@ function CombatRules.new(): Battle.Rules
 						bonus = effect.afflictedBonus
 					end
 					-- G36: a mark on the target goes off on the first spell damage it takes, from anyone, then is gone.
-					local mark = target.mark
+					local mark = if spell.basic then 0 else target.mark -- P17: the wand doesn't set off a mark
 					if mark > 0 then
 						target.mark = 0
 						table.insert(

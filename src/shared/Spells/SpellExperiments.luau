@@ -44,21 +44,9 @@ SpellExperiments.Patches = {
 	},
 	-- P16B/C: encounter length.
 	ColossusShorter = { enemyHealth = { stormbound_colossus = 0.85 } },
-	-- P16C: the wand: a hidden 0-energy attack (no card used: see BalanceSim) of no school, so it sets off no team-up.
-	WandAlways = {}, -- with Wand: the wand is in every hand, not only once out of cards
-	Wand = {
-		add = {
-			{
-				id = "wand_attack",
-				school = "Wand",
-				displayName = "Wand Spark",
-				description = "A weak spark from the wand: 30-40 damage.",
-				cost = 0,
-				targeting = "SingleEnemy",
-				effects = { { kind = "Damage", min = 30, max = 40 } },
-			},
-		},
-	},
+	-- P17: the wand's damage (BattleRules.Wand; 30-40 in the game data).
+	WandWeak = { spells = { wand_spark = { effects = { { kind = "Damage", min = 20, max = 30 } } } } },
+	WandStrong = { spells = { wand_spark = { effects = { { kind = "Damage", min = 45, max = 55 } } } } },
 } :: { [string]: Patch }
 
 function SpellExperiments.isActive(name: string): boolean

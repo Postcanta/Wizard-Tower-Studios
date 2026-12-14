@@ -52,6 +52,7 @@ export type Spell = {
 	momentum: number?, -- P6: Zephyr: Momentum charges the caster gains when it lands (BattleRules.Momentum)
 	-- P9: enemy spells: paid and telegraphed this round, it lands `charge` rounds later (BattleRules: Charged attacks)
 	charge: number?,
+	basic: boolean?, -- P17: the wand: no card, no energy, no team-up; charm, weakness and marks ignore it
 	-- P9: initiative priority (BattleRules.Initiative; only used once initiative is switched on). nil: by its effects.
 	priority: number?,
 }
@@ -625,13 +626,27 @@ local ENEMY_SPELLS: { Spell } = {
 	},
 }
 
+-- P17: the wand's spell (BattleRules.Wand): in ById, in no deck, unlock or SpellConfig.All.
+local BASIC: { Spell } = {
+	{
+		id = "wand_spark",
+		school = "Arcane" :: any,
+		displayName = "Wand Spark",
+		description = "A spark from your wand: 30-40 damage. Free: no card and no energy. Can't start a team-up.",
+		cost = 0,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 30, max = 40 } },
+		basic = true,
+	},
+}
+
 -- P16: balance prototypes, only when a sim turned them on (SpellExperiments; nothing in the game does).
 local SpellExperiments = require("./SpellExperiments")
 local HIDDEN: { any } = {}
 for _, name in SpellExperiments.active do
 	local patch = SpellExperiments.Patches[name]
 	for id, fields in (patch and patch.spells) or {} do
-		for _, list in { SPELLS, ENEMY_SPELLS } do
+		for _, list in { SPELLS, ENEMY_SPELLS, BASIC } do
 			for _, spell in list :: { any } do
 				if spell.id == id then
 					for key, value in fields do
@@ -647,7 +662,7 @@ for _, name in SpellExperiments.active do
 end
 
 local byId: { [string]: Spell } = {}
-for _, list in { SPELLS, ENEMY_SPELLS, HIDDEN :: any } do
+for _, list in { SPELLS, ENEMY_SPELLS, BASIC, HIDDEN :: any } do
 	for _, spell in list do
 		table.freeze(spell.effects)
 		for _, effect in spell.effects do
@@ -661,6 +676,7 @@ local SpellConfig = {}
 
 SpellConfig.All = table.freeze(SPELLS) -- player spells only
 SpellConfig.Enemy = table.freeze(ENEMY_SPELLS) -- G33: enemies' own spells
+SpellConfig.Basic = table.freeze(BASIC) -- P17: the wand
 SpellConfig.ById = table.freeze(byId) -- both
 
 function SpellConfig.get(id: string): Spell?

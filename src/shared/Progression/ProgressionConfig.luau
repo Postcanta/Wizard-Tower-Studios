@@ -135,6 +135,40 @@ ProgressionConfig.Deck = table.freeze({
 -- The deck a player gets when they pick their school: only spells unlocked at level 1 for that school.
 ProgressionConfig.StarterDecks = table.freeze(starterDecks) -- SchoolConfig (P4)
 
+-- P17: deck limits for finite decks (BattleRules.FiniteDeck), proposed and simulated; nothing reads them in the game
+-- until finite decks are switched on (the editor keeps ProgressionConfig.Deck until then). Capacity is a most, never
+-- a size to fill. Kept as data so an equippable deck item can add to it later.
+ProgressionConfig.FiniteDeck = table.freeze({
+	Capacity = table.freeze({ -- from `level` on (the highest row at or below the player's level)
+		table.freeze({ level = 1, size = 16 }),
+		table.freeze({ level = 3, size = 20 }),
+		table.freeze({ level = 5, size = 24 }),
+		table.freeze({ level = 7, size = 28 }),
+		table.freeze({ level = 10, size = 30 }),
+	}),
+	MaxCopies = 5, -- of any one spell, at every level
+	-- Bigger starter decks (14 cards) from the same level-1 spells, for when finite decks go on (today's: 7 cards).
+	StarterDecks = table.freeze({
+		Ember = table.freeze({ ember_cinder_bolt = 5, ember_flame_serpent = 5, glacier_crystal_barrier = 4 }),
+		Glacier = table.freeze({ glacier_frost_lance = 5, ember_cinder_bolt = 5, glacier_crystal_barrier = 4 }),
+		Tempest = table.freeze({ tempest_static_strike = 5, ember_cinder_bolt = 5, glacier_crystal_barrier = 4 }),
+		Verdant = table.freeze({ verdant_natures_touch = 5, verdant_bloom = 4, ember_cinder_bolt = 5 }),
+		Zephyr = table.freeze({ zephyr_wind_blade = 5, zephyr_wind_veil = 4, ember_cinder_bolt = 5 }),
+	} :: { [string]: { [string]: number } }),
+})
+
+-- P17: the most cards and copies of one spell a finite deck may hold at `level` (`bonus`: extra capacity, e.g. from
+-- an equipped deck later).
+function ProgressionConfig.deckLimits(level: number, bonus: number?): (number, number)
+	local size = ProgressionConfig.FiniteDeck.Capacity[1].size
+	for _, row in ProgressionConfig.FiniteDeck.Capacity do
+		if level >= row.level then
+			size = row.size
+		end
+	end
+	return size + (bonus or 0), ProgressionConfig.FiniteDeck.MaxCopies
+end
+
 -- What each player in a won battle gets, by encounter id (BattleRules.Encounters). Losing gives nothing. Each drop rolls
 -- once per player with the server RNG.
 ProgressionConfig.BattleRewards = table.freeze({

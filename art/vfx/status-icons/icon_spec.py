@@ -58,7 +58,7 @@ COLORS = {
     "IntentHeal": "#7BE38F",
     "IntentHex": "#C77DFF",
     "Charging": "#FFB547",
-    "Focused": "#9BE07A",
+    "Focused": "#E8C77A",
 }
 
 W = 7  # outline width (units): a touch bolder than the reference so it holds up at 17 px
@@ -318,15 +318,15 @@ def glyph_Vitality():
 
 
 def glyph_Focused():
-    # Focused (P16, Steady Roots): two leaves cupped around a point of focus, on a stem rooted firmly in the ground.
+    # Focused (P16/P17, Steady Roots): a gold focus sight. Two rings, four cross arms reaching past the outer ring,
+    # and a four-pointed star of focus at the centre (after the user's reference, 2026-12-14).
+    star = poly([(100, 72), (108, 92), (128, 100), (108, 108), (100, 128), (92, 108), (72, 100), (92, 92)])
     return [
-        shape("M100 104 C82 102 66 88 64 64 C86 64 99 80 100 104 Z", w=6.5, fill=0.24),
-        shape("M100 104 C118 102 134 88 136 64 C114 64 101 80 100 104 Z", w=6.5, fill=0.24),
-        solid(circle(100, 70, 8)),
-        line("M100 104 L100 130"),
-        line("M100 130 C94 136 84 140 70 146"),
-        line("M100 130 C106 136 116 140 130 146"),
-        line("M100 130 L100 150"),
+        line(circle(100, 100, 42)),
+        line(circle(100, 100, 30), w=THIN),
+        line("M100 46 L100 68 M100 132 L100 154 M46 100 L68 100 M132 100 L154 100"),
+        solid(star, color="light"),
+        solid(circle(100, 100, 5), color="white", alpha=0.8),
     ]
 
 

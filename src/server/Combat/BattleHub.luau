@@ -47,6 +47,7 @@ export type Config = {
 	-- G42: whether a new battle is ordered by initiative (the development flag); nil or a nil result: the global switch.
 	initiative: (() -> boolean?)?,
 	finiteDeck: (() -> boolean?)?, -- P15: the same for finite decks
+	wand: (() -> boolean?)?, -- P17: the same for the wand
 }
 
 -- P12: `pending`: walked in and waiting for the next round (participantId is "" until they are in).
@@ -307,6 +308,7 @@ function BattleHub.startBattle(
 		rules = hub.config.makeRules(),
 		initiative = if hub.config.initiative then hub.config.initiative() else nil, -- G42: the development flag
 		finiteDeck = if hub.config.finiteDeck then hub.config.finiteDeck() else nil, -- P15: the development flag
+		wand = if hub.config.wand then hub.config.wand() else nil, -- P17: the development flag
 		circleId = circleId, -- P12
 		joinable = options ~= nil and options.joinable == true,
 		reinforcements = if encounter then encounter.EnemiesPerExtraPlayer else nil, -- P12: the encounter's own
