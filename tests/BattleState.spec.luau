@@ -497,6 +497,33 @@ return function(T)
 	end)
 
 	T.test(
+		"P14: an enemy interrupt is telegraphed first, as a danger, and a stun on you reads in your words",
+		function()
+			local state = BattleState.new()
+			local snapshot = CombatFixtures.planningSnapshot() :: any
+			snapshot.participants[3].intents = {
+				{ spellId = "enemy_frost_lance", targetId = "P2" },
+				{ spellId = "enemy_static_snap", targetId = "P1" },
+			}
+			BattleState.applySnapshot(state, snapshot)
+			BattleState.applyHand(state, CombatFixtures.privateHand())
+			local row = BattleState.view(state, NOW).enemies[1]
+			T.equal(row.intent, "Next: Static Snap at you: fizzles their spell! (fast), Frost Lance at Player Two")
+			T.equal(row.intentDanger, true)
+			local stunned = BattleState.describe(
+				state,
+				{ kind = "StatusApplied", targetId = "P1", status = "Interrupt", amount = 0, turns = 1 } :: any
+			)
+			T.equal(stunned, "You are stunned: your spell this round fizzles")
+			local blocked = BattleState.describe(
+				state,
+				{ kind = "StatusApplied", targetId = "P1", status = "Interrupt", amount = 0, turns = 0 } :: any
+			)
+			T.equal(blocked, "You shrug off the stun")
+		end
+	)
+
+	T.test(
 		"G42: an initiative battle labels cards, marks fast enemy plans, and shows and logs the turn order",
 		function()
 			local function cardText(state: BattleState.State, spellId: string): string

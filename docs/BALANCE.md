@@ -869,6 +869,32 @@ Notes:
 - Tried: 550 / 600 / 650 for the Sentinel (550 and 600 left three players above the 93% guard rail with the prototype
   deck), 600 / 650 for the boss and 700 / 750 for the Colossus.
 
+## P14: Static Snap (enemy interrupt; prototype, numbers not yet approved for the live game)
+
+Rules: docs/proposals/P13-player-fizzle.md. Settings: `BattleRules.Interrupt` (SpendsAction, PlayerShieldBlocks,
+Priority 2), the Colossus' `Priorities` and `Cooldowns` (Static Snap 3), `SpellConfig` `enemy_static_snap` (1 energy,
+30-40 damage). Because the Colossus guards every other round, a cooldown of 3 or 4 both give one snap every 4 rounds at
+most (5 or 6: every 6).
+
+Stormbound Colossus, 400 battles per cell, seed 1234 (`lune run tests/balance/boss stormbound_colossus`). Win % before
+(P13) -> after (P14). The bots never answer a telegraph (no quick spell cast because of a snap), so this is the worst
+case for players:
+
+| Level | Ember | Glacier | Tempest | Verdant | Zephyr | Ember+Glacier | Tempest+Verdant | Glacier+Verdant |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 79 -> 85 | 89 -> 88 | 86 -> 80 | 100 -> 100 | 69 -> 87 | 88 -> 94 | 94 -> 97 | 94 -> 97 |
+| 5 | 79 -> 80 | 66 -> 59 | 72 -> 69 | 71 -> 54 | 57 -> 58 | 82 -> 89 | 75 -> 89 | 83 -> 84 |
+| 10 | 82 -> 84 | 65 -> 63 | 73 -> 81 | 69 -> 46 | 65 -> 61 | 85 -> 93 | 81 -> 91 | 80 -> 91 |
+
+Fights run about 0.3-1 round longer. Pairs win more (a snap is a weak hit in place of a big one, and a partner's shield
+or heal lands first). **Solo Verdant drops below the band** (level 10: 69% -> 46%; P10b's band for level-10 solos was
+65-82%). Checked: with fizzles keeping their energy (SpendsAction false), level-10 Verdant is 62% and level 5 63%, so
+most of the drop comes from spending the fizzled spell. With initiative order on, the same picture (level 10: Verdant
+66% -> 51%, Zephyr 65% -> 68%; pairs 76-80% -> 88-92%).
+
+Hollow Sentinel and Thornling matrix (300 battles per row; neither has Static Snap): only Zephyr rows moved, by 4
+points or less (Gale Force now spends the interrupted enemy's card and energy). Tempest rows did not change.
+
 ## P10p: Reaction reference (no rule or number changed)
 
 Registry: `ReactionConfig` (names, kinds, words). Rules: `ReactionRules` (when each goes off and its numbers), shared

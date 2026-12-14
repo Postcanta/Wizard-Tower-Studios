@@ -447,9 +447,14 @@ function CombatRules.new(): Battle.Rules
 			caster.frozenShown = battle.round
 			return { { kind = "StatusTick", targetId = caster.id, status = "Freeze", amount = 0 } }
 		end
-		-- G43: interrupted this round: this one action fizzles (the card and energy stay); later ones go ahead.
+		-- G43: interrupted this round: this one action fizzles; later ones go ahead. P14: it spends its card and energy
+		-- (BattleRules.Interrupt.SpendsAction) and does nothing else: no damage, healing, charges or team-ups.
 		if caster.interruptRound == battle.round and caster.interruptShown ~= battle.round then
 			caster.interruptShown = battle.round
+			if BattleRules.Interrupt.SpendsAction then
+				caster.energy -= spell.cost
+				Deck.discardFromHand(caster, intent.cardId)
+			end
 			-- P13: names the spell that fizzled, so every screen plays its school's fizzle.
 			return {
 				{ kind = "StatusTick", targetId = caster.id, status = "Interrupt", amount = 0, spellId = spell.id },
@@ -644,6 +649,7 @@ function CombatRules.new(): Battle.Rules
 		local healedTotal = 0 -- P5: health this spell actually restored (for Vitality)
 		for _, target in targets do
 			local kind = kindOf(target)
+			local held = false -- P14: this spell's damage to the target was all soaked by its shield
 			for _, effect in spell.effects do
 				if target.health <= 0 and effect.kind ~= "Revive" then
 					break
@@ -710,6 +716,7 @@ function CombatRules.new(): Battle.Rules
 						end
 					end
 					local lost, absorbed = CombatRules.applyDamage(target, amount)
+					held = lost == 0 and absorbed > 0
 					table.insert(events, {
 						kind = "Damage",
 						sourceId = caster.id,
@@ -975,7 +982,9 @@ function CombatRules.new(): Battle.Rules
 						turns = effect.rounds,
 					})
 				elseif effect.kind == "Interrupt" then
-					local took = CombatRules.interrupt(battle, target)
+					-- P14: a player's shield that soaked the whole hit stops it (BattleRules.Interrupt.PlayerShieldBlocks).
+					local blocked = held and target.kind == "Player" and BattleRules.Interrupt.PlayerShieldBlocks
+					local took = not blocked and CombatRules.interrupt(battle, target)
 					table.insert(events, {
 						kind = "StatusApplied",
 						targetId = target.id,

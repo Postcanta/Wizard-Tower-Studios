@@ -67,6 +67,16 @@ local function resourceOf(school: string): string?
 end
 
 -- Words for one effect. Every Effect kind must have a branch (SpellDetails.spec checks).
+-- P14: whether the spell interrupts (its target's spell this round fizzles).
+function SpellDetails.interrupts(spell: Spell): boolean
+	for _, effect in spell.effects do
+		if effect.kind == "Interrupt" then
+			return true
+		end
+	end
+	return false
+end
+
 function SpellDetails.effectLine(effect: Effect, spell: Spell): string?
 	local onEnemy = spell.targeting == "SingleEnemy" or spell.targeting == "AllEnemies"
 	local who = if onEnemy then "it" else "they"

@@ -207,7 +207,7 @@ export type PresentationEvent =
 	-- StatusApplied with status Freeze and turns 0: the target shrugged it off (still resting from the last freeze).
 	-- StatusTick with status Freeze: the target is frozen and loses this turn (G29).
 	-- G43: StatusApplied Interrupt (turns 1, or 0 when shrugged off like a freeze) and StatusTick Interrupt (its next
-	-- action this round fizzled: the card and energy stay).
+	-- action this round fizzled; P14: its card and energy are spent and it does nothing else).
 	-- StatusTick with status Mark: the target's mark (trap, G36) went off; the next Damage event to it is amount% bigger.
 	-- StatusTick with status Reflect (G38): the target sent amount back; a Damage event to the attacker follows (sourceId =
 	-- the reflector, no spellId). Damage with no spellId and no sourceId is a burn.

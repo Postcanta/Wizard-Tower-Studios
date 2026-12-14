@@ -6,6 +6,8 @@
 --      would likely finish (P9); else usually the weakest one (health + shield), sometimes a random one so it doesn't
 --      feel robotic. It steers clear of reflecting players (G38) while anyone else can be hit, and counts the damage
 --      it has already planned this round, so a second attack doesn't land on someone the first one finishes.
+--   P14: an interrupt off its cooldown (EnemyKind.Cooldowns) comes first on an attacking round, at a player who isn't
+--      resting from a lost action or frozen this round.
 --   3. Nothing affordable: pass (saving energy for next round).
 -- It plans every action up front, spending energy and cards in its head, so it never plans what it can't pay for.
 
@@ -20,6 +22,8 @@ type ServerAction = Battle.ServerAction
 local EnemyAI = {}
 
 EnemyAI.FocusWeakestChance = 0.6 -- otherwise picks a random living, connected player
+-- P14: how much an interrupt (Static Snap) is worth to the planner: above any damage spell, below a storm.
+EnemyAI.InterruptValue = 1e6
 
 function EnemyAI.averageDamage(spell: SpellConfig.Spell): number
 	local total = 0
@@ -92,6 +96,31 @@ local function pickTarget(
 	return candidates[Battle.randomInt(battle, 1, #candidates)]
 end
 
+-- P14: whether `spell` interrupts.
+local function interrupts(spell: SpellConfig.Spell): boolean
+	for _, effect in spell.effects do
+		if effect.kind == "Interrupt" then
+			return true
+		end
+	end
+	return false
+end
+
+-- P14: players an interrupt would still catch: not resting from a lost action (it would be shrugged off) and not
+-- losing this round to a freeze anyway.
+local function interruptible(battle: Battle, players: { Participant }): { Participant }
+	local result = {}
+	for _, p in players do
+		-- CombatRules.resting (not required here: CombatRules requires this module)
+		local last = math.max(p.frozenRound or -math.huge, p.interruptRound or -math.huge)
+		local resting = battle.round <= last + BattleRules.FreezeResistRounds
+		if not resting and p.frozenRound ~= battle.round then
+			table.insert(result, p)
+		end
+	end
+	return result
+end
+
 -- Returns up to `actions` intents for this round.
 function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { ServerAction }
 	local energy = enemy.energy
@@ -124,7 +153,15 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 		for _, card in enemy.hand do
 			local spell = SpellConfig.ById[card.spellId]
 			-- P9: one charge at a time.
-			if not used[card.cardId] and spell and spell.cost <= energy and not (spell.charge and enemy.charging) then
+			-- P14: a spell on cooldown waits (EnemyKind.Cooldowns).
+			local ready = not (spell and enemy.cooldowns and (enemy.cooldowns[spell.id] or 0) > battle.round)
+			if
+				not used[card.cardId]
+				and spell
+				and ready
+				and spell.cost <= energy
+				and not (spell.charge and enemy.charging)
+			then
 				local value = EnemyAI.averageDamage(spell)
 				for _, effect in spell.effects do
 					if effect.kind == "Weaken" then
@@ -139,6 +176,9 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 					value = math.huge -- P9: the storm goes first
 				elseif guarding then
 					value = 0 -- P9: no attacks while guarding
+				elseif interrupts(spell) then
+					-- P14: an interrupt is worth playing whenever someone can still be caught by it.
+					value = if #interruptible(battle, players) > 0 then EnemyAI.InterruptValue else 0
 				end
 				if value > bestValue then
 					bestCard, bestValue = card, value
@@ -152,9 +192,15 @@ function EnemyAI.plan(battle: Battle, enemy: Participant, actions: number): { Se
 		used[bestCard.cardId] = true
 		energy -= spell.cost
 		local targetId = enemy.id
+		local cooldown = kind and kind.Cooldowns and kind.Cooldowns[spell.id]
+		if cooldown then
+			enemy.cooldowns = enemy.cooldowns or {}
+			(enemy.cooldowns :: { [string]: number })[spell.id] = battle.round + cooldown
+		end
 		if spell.targeting ~= "SingleAlly" then
 			local damage = EnemyAI.averageDamage(spell)
-			targetId = pickTarget(battle, players, damage, planned).id
+			local pool = if interrupts(spell) then interruptible(battle, players) else players
+			targetId = pickTarget(battle, pool, damage, planned).id
 			planned[targetId] = (planned[targetId] or 0) + damage
 		end
 		if spell.targeting == "SingleAlly" then

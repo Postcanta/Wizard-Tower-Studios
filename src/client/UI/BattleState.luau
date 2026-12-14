@@ -516,8 +516,11 @@ function BattleState.describe(state: State, event: CombatTypes.PresentationEvent
 		elseif e.status == "Taunt" then
 			return if who == "You" then "You draw the enemies' attacks" else `{who} draws the enemies' attacks`
 		elseif e.status == "Interrupt" then
-			return if e.turns == 0
-				then `{who} shrugs off the stun`
+			if e.turns == 0 then
+				return if who == "You" then "You shrug off the stun" else `{who} shrugs off the stun`
+			end
+			return if who == "You"
+				then "You are stunned: your spell this round fizzles" -- P14
 				else `{who} is stunned: its next spell this round fizzles` -- G43
 		elseif e.status == "Regen" then
 			return `{who} {if who == "You" then "glow" else "glows"} warmly: {e.amount} healing a round for {e.turns} rounds` -- G41
@@ -1268,6 +1271,10 @@ local function rowView(state: State, p: ParticipantPublic, targets: { [string]: 
 			table.insert(intentParts, 1, `{spellName(telegraph.spellId)} lands on {who} this round!{when}`)
 		elseif spell and spell.charge then
 			table.insert(intentParts, `winds up {spellName(telegraph.spellId)} at {who}{when}`)
+		elseif spell and SpellDetails.interrupts(spell) then
+			-- P14: an enemy interrupt: it goes before ordinary spells and the target's spell fizzles.
+			danger = true
+			table.insert(intentParts, 1, `{spellName(telegraph.spellId)} at {who}: fizzles their spell! (fast)`)
 		else
 			table.insert(intentParts, `{spellName(telegraph.spellId)} at {who}{when}`)
 		end

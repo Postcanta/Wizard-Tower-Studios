@@ -81,6 +81,7 @@ export type Participant = {
 	-- G43: the round an interrupt cost it an action (counts with freezes for the rest rule), and the round it was used.
 	interruptRound: number?,
 	interruptShown: number?,
+	cooldowns: { [string]: number }?, -- P14: an enemy's spell id -> the first round it can plan it again
 	deck: { Card },
 	hand: { Card },
 	discard: { Card },
@@ -990,6 +991,7 @@ local function restart(battle: Battle)
 		p.momentum, p.evadeRound, p.deflectRound, p.wardRestRound = 0, nil, nil, nil -- P6
 		p.interruptRound = nil
 		p.interruptShown = nil
+		p.cooldowns = nil -- P14
 		p.frozenRound = nil
 		p.frozenShown = nil
 		p.energy = 0

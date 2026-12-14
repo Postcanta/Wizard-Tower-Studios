@@ -503,6 +503,17 @@ local ENEMY_SPELLS: { Spell } = {
 		effects = { { kind = "Damage", min = 60, max = 260 } },
 		looksLike = "tempest_static_strike",
 	},
+	-- P14: a telegraphed enemy interrupt (BattleRules.Interrupt): quick, small, and the target's spell fizzles.
+	{
+		id = "enemy_static_snap",
+		school = "Tempest",
+		displayName = "Static Snap",
+		description = "A quick crackle deals 30-40 damage before ordinary spells; the target's spell this round fizzles.",
+		cost = 1,
+		targeting = "SingleEnemy",
+		effects = { { kind = "Damage", min = 30, max = 40 }, { kind = "Interrupt" } },
+		looksLike = "tempest_thunderclap",
+	},
 	{
 		id = "enemy_frost_lance",
 		school = "Glacier",
