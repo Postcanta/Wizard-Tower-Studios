@@ -503,6 +503,7 @@ the place. The game's Studio place is **Wizards**.
 - 2026-12-13: A40 merged (259aeb6): the Blender quest arrow is uploaded and in the place, replacing the stand-in made of parts.
 - 2026-12-13: P13 merged (63f21dc): when a spell fizzles, the caster now starts its school rune, which flickers and pops with a school burst and a floating FIZZLE!, and the caster flinches. Sounds are still to be picked, and players can only fizzle once the proposal is approved.
 - 2026-12-13: P14 merged (59969bd): the Stormbound Colossus now has Static Snap, a fast warned-ahead hit that makes your spell that round fizzle (it still spends the energy). A full shield stops it, and Verdant's new Steady Roots (level 3) shrugs one off. Solo Verdant now struggles against the Colossus; that fix is separate work.
+- 2026-12-14: P15 merged with the switch off (a558008): a test version of finite decks (no reshuffle, discards, running out of spells) is in the game but nothing changes for players. The sims showed new players would lose every fight with their 7-card decks, so bigger starter decks come first.
   - Merged into arcane-academy (G30 f2e8c14, G31 db2f137, T30 363ce77); Wizards saved as v48. 212 tests pass.
 
 ## Waiting on a person
