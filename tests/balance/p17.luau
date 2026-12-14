@@ -17,7 +17,6 @@ local BATTLES = tonumber(process.args[3]) or 100
 local only = process.args[4] == "only"
 local BalanceSim = require("./BalanceSim")
 local ProgressionConfig = require("@game/ReplicatedStorage/Shared/Progression/ProgressionConfig")
-local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
 local Equipment = require("@game/ReplicatedStorage/Shared/Progression/Equipment")
 
 local SEED = 1234
