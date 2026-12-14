@@ -50,6 +50,7 @@ it on the screen), `src/shared/Progression/CameraSetting.luau` (the saved settin
 | Entry | High establishing shot of the whole arena, blending out of the exploration view (1.8 s; a boss fight ends it on a low reveal of the boss). Picking a card ends it. |
 | Planning | The tactical overview: behind the players, 14° to the stage side, every dais (the players' whole dais) above the hint line and cards and below the top bar (on phones, above the cards). It holds still; while a card is picked, the aim leans 12% toward the target under the pointer (or the valid targets). |
 | Caster | Medium front three-quarter of the caster: upper body, wand hand and the rune over their head. Enemies' and allies' casts get it too. |
+| Fizzle | The Caster shot, held on the caster whose spell fizzles (P13): the half-drawn rune, the pop and the flinch. No target, attack or manifestation shot follows. |
 | Attack | Behind the caster's stage shoulder with the target across the arena. Tracking spells follow the spell in. |
 | Impact | In front of the target toward the attacker: the hit coming in and landing. |
 | Manifest | Low and wide, framing the creature over its targets (not the caster, who had the shot before): a nominal creature 9 studs over them from the start, grown to the live bounds as it shows (at most 13 studs round; a towering one rises out of the top of the frame). The summoning rune doesn't count. The creature may rise behind the top bar. |

@@ -228,7 +228,7 @@ end
 
 -- What a stretch of a round is about.
 type Segment = {
-	kind: "Spell" | "Status" | "Boss" | "Charge" | "Pass",
+	kind: "Spell" | "Status" | "Boss" | "Charge" | "Pass" | "Fizzle",
 	events: { number },
 	casterId: string?,
 	spellId: string?,
@@ -281,6 +281,10 @@ local function segmentsOf(events: { PresentationEvent }, cues: { Cue }, finish: 
 			segment.casterId, segment.spellId, segment.targetId = event.casterId, event.spellId, event.targetId
 		elseif kind == "Passed" then
 			segment = open("Pass")
+		elseif kind == "StatusTick" and event.status == "Interrupt" and event.spellId then
+			-- P13: a fizzled cast is the caster's own moment (Fizzle), not one of the round's lost turns.
+			segment = open("Fizzle")
+			segment.casterId, segment.spellId = event.targetId, event.spellId
 		elseif kind == "BossPhase" or kind == "Summoned" then
 			if not (segment and segment.kind == "Boss") then
 				segment = open("Boss")
@@ -638,6 +642,17 @@ function CameraPlan.plan(events: { PresentationEvent }, cues: { Cue }, finish: n
 					})
 				)
 			end
+		elseif segment.kind == "Fizzle" and segment.casterId then
+			-- P13: the camera stays on the caster for the whole failed cast (no target, no manifestation); the pop's
+			-- small jolt is FizzleFx's shake, which the battle camera scales by its setting.
+			local spell = SpellConfig.ById[segment.spellId or ""]
+			table.insert(
+				shots,
+				makeShot("Caster", segment.start, segment.finish, {
+					anchor = { segment.casterId },
+					school = if spell then spell.school else nil,
+				})
+			)
 		elseif segment.kind == "Status" then
 			-- Burns, regrowth and lost turns at once: one shot on everyone they touch.
 			local who = eventIds(segment, events)
