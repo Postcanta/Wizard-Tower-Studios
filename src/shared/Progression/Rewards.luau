@@ -20,7 +20,7 @@ export type Summary = {
 	levelsGained: number,
 	newLevel: number,
 	items: { [string]: number }, -- what was actually added (a full stack or inventory adds less)
-	deckTopUp: number?, -- P17: cards added to the deck on reaching finite decks (Profile.topUpDeck)
+	deckTopUp: number?, -- P17: cards added to the deck (Profile.topUpDeck)
 }
 
 local Rewards = {}
@@ -48,7 +48,7 @@ function Rewards.grant(data: ProfileData, reward: Reward): Summary
 		summary.xp = xp
 		summary.levelsGained = Profile.addXp(data, xp)
 		payLevelRewards(data, levelBefore + 1, data.level, summary) -- G27
-		local added = Profile.topUpDeck(data) -- P17: once, on reaching finite decks
+		local added = Profile.topUpDeck(data) -- P17: on reaching finite decks, and when capacity grows
 		if added > 0 then
 			summary.deckTopUp = added
 		end

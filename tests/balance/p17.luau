@@ -35,15 +35,17 @@ local LEVELS = { 1, 3, 5, 7, 10 }
 local Profile = require("@game/ReplicatedStorage/Shared/Progression/Profile")
 local FROM = ProgressionConfig.FiniteDeck.FromLevel
 
--- P17b: a finite deck at `level`: built to the deck's capacity (full), or a player who kept the deck the one-time
--- fill-up gave them at FromLevel (lazy: the starter, filled to that level's capacity from spells unlocked by then).
+-- P17b: a finite deck at `level`: built to the deck's capacity (full), or a player who never edits their deck (lazy:
+-- the starter, filled up at FromLevel and again at each level up to `level`, as Rewards does on levelling).
 local function finiteDeck(school: string, level: number, lazy: boolean): any
 	if lazy then
 		local data = Profile.new(0)
 		data.school = school :: any
-		data.level = FROM
 		data.deck = table.clone(ProgressionConfig.StarterDecks[school :: any])
-		Profile.topUpDeck(data, true)
+		for l = FROM, level do
+			data.level = l
+			Profile.topUpDeck(data, true)
+		end
 		return data.deck
 	end
 	local cap, copies = Equipment.deckLimits(level, school)
@@ -85,7 +87,10 @@ local function run(e: string, level: number, schools: { string }, mode: string):
 end
 
 print(`P17 {suite}; patches: {table.concat(SpellExperiments.active, ",")}; {BATTLES} battles; seed {SEED}`)
-local modes = if suite == "progression" then { "base", "full", "full+wand", "lazy+wand" } else { "full+wand" }
+local modes = if suite == "progression"
+	then { "base", "full", "full+wand", "lazy+wand" }
+	elseif suite == "lazy" then { "lazy+wand" }
+	else { "full+wand" }
 BalanceSim.p16.wandOnly = only
 print("encounter L party | " .. table.concat(modes, " | "))
 for _, e in ENCOUNTERS do

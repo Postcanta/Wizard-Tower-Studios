@@ -195,15 +195,17 @@ function Profile.deckLimits(data: ProfileData, finite: boolean?): DeckLimits -- 
 	return { min = Config.Deck.MinSize, max = max, copies = copies, finite = true }
 end
 
--- P17: once, on reaching FiniteDeck.FromLevel with finite decks on: fills a smaller deck up to the level's capacity
--- with unlocked spells: more copies of the spells already in it first (own school first), then other unlocked spells
--- of their school, then the rest, one copy at a time in turns, within the copy limit. Returns how many cards it added.
+-- P17: on reaching FiniteDeck.FromLevel with finite decks on, and again each time the deck's capacity grows (once per
+-- capacity): fills a smaller deck up to that capacity with unlocked spells, one copy at a time in turns within the
+-- copy limit: spells not yet in the deck first (own school first), then more copies of the ones in it. Returns how
+-- many cards it added.
 function Profile.topUpDeck(data: ProfileData, finite: boolean?): number
 	local limits = Profile.deckLimits(data, finite)
-	if not limits.finite or data.school == nil or data.claimed[Config.FiniteDeck.TopUpKey] then
+	local key = `{Config.FiniteDeck.TopUpKey}:{limits.max}` -- P17b: once per capacity
+	if not limits.finite or data.school == nil or data.claimed[key] then
 		return 0
 	end
-	data.claimed[Config.FiniteDeck.TopUpKey] = true
+	data.claimed[key] = true
 	local total = 0
 	for _, copies in data.deck do
 		total += copies
@@ -213,11 +215,11 @@ function Profile.topUpDeck(data: ProfileData, finite: boolean?): number
 		for _, id in Profile.unlockedSpells(data) do
 			local inDeck = (data.deck[id] or 0) > 0
 			local own = (SpellConfig.get(id) :: any).school == data.school
-			if
-				(pass == 1 and inDeck and own)
-				or (pass == 2 and inDeck and not own)
-				or (pass == 3 and not inDeck and own)
-				or (pass == 4 and not inDeck and not own)
+			if -- P17b: spells not yet in the deck first, so new spells get in
+				(pass == 1 and not inDeck and own)
+				or (pass == 2 and not inDeck and not own)
+				or (pass == 3 and inDeck and own)
+				or (pass == 4 and inDeck and not own)
 			then
 				table.insert(order, id)
 			end

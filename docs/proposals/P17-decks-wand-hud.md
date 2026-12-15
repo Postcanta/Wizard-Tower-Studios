@@ -24,8 +24,8 @@ published or merged, and nothing changes for players until the flags go on.
   At most 5 copies of one spell. Hands stay at 5 cards. The smallest deck stays 6: nothing makes a player fill
   their deck.
 - **The move to finite decks at level 3** (only while finite decks are on):
-  - The deck is filled once to 20 cards from the player's unlocked spells: more copies of what is in it first,
-    own school first. A Verdant starter (7) becomes Nature's Touch 5, Bloom 5, Cinder Bolt 5, Crystal Barrier 5,
+  - The deck is filled to 20 cards from the player's unlocked spells, one copy at a time in turns: spells not yet in
+    it first (own school first), then more copies. It fills again each time capacity grows (P17c), once per size. A Verdant starter (7) becomes Nature's Touch 5, Bloom 5, Cinder Bolt 5, Crystal Barrier 5,
     for example.
   - The level-up message says so: "Your deck grew by 13 cards. From now on each card is used once per fight."
 - **A short deck tutorial.** Three tips use the existing battle-tips system and show in the first fights with a
@@ -161,9 +161,24 @@ Same set-up as above: 140 cells per mode, 100 battles each, seed 1234.
     Colossus 100% (today 65-68%, lost on time).
 - **Stalling.** The longest fight is 37 rounds (solo Verdant against the Colossus at level 3). Averages are
   unchanged.
-- **New finding: players must add the spells they unlock.** Keeping the level-3 deck falls behind from level 5
-  (58% vs 77%), worst for Zephyr (13%) and Tempest (30%). The game already says "New spell: add it to your deck".
-  A stronger nudge, or another fill-up when capacity grows, may be worth it (a decision below).
+- **Players who never edit their deck (fixed in P17c).** With only the one level-3 fill-up, such a player fell
+  behind from level 5 (58% vs 77%), worst for Zephyr (13%) and Tempest (30%). You chose a fill-up each time
+  capacity grows (levels 5, 7 and 10), with spells not yet in the deck added first:
+
+  | Win % (with the wand) | Built to capacity | Level-3 fill-up only | Fill-up at each capacity |
+  |---|---|---|---|
+  | Level 3 | 43.8 | 51.3 | 52.2 |
+  | Level 5 | 73.8 | 55.0 | 74.8 |
+  | Level 7 | 80.5 | 57.5 | 82.1 |
+  | Level 10 | 83.3 | 61.4 | 87.2 |
+  | Levels 5-10 solo: Ember / Glacier / Tempest / Verdant / Zephyr | 69 / 77 / 74 / 70 / 79 | 53 / 78 / 32 / 63 / 14 | 76 / 82 / 65 / 78 / 80 |
+
+  - A player who never edits their deck now does about as well as the sims' built decks. Tempest is a little
+    behind (65%), since its new spells arrive one copy at a time.
+  - Every fight ended well within the 50-round cap: the longest took 34 rounds, and none ran out of cards.
+  - Level-up messages:
+    - the first fill-up keeps its line;
+    - later fill-ups say "Your deck grew by N cards, with your new spells."
 
 ## 4. Phone HUD (in the game code; tests and Studio previews)
 
@@ -296,10 +311,7 @@ The final sheet is unchanged since the gold redraw. Sent beside the existing atl
 ## Decisions for you (P17b)
 
 1. **Balance results.** Review them; finite decks and the wand stay off until you approve.
-2. **Unlocked spells.** Players who keep their level-3 deck fall behind from level 5. Choose one:
-   - a stronger "add your new spell" nudge;
-   - a fill-up again whenever deck capacity grows;
-   - leave it.
+2. **Unlocked spells.** Done (P17c): the deck fills up again each time capacity grows.
 3. **Focused icon sheet.** Approve it for upload.
 4. **Fizzle sounds.** Pick one universal sound and one per school from 6b.
 5. **Phone HUD.** A live 4v4 phone test, with `FiniteDeckDev` and `WandDev` on in a Team Test.

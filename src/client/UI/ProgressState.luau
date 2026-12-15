@@ -493,9 +493,16 @@ function ProgressState.applyUpdate(state: State, update: ProgressTypes.Update, n
 			for _, l in hint or {} do
 				table.insert(lines, l)
 			end
-			local topUp = (reward :: any).deckTopUp -- P17: the move to finite decks, said once
+			local topUp = (reward :: any).deckTopUp -- P17: the deck filled up (Profile.topUpDeck)
 			if topUp then
-				table.insert(lines, `Your deck grew by {topUp} cards. From now on each card is used once per fight.`)
+				-- P17b: the first fill-up comes with the move to finite decks; later ones add new spells.
+				local first = reward.newLevel - reward.levelsGained < ProgressionConfig.FiniteDeck.FromLevel
+				table.insert(
+					lines,
+					if first
+						then `Your deck grew by {topUp} cards. From now on each card is used once per fight.`
+						else `Your deck grew by {topUp} cards, with your new spells.`
+				)
 			end
 			table.insert(state.toasts, {
 				lines = lines,

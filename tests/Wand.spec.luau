@@ -210,7 +210,20 @@ return function(T)
 		end
 		T.equal(total, 20)
 		T.equal(added, 13)
-		T.equal(Profile.topUpDeck(data, true), 0, "once only")
+		T.equal(Profile.topUpDeck(data, true), 0, "once per capacity")
+		-- P17b: the capacity grows at level 5: filled again, with spells not yet in the deck first.
+		local before = table.clone(data.deck)
+		data.level = 5
+		local more = Profile.topUpDeck(data, true)
+		T.equal(more, Equipment.deckLimits(5, "Verdant") - 20)
+		local fresh = 0
+		for id, n in data.deck do
+			if not before[id] then
+				fresh += n
+			end
+		end
+		T.equal(fresh, more, "the new cards are new spells")
+		T.equal(Profile.topUpDeck(data, true), 0, "once per capacity")
 	end)
 
 	T.test("P17: a battle of players below FromLevel plays as today; mixed parties: per player", function()

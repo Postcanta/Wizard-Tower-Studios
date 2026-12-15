@@ -137,11 +137,12 @@ ProgressionConfig.StarterDecks = table.freeze(starterDecks) -- SchoolConfig (P4)
 
 -- P17: finite decks (BattleRules.FiniteDeck) start at this level: below it a player's deck reshuffles as before
 -- (the 7-card starter decks above). The limits of a finite deck come from the player's deck (Equipment.deckLimits);
--- on reaching FromLevel a smaller deck is filled up to that level's capacity from unlocked spells (Profile.topUpDeck),
--- once, so the first finite fights have enough cards. Players may then take cards out: nothing makes them fill it.
+-- on reaching FromLevel, and again each time the capacity grows, a smaller deck is filled up to the new capacity from
+-- unlocked spells, spells not yet in it first (Profile.topUpDeck), so a player who never edits the deck still gets
+-- their new spells. Once per capacity; players may then take cards out: nothing makes them fill it.
 ProgressionConfig.FiniteDeck = table.freeze({
 	FromLevel = 3,
-	TopUpKey = "deck:finite_topup", -- Profile.claimed: the one-time fill-up is done
+	TopUpKey = "deck:finite_topup", -- Profile.claimed `{TopUpKey}:{capacity}`: the fill-up to that capacity is done
 })
 
 -- What each player in a won battle gets, by encounter id (BattleRules.Encounters). Losing gives nothing. Each drop rolls
