@@ -26,6 +26,7 @@ export type Handlers = {
 	onPass: () -> (),
 	onDiscard: (() -> ())?, -- P15: discard the selected card (finite decks)
 	onDeck: (() -> ())?, -- P15: open or close the deck list
+	onWand: (() -> ())?, -- P17: pick or put down the wand
 	onRematch: () -> (),
 	onLeave: () -> (),
 	onLog: (() -> ())?, -- P8c: open or close the full battle log
@@ -42,6 +43,7 @@ type RowUi = {
 	bar: Frame,
 	fill: Frame,
 	health: TextLabel,
+	tag: TextLabel, -- P17: dense rows: energy (players) or how many effects (enemies), right of the name
 	status: Frame, -- P8b: holds the chips
 	chips: { ChipUi },
 	stroke: UIStroke,
@@ -82,6 +84,8 @@ export type Hud = {
 	pass: TextButton,
 	discard: TextButton, -- P15
 	deck: TextButton, -- P15: the deck counter
+	wand: TextButton, -- P17: the wand (BattleRules.Wand)
+	dense: boolean, -- P17: short rows (phones, 3-4 a side)
 	banner: Frame,
 	bannerText: TextLabel,
 	rematch: TextButton,
@@ -233,6 +237,15 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextSize = 14,
 	})
+	local tag = label({
+		Parent = button,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = color("Gold"),
+		TextWrapped = false,
+		Visible = false,
+	})
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	local status: Frame = make("Frame", {
 		Parent = button,
 		Position = UDim2.new(0, 8, 1, -19),
@@ -293,6 +306,7 @@ local function makeRow(hud: Hud, parent: Instance): RowUi
 	row = {
 		button = button,
 		name = name,
+		tag = tag,
 		bar = bar,
 		fill = fill,
 		health = health,
@@ -447,6 +461,16 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 			BackgroundTransparency = 0.1,
 			Visible = false,
 		}, { corner(10) }),
+		wand = make("TextButton", {
+			Parent = root,
+			Text = "WAND",
+			Font = Enum.Font.GothamBold,
+			TextScaled = true,
+			TextColor3 = color("Parchment"),
+			BackgroundColor3 = color("Night"),
+			BackgroundTransparency = 0.1,
+			Visible = false,
+		}, { corner(8) }),
 		deck = make("TextButton", {
 			Parent = root,
 			Text = "",
@@ -481,6 +505,7 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 		layoutKey = "",
 		layout = nil,
 		compact = false,
+		dense = false, -- P17
 		textScale = 1,
 		chipHeight = BattleHud.ChipHeight,
 		textSizes = {},
@@ -534,6 +559,10 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 	hud.topBar.Name, hud.hint.Name, hud.log.Name = "TopBar", "Hint", "Log"
 	hud.pass.Name, hud.banner.Name = "PassButton", "Banner"
 	hud.discard.Name, hud.deck.Name = "DiscardButton", "DeckCounter" -- P15
+	hud.wand.Name = "WandButton" -- P17
+	make("UITextSizeConstraint", { Parent = hud.wand, MinTextSize = 11, MaxTextSize = 16 })
+	make("UIPadding", { Parent = hud.wand, PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) })
+	make("UIStroke", { Parent = hud.wand, Color = color("Arcane"), Thickness = 2, Enabled = false })
 	make("UITextSizeConstraint", { Parent = hud.deck, MinTextSize = 11, MaxTextSize = 15 })
 	make("UIPadding", { Parent = hud.deck, PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) })
 	hud.bannerText = label({
@@ -726,6 +755,11 @@ function BattleHud.new(playerGui: Instance, handlers: Handlers): Hud
 			handlers.onDeck()
 		end
 	end)
+	hud.wand.Activated:Connect(function() -- P17
+		if handlers.onWand then
+			handlers.onWand()
+		end
+	end)
 	hud.rematch.Activated:Connect(function()
 		handlers.onRematch()
 	end)
@@ -755,7 +789,24 @@ local function chipWidth(text: string): number
 end
 
 -- P8d: a row's insides, spaced for the text room `s`: name, health bar and health, then the chips at the bottom.
-local function layoutRow(row: RowUi, s: number, chipHeight: number)
+local function layoutRow(row: RowUi, s: number, chipHeight: number, dense: boolean)
+	row.status.Visible = not dense
+	row.tag.Visible = dense
+	row.name.TextWrapped = not dense -- dense: one line, cut short with "..." (hold the row for the full name)
+	row.tag.TextSize = math.floor(13 * s)
+	if dense then
+		-- P17: two lines: the name, with energy (players) or how many effects (enemies; hold the row for them all) at
+		-- its right, then bar and health.
+		local line = math.floor(HudLayout.Rules.DenseLine * s)
+		row.name.Position = UDim2.fromOffset(8, 1)
+		row.name.Size = UDim2.new(0.62, -10, 0, line)
+		row.tag.Position = UDim2.new(0.62, 0, 0, 1)
+		row.tag.Size = UDim2.new(0.38, -8, 0, line)
+		row.bar.Position = UDim2.fromOffset(8, line + 1 + math.floor((line - 10) / 2))
+		row.health.Position = UDim2.new(0.45, 4, 0, line + 1)
+		row.health.Size = UDim2.new(0.55, -12, 0, line)
+		return
+	end
 	local line = math.floor(18 * s)
 	row.name.Position = UDim2.fromOffset(8, 2)
 	row.name.Size = UDim2.new(1, -16, 0, line)
@@ -803,6 +854,8 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 	place(hud.pass, layout.pass)
 	place(hud.deck, layout.deck) -- P15
 	place(hud.discard, layout.discard)
+	place(hud.wand, layout.wand) -- P17
+	hud.dense = layout.dense
 	local view = layout.battleView
 	place(hud.log, { x = view.x + view.w * 0.3, y = view.y, w = view.w * 0.4, h = math.min(view.h, 96) })
 	-- A batch 7: the callout sits over the arena, a little above the middle (anchored at its centre).
@@ -819,7 +872,7 @@ local function relayout(hud: Hud, partyCount: number, enemyCount: number)
 			row.button.Visible = rect ~= nil
 			if rect then
 				place(row.button, rect)
-				layoutRow(row, s, hud.chipHeight)
+				layoutRow(row, s, hud.chipHeight, layout.dense)
 			end
 		end
 	end
@@ -974,11 +1027,18 @@ local function drawRow(hud: Hud, row: RowUi, data: any)
 		.. data.name
 		.. (if data.ready then "  ✓" else "")
 		.. (if data.connected then "" else "  (away)")
-		.. (if data.isEnemy then "" else `  ·  Energy {data.energy}`) -- P8b: energy moved up from the status line
+		.. (if data.isEnemy or hud.dense then "" else `  ·  Energy {data.energy}`) -- P8b: energy moved up from the status line
+	local effects = #data.chips
+	row.tag.Text = if not data.isEnemy
+		then `Energy {data.energy}`
+		elseif effects > 0 then `{effects} effect{if effects == 1 then "" else "s"}`
+		else ""
 	row.health.Text = data.healthText
 	row.fill.Size = UDim2.fromScale(data.healthFraction, 1)
 	row.fill.BackgroundColor3 = color(if data.healthFraction < 0.3 then "HealthLow" else "Health")
-	drawChips(row, data.chips)
+	if not hud.dense then
+		drawChips(row, data.chips)
+	end
 	row.stroke.Enabled = data.targetable
 	row.button.BackgroundTransparency = backdrop(if data.defeated then 0.6 else 0.1) -- P8d
 	row.button.Active = data.targetable
@@ -1156,15 +1216,31 @@ function BattleHud.render(hud: Hud, view: View)
 
 	-- P15: finite decks: the counter (red when nothing is left to draw), and Discard while a card is picked.
 	local deck = view.deck
-	hud.deck.Visible = deck ~= nil and view.banner == nil
+	hud.deck.Visible = deck ~= nil and view.banner == nil and not (hud.compact and view.discardEnabled) -- P17
 	if deck then
-		hud.deck.Text = if deck.warning == "Out" then "Out of spells" else deck.text
+		hud.deck.Text = if hud.compact -- P17: phones: a small square with what's left to draw
+			then deck.short
+			elseif deck.warning == "Out" then "Out of spells"
+			else deck.text
 		hud.deck.TextColor3 = color(if deck.warning == "None" then "Parchment" else "Gold")
 		hud.deck.BackgroundColor3 = if deck.warning == "Out" or deck.warning == "Empty"
 			then Color3.fromRGB(120, 30, 40)
 			else color("Night")
 	end
 	hud.discard.Visible = view.discardEnabled
+	-- P17: the wand, beside the deck counter; Discard takes its place while a card is picked.
+	local wand = view.wand
+	hud.wand.Visible = wand ~= nil and view.banner == nil and not view.discardEnabled
+	if wand then
+		hud.wand.Active = wand.enabled
+		hud.wand.TextTransparency = if wand.enabled then 0 else 0.5
+		hud.wand.BackgroundColor3 = color(if wand.selected then "Arcane" else "Night")
+		hud.wand.TextColor3 = color(if wand.selected then "Night" else "Parchment")
+		local stroke = hud.wand:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Enabled = wand.selected
+		end
+	end
 
 	-- P8c: the full log, kept scrolled to the newest line as lines arrive.
 	hud.logPanel.Visible = view.logOpen

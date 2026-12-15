@@ -43,5 +43,6 @@ require("./OpenWorld.spec")(TestKit) -- P12
 require("./Fizzle.spec")(TestKit) -- P13
 require("./StaticSnap.spec")(TestKit) -- P14
 require("./FiniteDeck.spec")(TestKit) -- P15
+require("./Wand.spec")(TestKit) -- P17
 
 process.exit(if TestKit.report() > 0 then 1 else 0)

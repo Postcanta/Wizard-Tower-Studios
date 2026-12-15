@@ -171,6 +171,16 @@ BattleRules.MaxRounds = 20
 -- On: Enabled, or (in Studio only) the DevAttribute attribute (true) on ServerScriptService.
 -- DeckCapacity is the proposed deck size; the deck editor and saves still use ProgressionConfig.Deck (6-16 cards,
 -- 3 copies) until a change is approved. The sims use it (tests/balance).
+-- P17: the wand, a basic attack every player always has (no card used, no energy, no team-up, no charm, weakness or
+-- mark). Off: a development flag (Studio only, the DevAttribute on ServerScriptService) or a battle's config. With
+-- finite decks a player out of cards keeps fighting with it, so running out no longer ends the battle (the 50-round
+-- safety stays). Cast as the card `CardId`, which is never in the hand and never used up.
+BattleRules.Wand = table.freeze({
+	Enabled = false,
+	DevAttribute = "WandDev",
+	CardId = "wand", -- the attack itself (damage, look) comes from the player's wand: Equipment
+})
+
 BattleRules.FiniteDeck = table.freeze({
 	Enabled = false,
 	DevAttribute = "FiniteDeckDev",

@@ -115,6 +115,9 @@ local hud = BattleHud.new(Players.LocalPlayer:WaitForChild("PlayerGui"), {
 	onDeck = function() -- P15
 		BattleState.toggleDeck(state)
 	end,
+	onWand = function() -- P17
+		BattleState.tapWand(state)
+	end,
 	onLeave = function()
 		send(BattleState.leave(state))
 	end,

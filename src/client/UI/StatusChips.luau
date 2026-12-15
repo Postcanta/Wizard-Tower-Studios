@@ -266,7 +266,7 @@ function StatusChips.forRow(row: Row): { Chip }
 		add(
 			"Focused",
 			`Focused {row.focusedTurns}`,
-			"Verdant",
+			"Gold", -- P17: gold, like its icon
 			`Focused: the next interrupt on it is shrugged off, for {turns(row.focusedTurns)}.`,
 			{ icon = if StatusIcons.get("Focused") then "Focused" else "Bond" }
 		)

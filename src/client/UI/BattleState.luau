@@ -174,7 +174,9 @@ export type View = {
 	-- P15, finite decks: the selected card can be discarded now; the deck counter ("Deck 12/20 · Used 6") and how
 	-- urgent it is (Low: 3 or fewer left to draw; Empty: nothing left to draw; Out: nothing left to cast).
 	discardEnabled: boolean,
-	deck: { text: string, warning: "None" | "Low" | "Empty" | "Out" }?,
+	-- P17: the wand (BattleRules.Wand), when the battle has it: shown, usable now, picked.
+	wand: { enabled: boolean, selected: boolean }?,
+	deck: { text: string, short: string, warning: "None" | "Low" | "Empty" | "Out" }?,
 	hint: string,
 	log: { string },
 	logOpen: boolean, -- P8c
@@ -388,7 +390,7 @@ function BattleState.applyHand(state: State, hand: PrivateHandSnapshot, now: num
 	end
 	state.hand = hand
 	state.myId = hand.participantId
-	if state.selectedCardId then
+	if state.selectedCardId and state.selectedCardId ~= BattleRules.Wand.CardId then
 		local stillHeld = false
 		for _, card in hand.cards do
 			stillHeld = stillHeld or card.cardId == state.selectedCardId
@@ -1070,6 +1072,9 @@ local function selectedSpell(state: State): SpellConfig.Spell?
 	if not hand or not state.selectedCardId then
 		return nil
 	end
+	if state.selectedCardId == BattleRules.Wand.CardId then
+		return if hand.wand then SpellConfig.get(hand.wand) else nil -- P17
+	end
 	for _, card in hand.cards do
 		if card.cardId == state.selectedCardId then
 			return SpellConfig.get(card.spellId)
@@ -1187,11 +1192,22 @@ end
 -- P15: throw the selected card away (finite decks). It isn't the round's action.
 function BattleState.discard(state: State): ClientRequest?
 	local snapshot, cardId = state.snapshot, state.selectedCardId
-	if not snapshot or not snapshot.finiteDeck or not cardId or not BattleState.canAct(state) then
+	if not snapshot or not (state.hand and state.hand.pile) or not cardId or not BattleState.canAct(state) then
 		return nil
 	end
 	state.selectedCardId = nil
 	return { kind = "Discard", battleId = snapshot.battleId, round = snapshot.round, cardId = cardId }
+end
+
+-- P17: pick the wand (or put it down): then a target, like a single-target card.
+function BattleState.tapWand(state: State)
+	local snapshot = state.snapshot
+	if not snapshot or not (state.hand and state.hand.wand) or not BattleState.canAct(state) then
+		return
+	end
+	local id = BattleRules.Wand.CardId
+	state.hoverCardId = nil
+	state.selectedCardId = if state.selectedCardId == id then nil else id
 end
 
 -- P15: open or close the deck list.
@@ -1200,9 +1216,10 @@ function BattleState.toggleDeck(state: State)
 end
 
 -- P15: the deck counter and list (finite decks), from the private hand.
-local function deckInfo(
-	state: State
-): ({ text: string, warning: "None" | "Low" | "Empty" | "Out" }?, SpellDetails.Details?)
+local function deckInfo(state: State): (
+	{ text: string, short: string, warning: "None" | "Low" | "Empty" | "Out" }?,
+	SpellDetails.Details?
+)
 	local hand, snapshot = state.hand, state.snapshot
 	local pile = hand and hand.pile
 	if not snapshot or not snapshot.finiteDeck or not pile then
@@ -1237,7 +1254,7 @@ local function deckInfo(
 		lines = lines,
 		teamUps = {},
 	}
-	return { text = `Deck {left}/{total} · Used {used}`, warning = warning }, details
+	return { text = `Deck {left}/{total} · Used {used}`, short = tostring(left), warning = warning }, details
 end
 
 function BattleState.rematch(state: State): ClientRequest?
@@ -1552,6 +1569,7 @@ function BattleState.view(state: State, now: number): View
 			and (snapshot.phase ~= "Planning" or BattleState.isPlaying(state)),
 		passEnabled = BattleState.canAct(state),
 		discardEnabled = false,
+		wand = nil,
 		deck = nil,
 		hint = "",
 		log = table.clone(state.log),
@@ -1655,7 +1673,18 @@ function BattleState.view(state: State, now: number): View
 	if deckDetails and state.deckOpen and not view.inspect and snapshot.phase ~= "Finished" then
 		view.inspect, view.inspectHeld = deckDetails, true
 	end
-	view.discardEnabled = snapshot.finiteDeck == true and state.selectedCardId ~= nil and BattleState.canAct(state)
+	view.discardEnabled = state.hand ~= nil
+		and state.hand.pile ~= nil -- P17: this player's deck is finite
+		and state.selectedCardId ~= nil
+		and state.selectedCardId ~= BattleRules.Wand.CardId
+		and BattleState.canAct(state)
+	local hasWand = state.hand ~= nil and state.hand.wand ~= nil
+	if hasWand then -- P17
+		view.wand = {
+			enabled = BattleState.canAct(state),
+			selected = state.selectedCardId == BattleRules.Wand.CardId,
+		}
+	end
 
 	-- A batch 7: the callout showing now.
 	for _, item in state.callouts do
@@ -1697,7 +1726,10 @@ function BattleState.view(state: State, now: number): View
 	elseif mine and mine.health <= 0 then
 		view.hint = "You were defeated. Your team fights on."
 	elseif mine and mine.exhausted then
-		view.hint = "You're out of spells: you pass each round." -- P15
+		view.hint = if hasWand and not spell
+			then "You're out of spells: fight on with your Wand." -- P17
+			elseif hasWand then `Choose a target for {spell.displayName}`
+			else "You're out of spells: you pass each round." -- P15
 	elseif state.submitted or (mine and mine.hasActed) then
 		view.hint = waitingFor(state)
 		local order = snapshot.turnOrder -- G42: the projected order so far

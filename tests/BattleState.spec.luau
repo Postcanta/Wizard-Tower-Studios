@@ -523,6 +523,32 @@ return function(T)
 		end
 	)
 
+	T.test("P17: the wand: shown only when the battle has it; picked like a card, cast at a target", function()
+		local plain = ready()
+		T.equal(BattleState.view(plain, NOW).wand, nil)
+		BattleState.tapWand(plain)
+		T.equal(plain.selectedCardId, nil, "no wand without the flag")
+		local state = BattleState.new()
+		local snapshot = CombatFixtures.planningSnapshot() :: any
+		BattleState.applySnapshot(state, snapshot)
+		local withWand = CombatFixtures.privateHand() :: any
+		withWand.wand = "wand_spark"
+		BattleState.applyHand(state, withWand)
+		local view = BattleState.view(state, NOW)
+		T.equal((view.wand :: any).enabled, true)
+		T.equal((view.wand :: any).selected, false)
+		BattleState.tapWand(state)
+		view = BattleState.view(state, NOW)
+		T.equal((view.wand :: any).selected, true)
+		T.equal(view.hint, "Choose a target for Wand Spark")
+		T.truthy(BattleState.validTargets(state)["E1"], "enemies are targets")
+		BattleState.applyHand(state, withWand)
+		T.equal(state.selectedCardId, "wand", "a new hand keeps it picked")
+		local request = BattleState.tapTarget(state, "E1") :: any
+		T.equal(request.cardId, "wand")
+		T.equal(request.targetId, "E1")
+	end)
+
 	T.test("P15: finite decks: the deck counter and list, warnings, Discard, and why a fight was lost", function()
 		local function finite(deckLeft: number): BattleState.State
 			local state = BattleState.new()

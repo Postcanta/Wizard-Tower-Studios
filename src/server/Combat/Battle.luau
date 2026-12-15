@@ -17,6 +17,7 @@
 
 local CombatTypes = require("@game/ReplicatedStorage/Shared/CombatTypes")
 local BattleRules = require("@game/ReplicatedStorage/Shared/Spells/BattleRules")
+local Equipment = require("@game/ReplicatedStorage/Shared/Progression/Equipment")
 
 type ActionIntent = CombatTypes.ActionIntent
 -- P9: what a participant does this round, server side: a client intent, or an enemy releasing a charged spell (never
@@ -150,6 +151,11 @@ export type Loadout = {
 	bonusPower: number?, -- percent added to spell damage (equipment)
 	bonusEnergy: number?, -- added to starting energy in round 1 (levels, G26)
 	school: string?, -- P10h: shown only (the color of the player's seal in the arena); never changes the fight
+	-- P17: when finite decks are on, whether this player's deck is finite (ProgressionConfig.FiniteDeck.FromLevel:
+	-- false below it, so new players keep reshuffling decks). nil: finite.
+	finiteDeck: boolean?,
+	wand: string?, -- P17: the equipped wand's item id (Equipment.wand: nil or a wand with no combat row is the default)
+	deckItem: string?, -- P17: the equipped deck's id (Equipment.deck), for later; nil: the default
 }
 
 export type PlayerSpec = { id: string, userId: number?, displayName: string, loadout: Loadout? }
@@ -170,6 +176,7 @@ export type Config = {
 	rateLimitWindow: number?,
 	initiative: boolean?, -- G42: opt this battle in to (or out of) initiative order
 	finiteDeck: boolean?, -- P15: opt this battle in to (or out of) finite decks
+	wand: boolean?, -- P17: opt this battle in to (or out of) the wand (BattleRules.Wand)
 	circleId: string?, -- P12: the dueling circle it is fought in (DuelCircles), sent in snapshots
 	joinable: boolean?, -- P12: players may walk in mid-battle (needs Rules.join)
 	reinforcements: { string }?, -- P12: enemy kinds that come in with each player who joins (the encounter's)
@@ -201,6 +208,7 @@ export type Battle = {
 	usedCardIds: { [string]: boolean },
 	initiative: boolean?, -- G42: this battle orders actions by initiative (nil: BattleRules.Initiative.Enabled)
 	finiteDeck: boolean?, -- P15: decks don't reshuffle (nil: BattleRules.FiniteDeck.Enabled)
+	wand: boolean?, -- P17: players have the wand (nil: BattleRules.Wand.Enabled)
 	exhaustedSince: number?, -- P15: the first round of the current run of rounds every player started out of cards
 	circleId: string?, -- P12
 	joinable: boolean, -- P12
@@ -258,6 +266,16 @@ local function newParticipant(
 end
 
 function Battle.new(config: Config): Battle
+	-- P17: finite decks only if someone's deck is finite: a battle of players below FiniteDeck.FromLevel is played as
+	-- today (reshuffling decks, the usual round limit).
+	local finite = if config.finiteDeck ~= nil then config.finiteDeck else BattleRules.FiniteDeck.Enabled
+	if finite then
+		local anyone = false
+		for _, spec in config.players do
+			anyone = anyone or not (spec.loadout and spec.loadout.finiteDeck == false)
+		end
+		finite = anyone
+	end
 	assert(#config.players >= 1 and #config.players <= BattleRules.MaxPlayers, "player count out of range")
 	assert(#config.enemies >= 1, "a battle needs an enemy")
 	local battle: Battle = {
@@ -276,12 +294,7 @@ function Battle.new(config: Config): Battle
 		planningSeconds = config.planningSeconds or BattleRules.PlanningSeconds,
 		rematchSeconds = config.rematchSeconds or Battle.DefaultRematchSeconds,
 		-- P15: with finite decks the round limit is only a backstop.
-		maxRounds = config.maxRounds
-			or (
-				if (if config.finiteDeck ~= nil then config.finiteDeck else BattleRules.FiniteDeck.Enabled)
-					then BattleRules.FiniteDeck.SafetyRounds
-					else BattleRules.MaxRounds
-			),
+		maxRounds = config.maxRounds or (if finite then BattleRules.FiniteDeck.SafetyRounds else BattleRules.MaxRounds),
 		rateLimitCount = config.rateLimitCount or Battle.DefaultRateLimitCount,
 		rateLimitWindow = config.rateLimitWindow or Battle.DefaultRateLimitWindow,
 		playbackSeconds = config.playbackSeconds or function()
@@ -289,7 +302,8 @@ function Battle.new(config: Config): Battle
 		end,
 		usedCardIds = {},
 		initiative = config.initiative,
-		finiteDeck = config.finiteDeck,
+		finiteDeck = finite, -- P17: decided above
+		wand = config.wand,
 		circleId = config.circleId,
 		joinable = config.joinable == true and config.rules.join ~= nil,
 		reinforcements = config.reinforcements or {},
@@ -368,9 +382,31 @@ function Battle.finiteDeckOn(battle: Battle): boolean
 	return BattleRules.FiniteDeck.Enabled
 end
 
+-- P17: whether players have the wand in this battle.
+function Battle.wandOn(battle: Battle): boolean
+	if battle.wand ~= nil then
+		return battle.wand
+	end
+	return BattleRules.Wand.Enabled
+end
+
+-- P17: whether this participant's deck is finite: a player, in a battle with finite decks, at or above the level
+-- they start at (Loadout.finiteDeck).
+function Battle.finiteFor(battle: Battle, p: Participant): boolean
+	return p.kind == "Player" and Battle.finiteDeckOn(battle) and not (p.loadout and p.loadout.finiteDeck == false)
+end
+
+-- P17: the wand attack spell this player casts (their wand's, Equipment), or nil without the wand.
+function Battle.wandSpell(battle: Battle, p: Participant): string?
+	if p.kind ~= "Player" or not Battle.wandOn(battle) then
+		return nil
+	end
+	return Equipment.wand(p.loadout and p.loadout.wand).spellId
+end
+
 -- P15: a player with finite decks who has nothing left to cast (no card in hand or deck, nothing charging).
 function Battle.exhausted(battle: Battle, p: Participant): boolean
-	return p.kind == "Player" and Battle.finiteDeckOn(battle) and #p.deck == 0 and #p.hand == 0 and p.charging == nil
+	return Battle.finiteFor(battle, p) and #p.deck == 0 and #p.hand == 0 and p.charging == nil
 end
 
 function Battle.participant(battle: Battle, id: string): Participant?
@@ -765,7 +801,7 @@ function Battle.privateHand(battle: Battle, participantId: string): PrivateHandS
 		})
 	end
 	local pile: { CombatTypes.PileEntry }? = nil
-	if Battle.finiteDeckOn(battle) then -- P15
+	if Battle.finiteFor(battle, p) then -- P15 (P17: their deck)
 		local bySpell: { [string]: CombatTypes.PileEntry } = {}
 		local list: { CombatTypes.PileEntry } = {}
 		local function count(cardList: { Card }, field: "deck" | "hand" | "used")
@@ -795,6 +831,7 @@ function Battle.privateHand(battle: Battle, participantId: string): PrivateHandS
 		round = battle.round,
 		cards = cards,
 		pile = pile,
+		wand = Battle.wandSpell(battle, p), -- P17
 	}
 end
 
@@ -900,7 +937,7 @@ local function startPlanning(battle: Battle, shownBefore: number?)
 		for _, p in battle.order do
 			if p.kind == "Player" and p.health > 0 and p.connected then
 				anyone = true
-				if Battle.exhausted(battle, p) then
+				if Battle.exhausted(battle, p) and not Battle.wandOn(battle) then -- P17: with the wand they fight on
 					table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
 				else
 					everyoneOut = false
@@ -1163,7 +1200,7 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 	end
 	if request.kind == "Discard" then
 		-- P15: free while planning, before or after acting, but not the card chosen to cast.
-		if not Battle.finiteDeckOn(battle) then
+		if not Battle.finiteFor(battle, p) then
 			return "NoDiscard"
 		end
 		local chosen = p.actions[1]
@@ -1173,7 +1210,7 @@ function Battle.submit(battle: Battle, participantId: string, request: ClientReq
 		for index, card in p.hand do
 			if card.cardId == request.cardId then
 				table.insert(p.discard, table.remove(p.hand, index) :: Card)
-				if #p.actions == 0 and Battle.exhausted(battle, p) then
+				if #p.actions == 0 and Battle.exhausted(battle, p) and not Battle.wandOn(battle) then
 					table.insert(p.actions, { kind = "Pass", battleId = battle.id, round = battle.round })
 				end
 				battle.callbacks.snapshot(Battle.snapshot(battle))

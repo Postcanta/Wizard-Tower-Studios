@@ -262,6 +262,6 @@ return function(T)
 		T.equal(cues[1].phase, 2)
 		T.truthy(string.find(looks, "looks.BossSurge = ", 1, true) ~= nil)
 		local spells = fs.readFile("src/client/Presentation/SpellLooks.luau")
-		T.truthy(string.find(spells, "ReactionLooks }", 1, true) ~= nil, "SpellLooks plays them")
+		T.truthy(string.find(spells, "ReactionLooks, WandLooks }", 1, true) ~= nil, "SpellLooks plays them") -- P17: and the wand
 	end)
 end

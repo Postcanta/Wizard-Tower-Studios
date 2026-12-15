@@ -39,8 +39,17 @@ export type Layout = {
 	cards: { Rect },
 	pass: Rect,
 	-- P15, finite decks: the deck counter (tap: the deck list) right above Pass, and Discard above it.
+	-- P17: the controls block. Phones: Pass with a small square deck counter and the Wand above it, side by side;
+	-- bigger screens: Pass, the deck counter above it, the Wand above that. While a card is picked Discard takes the
+	-- Wand's place (phones: the deck counter's too; the wand is a pick of its own).
 	deck: Rect,
 	discard: Rect,
+	wand: Rect,
+	controlsTop: number, -- the top of Pass, deck counter and Wand
+	-- P17: phones with 3-4 fighters on a side: short rows (name and energy, then the health bar and number; statuses
+	-- as a count, in full when the row is held) from the top of the screen beside the top bar, so all four fit above
+	-- the hand and the controls.
+	dense: boolean,
 	compact: boolean, -- phone-sized screen
 	-- P8d: how much room text gets (1 = default). The player's Text Size setting asks for more; it is lowered as far
 	-- as needed (never below 1) for the side panels to fit above the hand and leave a usable hint line.
@@ -57,6 +66,9 @@ HudLayout.Rules = table.freeze({
 	MinCardNameWidth = 80, -- px across the card name, enough for each word of a spell name at 14 px
 	MinPanelWidth = 180, -- party/enemy rows: room for "1100 / 1100" beside the health bar at 14 px
 	CompactRowHeight = 52, -- phone rows: name, bar and health, status, each a full 14 px line
+	DenseLine = 16, -- P17: px a line of a dense row takes at text 1 (two lines: name, then bar and health)
+	DenseMaxPanelWidth = 240,
+	DenseWideFrom = 700, -- px of safe-area width; narrower phones keep MinPanelWidth (the arena's fighters stay clear)
 	MaxHandCards = 5,
 	MinBattleViewShare = 0.3, -- battle view must be at least this share of the safe-area height (below the Roblox top bar)
 	CompactHeight = 500, -- below this screen height: phone layout
@@ -109,13 +121,22 @@ function HudLayout.compute(
 	local usableW = right - left
 	local usableH = bottom - top
 
-	-- Pass button, bottom right.
-	local passW = if compact then 84 else 120
+	-- Pass button, bottom right, under the deck counter and the Wand (P17).
+	local touch = rules.MinTouchTarget
+	local passW = if compact then 2 * touch + gap else 120
 	local passH = if compact then 52 else 64
 	local pass = rect(right - passW, bottom - passH, passW, passH)
-	local deckH = rules.MinTouchTarget
-	local deck = rect(pass.x, pass.y - gap - deckH, passW, deckH)
-	local discard = rect(pass.x, deck.y - gap - deckH, passW, deckH)
+	local deck, wand
+	if compact then
+		deck = rect(pass.x, pass.y - gap - touch, touch, touch)
+		wand = rect(right - touch, pass.y - gap - touch, touch, touch)
+	else
+		deck = rect(pass.x, pass.y - gap - touch, passW, touch)
+		wand = rect(pass.x, deck.y - gap - touch, passW, touch)
+	end
+	-- Discard: on phones the whole strip above Pass (the deck counter and Wand step aside while a card is picked).
+	local discard = if compact then rect(pass.x, deck.y, passW, touch) else wand
+	local controlsTop = math.min(deck.y, wand.y)
 
 	-- Hand: up to five cards, bottom left, shrinking to fit beside the Pass button.
 	local cardH = clamp(usableH * 0.3, 96, 200)
@@ -130,7 +151,8 @@ function HudLayout.compute(
 	-- Whole pixels before placing, so the cards line up exactly inside the hand.
 	cardW, cardH = math.floor(cardW), math.floor(cardH)
 	local handW = rules.MaxHandCards * cardW + (rules.MaxHandCards - 1) * gap
-	local handX = math.floor(left + (handMaxW - handW) / 2)
+	-- P17: centered on the screen where it clears the controls, else as near the middle as it can be.
+	local handX = math.floor(math.max(left, math.min(left + (usableW - handW) / 2, pass.x - gap - handW)))
 	local hand = rect(handX, bottom - cardH, handW, cardH)
 	local cards = {}
 	for i = 1, rules.MaxHandCards do
@@ -146,31 +168,49 @@ function HudLayout.compute(
 		local hintHeight = math.floor((if compact then 24 else 32) * s)
 		return rowH, barH, panel, hintHeight
 	end
+	-- P17: dense rows (phones, 3-4 a side): from the top, as tall as fits above the hand and the controls (at most the
+	-- usual row); their two lines of text need DenseLine x 2 at the text scale.
+	local dense = compact and rowCount >= 3
+	local denseGap = 4
+	local rowsEnd = math.min(hand.y, controlsTop) - gap
+	local denseH = math.floor((rowsEnd - top - (rowCount - 1) * denseGap) / rowCount)
 	local scale = math.max(1, textScale or 1)
 	while scale > 1 do
 		local rowH, barH, panel = sizes(scale)
 		local panelsEnd = top + barH + gap + rowCount * rowH + (rowCount - 1) * gap
 		local hintW = usableW - 2 * (panel + gap)
-		if panelsEnd <= hand.y - gap and hintW >= rules.MinHintWidth then
+		local fits = if dense then denseH >= 2 * math.floor(rules.DenseLine * scale) + 4 else panelsEnd <= hand.y - gap
+		if fits and hintW >= rules.MinHintWidth then
 			break
 		end
 		scale = math.max(1, scale - 0.05)
 	end
 	local rowHeight, topBarH, panelW, hintH = sizes(scale)
+	if dense and usableW >= rules.DenseWideFrom then -- P17: wider rows where there is room (hint keeps its width)
+		panelW = math.clamp(math.floor((usableW - rules.MinHintWidth) / 2 - gap), panelW, rules.DenseMaxPanelWidth)
+	end
 
 	-- Top bar: round, phase and timer.
 	local topBar = rect(left + usableW * 0.3, top, usableW * 0.4, topBarH)
+	if dense then -- P17: the rows reach the top: the bar takes what is between them
+		local barW = math.min(usableW * 0.4, usableW - 2 * (panelW + gap))
+		topBar = rect(left + (usableW - barW) / 2, top, barW, topBarH)
+	end
 
 	-- Hint line above the hand, between the side panels so two party rows never run into it on short phones.
 	local hint = rect(left + panelW + gap, hand.y - gap - hintH, usableW - 2 * (panelW + gap), hintH)
 
-	local panelTop = top + topBarH + gap
+	local panelTop = if dense then top else top + topBarH + gap
+	local rowGap = if dense then denseGap else gap
+	if dense then
+		rowHeight = math.min(rowHeight, denseH)
+	end
 	local function rows(x: number, count: number): (Rect, { Rect })
 		local list = {}
 		for i = 1, count do
-			table.insert(list, rect(x, panelTop + (i - 1) * (rowHeight + gap), panelW, rowHeight))
+			table.insert(list, rect(x, panelTop + (i - 1) * (rowHeight + rowGap), panelW, rowHeight))
 		end
-		return rect(x, panelTop, panelW, count * rowHeight + (count - 1) * gap), list
+		return rect(x, panelTop, panelW, count * rowHeight + (count - 1) * rowGap), list
 	end
 	local party, partyRows = rows(left, partySize or 2)
 	local enemy, enemyRows = rows(right - panelW, enemyCount or 1)
@@ -182,7 +222,7 @@ function HudLayout.compute(
 	-- P8b: fighter details, over the lower battle view and never above the top bar (phones: all of it above the hand).
 	local inspect
 	if compact then
-		inspect = rect(left, top, usableW, hand.y - gap - top)
+		inspect = rect(left, top, usableW, math.min(hand.y, controlsTop) - gap - top)
 	else
 		local inspectW = math.min(hint.w, rules.InspectMaxWidth)
 		local inspectH = math.min(math.floor(rules.InspectHeight * scale), hint.y - gap - viewTop)
@@ -233,6 +273,9 @@ function HudLayout.compute(
 		pass = pass,
 		deck = deck,
 		discard = discard,
+		wand = wand,
+		controlsTop = controlsTop,
+		dense = dense,
 		compact = compact,
 		textScale = scale,
 	}

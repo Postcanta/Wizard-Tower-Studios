@@ -72,6 +72,15 @@ local EffectPlan = {}
 
 -- One visual per spell. Every spell in SpellConfig needs an entry (tested).
 EffectPlan.Visuals = table.freeze({
+	-- P17: the wand (BattleRules.Wand): a small, quick spark of no school.
+	wand_spark = table.freeze({
+		look = "WandSpark",
+		effect = "Projectile",
+		template = "VfxEmberProjectile", -- only if the look fails
+		scale = 0.6,
+		travel = 0.3,
+		sound = "SfxImpact",
+	}),
 	ember_cinder_bolt = table.freeze({
 		look = "CinderBolt",
 		effect = "Projectile",
@@ -508,7 +517,7 @@ EffectPlan.StatusColors = table.freeze({
 	Interrupt = "Tempest", -- G43
 	Bond = "Verdant", -- P5
 	Vitality = "Verdant", -- P5
-	Focused = "Verdant", -- P14 (P16: its own aura, StatusFx shapes.Focused)
+	Focused = "Gold", -- P14 (P16: its own aura, StatusFx shapes.Focused; P17: gold)
 	Momentum = "Zephyr", -- P6
 	Evade = "Zephyr", -- P6
 	Deflect = "Zephyr", -- P6
@@ -869,12 +878,12 @@ function EffectPlan.plan(events: { PresentationEvent }, options: PlanOptions?): 
 			and (event.status == "Bond" or event.status == "Vitality" or event.status == "Focused")
 		then
 			-- P5: a Life Bond shares a hit (the partner's Damage event follows), or Vitality is spent as the spell goes.
-			-- P16: Focused shrugs off an interrupt (its roots flare).
+			-- P16: Focused shrugs off an interrupt (P17: its gold ward flares and dissipates).
 			add({
 				at = t,
 				effect = "Status",
 				toId = event.targetId,
-				color = "Verdant",
+				color = if event.status == "Focused" then "Gold" else "Verdant",
 				scale = 1,
 				duration = T.StatusSeconds,
 				status = event.status,

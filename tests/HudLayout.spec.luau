@@ -213,6 +213,60 @@ return function(T)
 		end
 	end
 
+	-- P17: four a side: no two regions overlap (rows, hand, Pass, deck counter, Wand / Discard, hint, top bar); phones
+	-- use dense rows, each with room for its two lines of text, clear of the hand and the controls; the fighter
+	-- details (inspect) panel leaves the controls free.
+	for _, case in CASES do
+		local screen, wanted = case.screen, case.wanted
+		local tag = if wanted == 1 then screen.name else `{screen.name} at text size {wanted}`
+		T.test(`P17 {tag}, 4 v 4: nothing overlaps; rows fit their text`, function()
+			local layout = HudLayout.compute(screen.w, screen.h, screen.insets, 4, 4, wanted)
+			T.equal(layout.dense, layout.compact, "dense rows on phones only")
+			local regions: { [string]: Rect } = {
+				topBar = layout.topBar,
+				hint = layout.hint,
+				hand = layout.hand,
+				pass = layout.pass,
+				deck = layout.deck,
+				wand = layout.wand,
+			}
+			for i = 1, 4 do
+				regions[`party{i}`] = layout.partyRows[i]
+				regions[`enemy{i}`] = layout.enemyRows[i]
+			end
+			for nameA, a in regions do
+				for nameB, b in regions do
+					if nameA < nameB then
+						T.truthy(not overlaps(a, b), `{nameA} / {nameB}`)
+					end
+				end
+			end
+			for _, name in { "deck", "wand", "pass" } do
+				local r = regions[name]
+				T.truthy(math.min(r.w, r.h) >= rules.MinTouchTarget, `{name} is a touch target`)
+				if layout.compact then
+					T.truthy(not overlaps(r, layout.inspect), `{name} clear of the details panel`)
+				end
+			end
+			local d = layout.discard
+			T.truthy(
+				d.x <= layout.wand.x and d.y == layout.wand.y and d.w >= 80,
+				"Discard takes the Wand's place, wide"
+			)
+			T.truthy(not overlaps(d, layout.pass) and not overlaps(d, layout.hand), "Discard clear of Pass and cards")
+			local line = math.floor(rules.DenseLine * layout.textScale)
+			for i, row in layout.enemyRows do
+				T.truthy(row.w >= rules.MinPanelWidth, `enemy row {i} width`)
+				T.truthy(not layout.dense or row.h >= 2 * line + 4, `enemy row {i} fits two lines ({row.h})`)
+			end
+			local hand = layout.hand
+			local mid = hand.x + hand.w / 2
+			local screenMid = screen.insets.left + (screen.w - screen.insets.left - screen.insets.right) / 2
+			local flush = hand.x + hand.w >= layout.pass.x - 12 -- as near the middle as the controls allow
+			T.truthy(math.abs(mid - screenMid) <= 1 or flush, "the hand is centred, or as near as it can be")
+		end)
+	end
+
 	T.test("phones use the compact layout, bigger screens do not", function()
 		T.equal(HudLayout.compute(667, 375, { left = 0, top = 58, right = 0, bottom = 0 }).compact, true)
 		T.equal(HudLayout.compute(1920, 1080, { left = 0, top = 58, right = 0, bottom = 0 }).compact, false)

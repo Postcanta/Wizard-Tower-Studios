@@ -199,6 +199,8 @@ export type PrivateHandSnapshot = {
 	-- P15, finite decks: every spell in the fight's deck, with its copies still in the draw pile, in hand, and used
 	-- (cast, fizzled or discarded). Sorted by spell id.
 	pile: { PileEntry }?,
+	-- P17: with the wand (BattleRules.Wand): its attack's spell id. Cast as the card BattleRules.Wand.CardId.
+	wand: SpellId?,
 }
 
 export type PileEntry = { spellId: SpellId, deck: number, hand: number, used: number }

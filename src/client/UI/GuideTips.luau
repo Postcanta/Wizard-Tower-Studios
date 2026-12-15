@@ -23,6 +23,8 @@ export type Context = {
 	cardsLocked: boolean,
 	teamUps: boolean, -- a card in hand can set off or set up a team-up
 	enemyPlans: boolean, -- an enemy shows a plan
+	finite: boolean, -- P17: this player's deck is finite (the deck counter shows)
+	wand: boolean, -- P17: the player has the wand
 }
 
 export type Guide = {
@@ -65,7 +67,7 @@ function GuideTips.applyView(guide: Guide, view: { tipsOn: boolean, seen: { stri
 	for _, id in view.seen do
 		guide.seen[id] = true
 	end
-	if not guide.tipsOn then
+	if not guide.tipsOn and not (guide.current and GuideConfig.ById[guide.current].late) then
 		guide.current = nil
 	end
 end
@@ -84,6 +86,8 @@ function GuideTips.context(view: BattleState.View?, snapshot: CombatTypes.Battle
 		cardsLocked = true,
 		teamUps = false,
 		enemyPlans = false,
+		finite = false,
+		wand = false,
 	}
 	if not view or not view.visible or not snapshot then
 		return ctx
@@ -100,6 +104,8 @@ function GuideTips.context(view: BattleState.View?, snapshot: CombatTypes.Battle
 	end
 	ctx.cards = #view.cards
 	ctx.cardsLocked = view.cardsLocked
+	ctx.finite = view.deck ~= nil
+	ctx.wand = view.wand ~= nil
 	for _, card in view.cards do
 		ctx.picked = ctx.picked or card.selected
 		ctx.teamUps = ctx.teamUps or (card.face ~= nil and #card.face.teamUps > 0)
@@ -129,6 +135,12 @@ function GuideTips.applies(tipId: string, ctx: Context): boolean
 		return choosing and ctx.enemyPlans and (ctx.round >= 3 or not ctx.guided)
 	elseif tipId == "teamups" then
 		return choosing and ctx.players >= 2 and ctx.teamUps
+	elseif tipId == "deck_finite" then -- P17
+		return choosing and ctx.finite
+	elseif tipId == "deck_discard" then
+		return ctx.planning and ctx.finite and ctx.picked
+	elseif tipId == "wand" then
+		return choosing and ctx.wand
 	end
 	return false
 end
@@ -144,10 +156,10 @@ end
 -- the server: SeenTip requests).
 function GuideTips.step(guide: Guide, ctx: Context): (GuideConfig.Tip?, { string })
 	local newly: { string } = {}
-	if not guide.known or not guide.tipsOn then
+	if not guide.known then
 		return nil, newly
 	end
-	if ctx.picked then -- picking a card is what the welcome and the hand tip lead to
+	if ctx.picked and guide.tipsOn then -- picking a card is what the welcome and the hand tip lead to
 		markSeen(guide, "welcome", newly)
 		markSeen(guide, "hand", newly)
 	end
@@ -158,7 +170,7 @@ function GuideTips.step(guide: Guide, ctx: Context): (GuideConfig.Tip?, { string
 	end
 	if not guide.current then
 		for _, tip in GuideConfig.Tips do
-			if not guide.seen[tip.id] and GuideTips.applies(tip.id, ctx) then
+			if not guide.seen[tip.id] and (guide.tipsOn or tip.late) and GuideTips.applies(tip.id, ctx) then
 				guide.current = tip.id
 				guide.shownRound = ctx.round
 				break
@@ -183,7 +195,9 @@ function GuideTips.skip(guide: Guide)
 	guide.tipsOn = false
 	guide.current = nil
 	for _, tip in GuideConfig.Tips do
-		guide.seen[tip.id] = true
+		if not tip.late then -- P17
+			guide.seen[tip.id] = true
+		end
 	end
 end
 
@@ -218,6 +232,16 @@ function GuideTips.place(
 			anchorY = 0,
 			width = width,
 			highlight = row,
+		}
+	elseif anchor == "Deck" or anchor == "Wand" then -- P17: above the control, right edges together
+		local control = if anchor == "Deck" then layout.deck else layout.wand
+		placement = {
+			x = control.x + control.w,
+			y = control.y - gap,
+			anchorX = 1,
+			anchorY = 1,
+			width = width,
+			highlight = control,
 		}
 	elseif anchor == "Enemies" then
 		local enemy = layout.enemy
